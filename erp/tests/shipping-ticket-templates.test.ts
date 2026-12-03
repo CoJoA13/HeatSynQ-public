@@ -48,17 +48,17 @@ import type { Customer } from "../prisma/generated/prisma/client";
 function sampleTicket(overrides: Partial<TicketData> = {}): TicketData {
   return {
     company: {
-      name: "Example Heat Treating - Alabama,", address: "1201 Front St", phone: "(256) 555-0100",
+      name: "Example Heat Treating - Midland,", address: "1201 Front St", phone: "(202) 555-0100",
       liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH.",
     },
-    soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: "92036-3", orderNumber: 92036, shipDate: "2026-07-29",
-    poNumber: "DEMO-PO-24115", packingListNo: 92826, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
-    lines: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
+    soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: "58217-3", orderNumber: 58217, shipDate: "2026-07-23",
+    poNumber: "DEMO-PO-60418", packingListNo: 61744, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
+    lines: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
     containers: [{ typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 42.5 }],
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
-    shippedComplete: true, totalQty: 192,
+    shippedComplete: true, totalQty: 236,
     ...overrides,
   };
 }
@@ -218,7 +218,7 @@ describe("buildShippingTicketDefinition — config-driven, both docTypes", () =>
     const t = textOf(def);
     expect(t).not.toContain("Sold To:\n3054");
     expect(t).toContain("Ship To:");
-    expect(t).toContain("Example Coating");
+    expect(t).toContain("Example Finishing");
   });
 });
 
@@ -240,20 +240,20 @@ describe("buildShippingTicketDefinition — fonts and number formats", () => {
   });
 
   it("thousandsSeparator: false ungroups every number style the ticket prints", () => {
-    const big = sampleTicket({ totalQty: 4128,
-      lines: [{ qty: 4128, partNumber: "P", partName: "N", partDescription: "D", pounds: 4128 }] });
+    const big = sampleTicket({ totalQty: 4366,
+      lines: [{ qty: 4366, partNumber: "P", partName: "N", partDescription: "D", pounds: 4366 }] });
     const c = cfg();
     c.formats.thousandsSeparator = false;
     const off = buildShippingTicketDefinition([big], "SHIPPER", checked(c));
     const text = textOf(off);
-    expect(text).toContain("4128");          // num()
-    expect(totalsRows(off)).toContainEqual(["Net weight:", "4128.00 lb"]);
-    expect(stripRows(off)).toEqual([["Quantity Shipped:", "4128.00"], ["Net weight:", "4128.00 lb"]]);
-    expect(text).not.toContain("4,128");
+    expect(text).toContain("4366");          // num()
+    expect(totalsRows(off)).toContainEqual(["Net weight:", "4366.00 lb"]);
+    expect(stripRows(off)).toEqual([["Quantity Shipped:", "4366.00"], ["Net weight:", "4366.00 lb"]]);
+    expect(text).not.toContain("4,366");
     const on = buildShippingTicketDefinition([big]);
     const dflt = textOf(on);
-    expect(dflt).toContain("4,128");
-    expect(totalsRows(on)).toContainEqual(["Net weight:", "4,128.00 lb"]);
+    expect(dflt).toContain("4,366");
+    expect(totalsRows(on)).toContainEqual(["Net weight:", "4,366.00 lb"]);
   });
 });
 
@@ -314,7 +314,7 @@ describe("buildShippingTicketDefinition: the container table's Tare column (owne
   });
 
   const forms: [name: string, container: TicketData["containers"][number], texts: string[]][] = [
-    ["fourteen bins at 310", bins, ["4,340 lb", "310 lb each"]],
+    ["fourteen bins at 295", bins, ["4,130 lb", "295 lb each"]],
     ["a tare each of 0", row(2, 0), ["0 lb", "0 lb each"]],
     ["a row with no tare each", row(3, null), [""]],
     // 2 × 9,999,999,999.99 lb is past the largest weight the calculation returns.
@@ -381,25 +381,25 @@ describe("buildShippingTicketDefinition — the date knob maps to the header ONL
     const c = cfg();
     c.formats.dateFormat = "YYYY-MM-DD";
     const text = textOf(buildShippingTicketDefinition([sampleTicket()], "SHIPPER", checked(c)));
-    expect(text).toContain("Ship Date: 2026-07-29");          // the knob moved the header…
-    expect(text).toContain("Shipped ON: 07/29/2026");         // …and the tear-off DID NOT move.
-    expect(text).not.toContain("Ship Date: 7/29/2026");
+    expect(text).toContain("Ship Date: 2026-07-23");          // the knob moved the header…
+    expect(text).toContain("Shipped ON: 07/23/2026");         // …and the tear-off DID NOT move.
+    expect(text).not.toContain("Ship Date: 7/23/2026");
   });
 
   it("every fixed date style renders in the header; the tear-off never follows", () => {
     const styles: [string, string][] = [
-      ["M/D/YYYY", "Ship Date: 7/29/2026"],
-      ["MM/DD/YYYY", "Ship Date: 07/29/2026"],
-      ["YYYY-MM-DD", "Ship Date: 2026-07-29"],
-      ["MMMM D, YYYY", "Ship Date: July 29, 2026"],
-      ["MMM - DD - YYYY", "Ship Date: Jul - 29 - 2026"],
+      ["M/D/YYYY", "Ship Date: 7/23/2026"],
+      ["MM/DD/YYYY", "Ship Date: 07/23/2026"],
+      ["YYYY-MM-DD", "Ship Date: 2026-07-23"],
+      ["MMMM D, YYYY", "Ship Date: July 23, 2026"],
+      ["MMM - DD - YYYY", "Ship Date: Jul - 23 - 2026"],
     ];
     for (const [format, expected] of styles) {
       const c = cfg();
       c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
       const text = textOf(buildShippingTicketDefinition([sampleTicket()], "SHIPPER", checked(c)));
       expect(text).toContain(expected);
-      expect(text).toContain("Shipped ON: 07/29/2026");
+      expect(text).toContain("Shipped ON: 07/23/2026");
     }
   });
 });
@@ -494,10 +494,10 @@ function manyRowTicket(count: number): TicketData {
   });
 }
 
-/** The strip's textual TOP on a page: the bare tear-off order number ("92036" — the header
- *  prints "92036-3", so the bare run is unique to the strip). */
+/** The strip's textual TOP on a page: the bare tear-off order number ("58217" — the header
+ *  prints "58217-3", so the bare run is unique to the strip). */
 const tearTopY = (runs: { text: string; y: number }[]): number | null => {
-  const run = runs.find((r) => r.text.trim() === "92036");
+  const run = runs.find((r) => r.text.trim() === "58217");
   return run === undefined ? null : run.y;
 };
 const partYs = (runs: { text: string; y: number }[]): number[] =>
@@ -701,7 +701,7 @@ describe("the ticket's container table on a rendered page (weights design §13.5
 describe("buildShippingTicketDefinitions — one definition per ticket (pure)", () => {
   const twoTickets = (): TicketData[] => [
     sampleTicket(),
-    sampleTicket({ orderLabel: "72037-1", orderNumber: 72037, poNumber: "PO-B" }),
+    sampleTicket({ orderLabel: "58219-1", orderNumber: 58219, poNumber: "PO-B" }),
   ];
 
   it("returns one definition per ticket, each content-identical to the singular's per-sheet stack", () => {
@@ -716,11 +716,11 @@ describe("buildShippingTicketDefinitions — one definition per ticket (pure)", 
   it("each definition carries ITS order's continuation band — never a sibling ticket's", () => {
     const defs = buildShippingTicketDefinitions(twoTickets());
     const bands = defs.map((d) => allText(d.continuationHeaderSpec!.content).join("\n"));
-    expect(bands[0]).toContain("Order No.: 92036-3");
+    expect(bands[0]).toContain("Order No.: 58217-3");
     expect(bands[0]).toContain("(continued)");
-    expect(bands[0]).not.toContain("72037");
-    expect(bands[1]).toContain("Order No.: 72037-1");
-    expect(bands[1]).not.toContain("92036");
+    expect(bands[0]).not.toContain("58219");
+    expect(bands[1]).toContain("Order No.: 58219-1");
+    expect(bands[1]).not.toContain("58217");
     // The band draws in the top margin; the reserve must clear its own height.
     expect(defs[0].continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
   });
@@ -731,7 +731,7 @@ describe("buildShippingTicketDefinitions — one definition per ticket (pure)", 
     fieldOf(c, "header", "order_no").visible = false;
     const defs = buildShippingTicketDefinitions([sampleTicket()], "SHIPPER", checked(c));
     const band = allText(defs[0].continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Work Order: 92036-3");
+    expect(band).toContain("Work Order: 58217-3");
     // …while the sheet body itself honours the hide.
     expect(textOf(defs[0].content)).not.toContain("Work Order:");
   });
@@ -793,8 +793,8 @@ describe.each(["SHIPPER", "MOS_SHIPPER"] as const)("the ticket's totals and stri
     ["with no container rows", NET_1031, [], [NET]],
     ["with a container row that has no tare each", NET_1031, [...ROWS_1031, bin(2, null)], [NET]],
     ["with a tare each of 0", NET_1031, [bin(3, 0)], [NET, ["Tare:", "0.00 lb"], ["Gross weight:", "1,600.00 lb"]]],
-    ["with fourteen bins at 310 on 4,128.00 lb of parts", [4128], [bin(BINS_14.count, BINS_14.tareEach)],
-      [["Net weight:", "4,128.00 lb"], ["Tare:", "4,340.00 lb"], ["Gross weight:", "8,468.00 lb"]]],
+    ["with fourteen bins at 295 on 4,366.00 lb of parts", [4366], [bin(BINS_14.count, BINS_14.tareEach)],
+      [["Net weight:", "4,366.00 lb"], ["Tare:", "4,130.00 lb"], ["Gross weight:", "8,496.00 lb"]]],
     ["with line weights too large to add up", [CEILING_LB, 0.01], ROWS_1031, [["Net weight:", ""]]],
     ["with a tare too large to work out", NET_1031, [bin(2, CEILING_LB)], [NET]],
     ["with a net and a tare too large together", [CEILING_LB], ROWS_1031, [["Net weight:", "9,999,999,999.99 lb"]]],
@@ -1137,8 +1137,8 @@ describe("the ticket's totals on a rendered page (measured: weights design §13.
   /** The tests' sample text with nine three-line part rows and two container rows. */
   const nineLines = (tareEach: number | null): TicketData => sampleTicket({
     lines: Array.from({ length: 9 }, (_, i) => ({
-      qty: 192, partNumber: `NINE-${i + 1}`, partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 })),
-    containers: [bin(3, tareEach), bin(3, tareEach)], totalQty: 1728,
+      qty: 236, partNumber: `NINE-${i + 1}`, partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 })),
+    containers: [bin(3, tareEach), bin(3, tareEach)], totalQty: 2124,
   });
 
   it("each weight of the totals and of the strip prints on one line with its unit", async () => {
@@ -1158,8 +1158,8 @@ describe("the ticket's totals on a rendered page (measured: weights design §13.
       const { pdf, pages } = await printed(ticket, DEFAULTS.SHIPPER);
       const runsByPage = textRunsWithY(pdf);
       const pageOf = (word: string) => runsByPage.findIndex((runs) => runs.some((r) => r.text.trim() === word)) + 1;
-      // "92036" alone is the strip's order number. "Gross" is drawn by the totals only. 0: not drawn.
-      const figures = { pages, strip: pageOf("92036"), gross: pageOf("Gross") };
+      // "58217" alone is the strip's order number. "Gross" is drawn by the totals only. 0: not drawn.
+      const figures = { pages, strip: pageOf("58217"), gross: pageOf("Gross") };
       measured(`${ticket.lines.length} part lines, the serial line, two container rows, tare each ${tareEach}`, figures);
       return figures;
     };
@@ -1172,7 +1172,7 @@ describe("the ticket's totals on a rendered page (measured: weights design §13.
   const partRows = (count: number): TicketData => {
     const nine = nineLines(42.5);
     return {
-      ...nine, totalQty: 192 * count,
+      ...nine, totalQty: 236 * count,
       lines: Array.from({ length: count }, (_, i) => ({ ...nine.lines[0], partNumber: `ROW-${i + 1}` })),
     };
   };
@@ -1183,10 +1183,10 @@ describe("the ticket's totals on a rendered page (measured: weights design §13.
   /** Where each line of the totals block is drawn, and the strip's order number. The totals are
    *  above the strip, so the first "Complete" is the banner's, the first "Shipped:" ends the
    *  totals' "Quantity Shipped:" and the first "weight:" ends their "Net weight:". "Tare:" and
-   *  "Gross" are drawn by the totals only, and "92036" alone by the strip. */
+   *  "Gross" are drawn by the totals only, and "58217" alone by the strip. */
   const totalsPlaces = (pdf: Buffer) => ({
     banner: drawn(pdf, "Complete")[0], quantity: drawn(pdf, "Shipped:")[0], net: drawn(pdf, "weight:")[0],
-    tare: drawn(pdf, "Tare:")[0], gross: drawn(pdf, "Gross")[0], strip: drawn(pdf, "92036")[0],
+    tare: drawn(pdf, "Tare:")[0], gross: drawn(pdf, "Gross")[0], strip: drawn(pdf, "58217")[0],
   });
 
   it.each([11, 12, 13])("a ticket of %i part lines, whose totals do not all fit under them, starts the whole block on the next page", async (count) => {
@@ -1222,7 +1222,7 @@ describe("the ticket's totals on a rendered page (measured: weights design §13.
     const count = (word: string) => byPage.map((runs) => runs.filter((r) => r.text.trim() === word).length);
     return {
       label: count("LONGLABEL"), labelEnd: count("ENDMARK:"), complete: count("Complete"), quantity: count("Shipped:"),
-      net: count("8,256.00"), tare: count("Tare:"), gross: count("Gross"), order: count("92036"),
+      net: count("8,732.00"), tare: count("Tare:"), gross: count("Gross"), order: count("58217"),
     };
   };
 
@@ -1338,12 +1338,12 @@ describe("the ticket's tear-off strip on a rendered page (#522)", () => {
     return printed(ticketOf(NET_1031, ROWS_1031), checked(c));
   };
   /** How many times each page draws the label's words, the strip's order number and the end of its
-   *  "Shipped ON:". A run is one word. "92036" alone and "ON:" are drawn by the strip only: the
-   *  header prints "92036-3" as one run. */
+   *  "Shipped ON:". A run is one word. "58217" alone and "ON:" are drawn by the strip only: the
+   *  header prints "58217-3" as one run. */
   const stripWordsByPage = (pdf: Buffer) => {
     const byPage = textRunsWithY(pdf);
     const count = (word: string) => byPage.map((runs) => runs.filter((r) => r.text.trim() === word).length);
-    return { label: count("LONGLABEL"), labelEnd: count("ENDMARK:"), order: count("92036"), shippedOn: count("ON:") };
+    return { label: count("LONGLABEL"), labelEnd: count("ENDMARK:"), order: count("58217"), shippedOn: count("ON:") };
   };
   const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
 
@@ -1423,7 +1423,7 @@ describe("the ticket's tear-off strip on a rendered page (#522)", () => {
   const nameWordsByPage = (pdf: Buffer) => {
     const byPage = textRunsWithY(pdf);
     const count = (word: string) => byPage.map((runs) => runs.filter((r) => r.text.trim() === word).length);
-    return { order: count("92036"), shippedOn: count("ON:"), nameEnd: count("SOLDEND") };
+    return { order: count("58217"), shippedOn: count("ON:"), nameEnd: count("SOLDEND") };
   };
 
   // Under the built-in labels a Sold To name of 58 line breaks makes the strip taller than a page
@@ -1512,7 +1512,7 @@ async function makePart(customerId: string) {
   const part = await prisma.part.create({
     data: {
       customerId, partNumber: `TTP-${partSeq}`, name: `Template Part ${partSeq}`,
-      description: "D-001", eachWeight: "21.5000",
+      description: "D-001", eachWeight: "18.5000",
     },
   });
   const code = await prisma.processStepCode.create({ data: { code: `TT-${part.id}`, name: "Austenitize" } });
@@ -1527,22 +1527,22 @@ async function makeAddresses(customerId: string) {
   await prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
 
-async function orderFor(customer: Customer, poNumber = "DEMO-PO-24115"): Promise<OrderDetail> {
+async function orderFor(customer: Customer, poNumber = "DEMO-PO-60418"): Promise<OrderDetail> {
   const part = await makePart(customer.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id, poNumber, customerJobNo: "JOB-9",
-    lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   return order;
 }
@@ -1564,7 +1564,7 @@ async function oneOrderShipment(customer?: Customer): Promise<{ shipper: Shipper
   const shipTo = await makeAddresses(c.id);
   const order = await orderFor(c);
   const { shipper } = await asSystem(() => createShipper({
-    customerId: c.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id, route: "South",
+    customerId: c.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id, route: "South",
     orders: [shipOrderInput(order)],
   }, { canOverrideCreditHold: false }));
   return { shipper, order, customer: c };
@@ -1578,7 +1578,7 @@ async function twoOrderShipment(customer?: Customer): Promise<{
   const orderA = await orderFor(c, "PO-A");
   const orderB = await orderFor(c, "PO-B");
   const { shipper } = await asSystem(() => createShipper({
-    customerId: c.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+    customerId: c.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
     orders: [shipOrderInput(orderA), shipOrderInput(orderB)],
   }, { canOverrideCreditHold: false }));
   return { shipper, orderA, orderB, customer: c };

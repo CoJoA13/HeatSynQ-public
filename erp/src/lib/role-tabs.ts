@@ -29,5 +29,6 @@ export function deleteRoleGate(
   return { disabled: true, title: NO_ROLE_DELETE };
 }
 
-/** A special action's name as the app has always shown it: the key with its underscores spaced. */
-export const specialActionName = (action: string): string => action.replaceAll("_", " ");
+/** A special action's name as the app has always shown it: the key with its underscores spaced. Stated
+ *  once in `permission-words.ts`, which every denial sentence reads. */
+export { specialActionName } from "./permission-words";

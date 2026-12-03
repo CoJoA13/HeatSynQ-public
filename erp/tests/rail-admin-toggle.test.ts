@@ -22,7 +22,7 @@ describe("rail admin toggle", () => {
 
 describe("initials", () => {
   it("takes the first letter of the first two words, upper-cased; blank-safe", () => {
-    expect(initials("Colton Jones")).toBe("CJ");
+    expect(initials("Alex Example")).toBe("AE");
     expect(initials("admin")).toBe("A");
     expect(initials("  mary   ann smith ")).toBe("MA");
     expect(initials("")).toBe("");

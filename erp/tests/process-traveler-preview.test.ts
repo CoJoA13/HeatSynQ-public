@@ -213,8 +213,24 @@ describe("read-only process traveler", () => {
     expect(Buffer.byteLength(JSON.stringify(input))).toBeGreaterThan(1024 * 1024);
     // Both headers (whole-branch review, Minor 4): the SAMPLE first, so a mutation reaching
     // rendering names the SAMPLE path.
-    await expect(renderProcessTravelerPreview(f.part.id, { ...input, context: null }, FULL)).rejects.toThrow(/1 MiB/);
-    await expect(renderProcessTravelerPreview(f.part.id, input, FULL)).rejects.toThrow(/1 MiB/);
+    // The preview's own sentence (ruling 17; the lane's choice under the owner's delegation of
+    // 2026-11-28), as a 400: a preview is not a save. Through the route the request's own 413
+    // answers first (process-traveler-preview-routes.test.ts), and the dialog refuses before it posts.
+    const tooLong = { status: 400, message: "The process steps are too long to preview. Shorten the instructions." };
+    await expect(renderProcessTravelerPreview(f.part.id, { ...input, context: null }, FULL)).rejects.toMatchObject(tooLong);
+    await expect(renderProcessTravelerPreview(f.part.id, input, FULL)).rejects.toMatchObject(tooLong);
+    // A request that goes round the page can pass that first check and still be too long once
+    // read: the schema writes an empty unit as null, two bytes more a row, which the table never
+    // sends. The document's own check answers then, and in a preview it is the preview's sentence.
+    const grown = Array.from({ length: 30 }, (_, i) => ({ key: `new:${randomUUID()}`, label: `Row${i}`, type: "TEXT" as const, unit: "", value: "v".repeat(500) }));
+    const crafted = (count: number, pad = 0) => ({ ...f.input, context: null, steps: Array.from({ length: count }, (_, i) => ({ clientId: `new:${randomUUID()}`, stepId: null, codeId: f.code.id,
+      instruction: "x".repeat(Math.max(0, Math.min(4000, pad - i * 4000))), parameters: grown })) });
+    const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+    let count = 1; while (size(crafted(count + 1)) <= 1024 * 1024) count += 1;
+    const atLimit = crafted(count, 1024 * 1024 - size(crafted(count)));
+    expect(size(atLimit)).toBe(1024 * 1024);
+    expect(size(atLimit.steps.map(s => ({ ...s, parameters: s.parameters.map(p => ({ ...p, unit: null })) })))).toBeGreaterThan(1024 * 1024);
+    await expect(renderProcessTravelerPreview(f.part.id, atLimit, FULL)).rejects.toMatchObject(tooLong);
   });
   it("refuses missing orders, wrong numbers, rider-only parts, voided orders and removed loads", async () => {
     const f = await fixture();
@@ -392,7 +408,7 @@ describe("preview permissions (spec 2026-09-26 §5)", () => {
   it("refuses an order context without orders.view before opening a transaction, and still renders that caller's SAMPLE", async () => {
     const f = await fixture();
     const noOrders = { orders: false, customers: true };
-    const refusal = { status: 403, message: "Previewing an order needs orders.view access" };
+    const refusal = { status: 403, message: "Previewing an order requires the Orders view permission." };
     const opened = await countTransactions(async () => {
       await expect(renderProcessTravelerPreview(f.part.id, f.input, noOrders)).rejects.toMatchObject(refusal);
       // Nothing was read: a missing order, a missing part and a stale baseline are the same 403,

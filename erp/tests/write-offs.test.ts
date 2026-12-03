@@ -12,6 +12,7 @@ import { buildStatement } from "@/server/statements";
 import { invoiceOpenBalance, type ApplicationLite } from "@/server/ar-balances";
 import { HttpError } from "@/server/errors";
 import { formatDateOnly, parseDateOnly, todayDateOnly } from "@/lib/business-days";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 // -------------------------------------------------------------------------------------------
 // #77 — the STANDALONE bad-debt write-off. Spec §3 ruling 1 calls for write-offs in both flavors —
@@ -105,7 +106,7 @@ async function payInvoice(inv: Fixture, amount: number, dateStr: string = TODAY)
   seq += 1;
   const on = parseDateOnly(dateStr);
   const batch = await prisma.receiptBatch.create({
-    data: { batchNumber: 920000 + seq, depositDate: on },
+    data: { batchNumber: 840000 + seq, depositDate: on },
   });
   const paymentType = await prisma.paymentType.create({ data: { name: `WOPT-${seq}` } });
   const payment = await prisma.payment.create({
@@ -186,6 +187,22 @@ describe("writeOffInvoice — the standalone bad-debt write-off (#77)", () => {
     await expect(asSystem(() => writeOffInvoice({ invoiceId: inv.invoiceId, amount: 100 })))
       .rejects.toMatchObject({ status: 400, message: "a write-off needs a reason" });
     expect(await prisma.application.count()).toBe(0);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, row T62. The customer page's Write off refuses
+  // a Reason past its limit on the open item's own line (OpenItemRow's submitWriteOff), and that
+  // figure is the one this schema reads from src/lib/money-boxes.ts. Spelled out here, never read
+  // from the leaf. The schema measures the reason as sent, before the service trims it, and the
+  // page sends it as typed: so the page measures it as typed too.
+  it("a reason is stored at 4,000 characters, and refused at 4,001 as sent (ruling 17, T62)", async () => {
+    const inv = await invoiceFixture({ total: 1000 });
+    const writeOff = (reason: string) => asSystem(() => writeOffInvoice({ invoiceId: inv.invoiceId, amount: 100, reason }));
+    await refusedTooBig(() => writeOff("x".repeat(4001)), ["reason"], 4000);
+    await refusedTooBig(() => writeOff(`${"x".repeat(4000)} `), ["reason"], 4000);
+    expect(await prisma.application.count()).toBe(0);
+    await writeOff("x".repeat(4000));
+    const app = await prisma.application.findFirstOrThrow({ where: { invoiceId: inv.invoiceId, type: "WRITE_OFF" } });
+    expect(app.reason).toBe("x".repeat(4000));
   });
 
   it("refuses a whitespace-only reason", async () => {

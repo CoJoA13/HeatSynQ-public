@@ -20,6 +20,9 @@ import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { BADGE_WARNING, BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions, partOptions as partMenuOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { shippedEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/reports/shipped.ts's row types — NOT imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -53,7 +56,7 @@ const GROUP_HEADER: Record<"customer" | "part" | "month" | "day", string> = {
 };
 
 export function ShippedReport() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   const customersGate = gate(perms, "customers.view");
   const partsGate = gate(perms, "parts.view");
@@ -67,9 +70,6 @@ export function ShippedReport() {
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [parts, setParts] = useState<PartOption[]>([]);
   const [result, setResult] = useState<ShippedResult>({ groupBy: "none", rows: [] });
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
-  // never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Codex fix 3: option-fetch failures live in their OWN state. The report load()'s setError(null)
   // on success must not erase a customer/part options failure — that would leave a silently
@@ -103,14 +103,13 @@ export function ShippedReport() {
     try {
       data = await api<ShippedResult>(`/api/reports/shipped${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setResult(data);
     setAppliedQuery(query);
     setError(null);
-    setLoaded(true);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -138,16 +137,14 @@ export function ShippedReport() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Shipped" subtitle="Basis: Ship date" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -155,7 +152,6 @@ export function ShippedReport() {
   const totalQty = result.rows.reduce((s, r) => s + r.qty, 0);
   const totalWeight = result.rows.reduce((s, r) => s + r.weight, 0);
   const isDetail = result.groupBy === "none";
-  const colCount = isDetail ? 6 : 4;
   // Export is live only once a load has SUCCEEDED (appliedQuery non-null); the table shows stale data
   // while a reload is behind the current filters. See report-export-state.ts (Codex fixes 5 & 6).
   const { exportable, showingStale } = exportState(appliedQuery, query);
@@ -210,6 +206,8 @@ export function ShippedReport() {
       </section>
 
       <div className={`${CARD_FLUSH} overflow-x-auto ${showingStale ? "opacity-60" : ""}`}>
+        <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: error !== null, count: result.rows.length })}
+                      words={shippedEmptyWords({ from, to, customer: pickedLabel(customerOptions(customers), customerId), part: pickedLabel(partMenuOptions(partOptions), partId) })} className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -265,11 +263,6 @@ export function ShippedReport() {
                 <td className={`${TABLE_CELL} text-right tabular-nums`}>{formatNumber(r.weight, 2)}</td>
               </tr>
             ))}
-            {result.rows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={colCount} className="p-4 text-center text-ink-500">Nothing shipped in range</td>
-              </tr>
-            )}
           </tbody>
           {result.rows.length > 0 && (
             <tfoot>
@@ -292,6 +285,7 @@ export function ShippedReport() {
             </tfoot>
           )}
         </table>
+        </FilteredList>
       </div>
     </div>
   );

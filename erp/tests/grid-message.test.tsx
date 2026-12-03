@@ -40,7 +40,7 @@ function shown(...steps: Step[]): string | null {
   return text === "" ? null : text;
 }
 
-const REFUSED = "Line 1: ship-now quantity must be a whole number of at least 0.";
+const REFUSED = "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.";
 const GONE = "This draft is no longer available to save.";
 const DIRTY: Step = { dirty: true };
 const CLEAN: Step = { dirty: false };

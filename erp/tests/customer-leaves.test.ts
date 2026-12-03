@@ -22,7 +22,7 @@ describe("the customers list's presets", () => {
 });
 
 describe("the customer page's leaf", () => {
-  it("names the six tabs in order, each reached by its sections' ids, none registering unsaved work", () => {
+  it("names the six tabs in order, each reached by its sections' ids", () => {
     expect(customerTabs().map((t) => [t.key, t.label])).toEqual([
       ["overview", "Overview & notes"], ["addresses", "Addresses & contacts"], ["terms", "Terms & billing"],
       ["defaults", "Defaults & documents"], ["receivables", "Receivables"], ["history", "History"],
@@ -38,8 +38,24 @@ describe("the customer page's leaf", () => {
     expect(tabForLocation(customerTabs(), "", "#contacts")).toBe("addresses");
     expect(tabForLocation(customerTabs(), "", "#standing-notes")).toBe("overview");
     expect(tabForLocation(customerTabs(), "?tab=terms", "")).toBe("terms");
-    expect(customerTabs().every((t) => t.sections.length === 0)).toBe(true);
-    expect(tabsWithUnsaved(customerTabs(), ["Lines"]).size).toBe(0);
+  });
+
+  // Until ruling 17's hold (PR 7b) no section of this page registered unsaved work and every
+  // `sections` was empty. A header text box that holds a text too long to save registers now,
+  // under its own name, and the tab that draws it badges. Nothing else on the page registers.
+  it("badges Overview & notes and Terms & billing for a header text held there, and no tab for anything else", () => {
+    const tabs = customerTabs();
+    expect(Object.fromEntries(tabs.map((t) => [t.key, t.sections]))).toEqual({
+      overview: ["Customer code", "Customer name", "Phone", "Standing notes: At order entry", "Standing notes: At shipping", "Standing notes: At invoicing"],
+      addresses: [],
+      terms: ["Default PO", "Invoice folder"],
+      defaults: [], receivables: [], history: [],
+    });
+    expect(tabsWithUnsaved(tabs, ["Phone"])).toEqual(new Set(["overview"]));
+    expect(tabsWithUnsaved(tabs, ["Standing notes: At shipping", "Invoice folder"])).toEqual(new Set(["overview", "terms"]));
+    // A name another page's section registers under, a note's bare label and Phone's accessible
+    // name are not names a box here registers under.
+    expect(tabsWithUnsaved(tabs, ["Lines", "At shipping", "Customer phone"]).size).toBe(0);
   });
 
   it("writes the subtitle from the code, the active flag and a parent", () => {

@@ -48,9 +48,9 @@ import { assertRun, piecesLines, printedPages, storedPdf, weightLines } from "..
 /** What each example keys. A type is picked by ctx.fixtures[typeIdKey] and a part by ctx.fixtures[partNumberKey]. */
 export const EXAMPLES = Object.freeze({
   bins: Object.freeze({
-    partNumberKey: "binsPartNumber", partNumber: "E2E-BINS-PART", partName: "E2E Bins Part", qty: 192, eachLb: 21.5,
+    partNumberKey: "binsPartNumber", partNumber: "E2E-BINS-PART", partName: "E2E Bins Part", qty: 236, eachLb: 18.5,
     containers: Object.freeze([
-      Object.freeze({ typeIdKey: "binTypeId", typeName: "E2E Bin", count: 14, pieces: null, typeTareEach: 310 }),
+      Object.freeze({ typeIdKey: "binTypeId", typeName: "E2E Bin", count: 14, pieces: null, typeTareEach: 295 }),
     ]),
   }),
   skids: Object.freeze({
@@ -69,30 +69,30 @@ export const EXAMPLES = Object.freeze({
 // where the word prints alone. Only `orderReadings` reads this table, and it hands out copies.
 const ORDER_SIDE = {
   bins: {
-    quantity: "192",
-    rows: [{ type: "E2E Bin", count: "14", pieces: "", tareEach: "310", tareTotal: "4,340.00" }],
+    quantity: "236",
+    rows: [{ type: "E2E Bin", count: "14", pieces: "", tareEach: "295", tareTotal: "4,130.00" }],
     totals: {
       tag: null,
       rows: {
-        Parts: ["192", "4,128.00", "", ""],
-        Containers: ["Not entered", "", "4,340.00", ""],
-        Order: ["", "4,128.00", "4,340.00", "8,468.00"],
+        Parts: ["236", "4,366.00", "", ""],
+        Containers: ["Not entered", "", "4,130.00", ""],
+        Order: ["", "4,366.00", "4,130.00", "8,496.00"],
       },
       note: null,
       weighed: [],
     },
-    strip: "Parts 192 pcs · Container pieces not entered · Loads 192 · Serials not entered",
+    strip: "Parts 236 pcs · Container pieces not entered · Loads 236 · Serials not entered",
     traveler: {
       pages: 1,
       runs: [
-        ["Net weight", "192"],
-        ["21.5 lb", "4,128 lb", "Order Quantity"],
-        ["Order totals", "192", "192", "4,128 lb", "E2E Bin", "14", "4,340 lb", "310 lb each",
-          "Net 4,128 lb", "Tare 4,340 lb", "Gross 8,468 lb", "Process:"],
+        ["Net weight", "236"],
+        ["18.5 lb", "4,366 lb", "Order Quantity"],
+        ["Order totals", "236", "236", "4,366 lb", "E2E Bin", "14", "4,130 lb", "295 lb each",
+          "Net 4,366 lb", "Tare 4,130 lb", "Gross 8,496 lb", "Process:"],
       ],
-      weights: ["21.5 lb", "4,128 lb", "4,128 lb", "4,340 lb", "310 lb each"],
+      weights: ["18.5 lb", "4,366 lb", "4,366 lb", "4,130 lb", "295 lb each"],
       pieces: [],
-      totals: { net: "4,128 lb", tare: "4,340 lb", gross: "8,468 lb" },
+      totals: { net: "4,366 lb", tare: "4,130 lb", gross: "8,496 lb" },
     },
   },
   skids: {
@@ -145,20 +145,20 @@ function orderReadings(example) {
 // first line, which holds the order's number.
 const SHIPMENT_SIDE = {
   bins: {
-    quantity: "192",
-    rows: [{ type: "E2E Bin", count: "14", tareEach: "310", tareTotal: "4,340.00" }],
-    totals: { tag: null, cells: ["4,128.00", "4,340.00", "8,468.00"], note: null },
+    quantity: "236",
+    rows: [{ type: "E2E Bin", count: "14", tareEach: "295", tareTotal: "4,130.00" }],
+    totals: { tag: null, cells: ["4,366.00", "4,130.00", "8,496.00"], note: null },
     ticket: {
       runs: [
-        ["Net weight", "192"],
-        ["4,128 lb", "Container Type"],
-        ["Cust Cont Id", "E2E Bin", "14", "4,340 lb", "310 lb each"],
+        ["Net weight", "236"],
+        ["4,366 lb", "Container Type"],
+        ["Cust Cont Id", "E2E Bin", "14", "4,130 lb", "295 lb each"],
       ],
-      totalsRun: ["Quantity Shipped:", "192", "Net weight:", "4,128.00 lb", "Tare:", "4,340.00 lb", "Gross weight:", "8,468.00 lb"],
-      stripRun: ["Quantity Shipped:", "192.00", "Net weight:", "4,128.00 lb", "Received By: _______________________"],
-      weights: ["4,128 lb", "4,340 lb", "310 lb each", "4,128.00 lb", "4,340.00 lb", "8,468.00 lb", "4,128.00 lb"],
+      totalsRun: ["Quantity Shipped:", "236", "Net weight:", "4,366.00 lb", "Tare:", "4,130.00 lb", "Gross weight:", "8,496.00 lb"],
+      stripRun: ["Quantity Shipped:", "236.00", "Net weight:", "4,366.00 lb", "Received By: _______________________"],
+      weights: ["4,366 lb", "4,130 lb", "295 lb each", "4,366.00 lb", "4,130.00 lb", "8,496.00 lb", "4,366.00 lb"],
     },
-    bol: { run: ["Check Column", "14", "8,468 lb", "Gross weight"], weights: ["8,468 lb"] },
+    bol: { run: ["Check Column", "14", "8,496 lb", "Gross weight"], weights: ["8,496 lb"] },
   },
   skids: {
     quantity: "30",

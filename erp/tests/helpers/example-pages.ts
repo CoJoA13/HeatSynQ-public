@@ -22,7 +22,7 @@ export type PageOrder = {
   containers: { typeName: string; count: number; pieces: number | null; tareEach: number | null }[];
 };
 
-const COMPANY = { name: "Example Heat Treating", address: "100 Example Way  Anniston  AL  36207", phone: "256 555 0100" };
+const COMPANY = { name: "Example Heat Treating", address: "100 Example Way  Exampleton  ZZ  00112", phone: "202 555 0100" };
 const CUSTOMER = "Demo Components Corporation";
 const NO_ADDRESS = { street: "", city: "", state: "", zip: "" };
 const SHIP_DATE = "2026-10-12";

@@ -10,6 +10,7 @@ import { emptyListState, landFailure, landRows, listStatus, type ListState } fro
 import { ListStatus, PageStatus } from "../src/components/PageStatus";
 import { runNode, source } from "./helpers/lift-callback";
 import { NOTICE, TEXT_MUTED } from "@/lib/ui-classes";
+import { gate } from "@/lib/permission-ui";
 
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
 
@@ -88,7 +89,11 @@ describe("PageStatus and ListStatus", () => {
   it("ListStatus draws each state's sentence", () => {
     expect(renderToStaticMarkup(<ListStatus status="loading" empty="Nothing printed yet." />)).toContain("Loading…");
     expect(renderToStaticMarkup(<ListStatus status="empty" empty="Nothing printed yet." />)).toContain("Nothing printed yet.");
-    expect(renderToStaticMarkup(<ListStatus status="denied" denied="Requires x" empty="e" />)).toContain("Requires x");
+    // Ruling 13: a denied list shows the one permission notice, by the list's own gate.
+    expect(renderToStaticMarkup(<ListStatus status="denied" gate={gate([], "quotes.view")} empty="e" />)).toContain("Requires the Quotes view permission.");
+    expect(renderToStaticMarkup(<ListStatus status="denied" gate={gate(undefined, "quotes.view")} empty="e" />)).toContain("Loading…");
+    expect(renderToStaticMarkup(<ListStatus status="denied" gate={gate({ failedRead: "Request failed (500)" }, "quotes.view")} empty="e" />))
+      .toContain("Your permissions could not be loaded: Request failed (500)");
     expect(renderToStaticMarkup(<ListStatus status="error" error="boom" empty="e" />)).toContain("text-red-700\">boom");
     expect(renderToStaticMarkup(<ListStatus status="error" empty="e" />)).toBe("");
   });

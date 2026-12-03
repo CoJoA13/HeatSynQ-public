@@ -141,7 +141,7 @@ export function assertRun(lines, run, what) {
   assert.fail(`${what}: the page does not draw ${JSON.stringify(run)} as whole lines one after another. It drew ${JSON.stringify(lines)}`);
 }
 
-/** The lines that are a printed weight, in order: "4,128 lb", "4,128.00 lb", "310 lb each". */
+/** The lines that are a printed weight, in order: "4,366 lb", "4,366.00 lb", "295 lb each". */
 export function weightLines(lines) {
   return lines.filter((line) => WEIGHT_LINE.test(line));
 }
@@ -152,9 +152,9 @@ export function piecesLines(lines) {
 }
 
 /**
- * A weight as whole cents, from paper's text ("8,468 lb", "1,727.5 lb") or a screen cell's
- * ("8,468.00"): grouped or plain digits, at most two decimals, an optional " lb". Anything else
- * fails: a word, a dash, "310 lb each" and "Net 300 lb" included.
+ * A weight as whole cents, from paper's text ("8,496 lb", "1,727.5 lb") or a screen cell's
+ * ("8,496.00"): grouped or plain digits, at most two decimals, an optional " lb". Anything else
+ * fails: a word, a dash, "295 lb each" and "Net 300 lb" included.
  */
 export function poundsCents(text, what) {
   const match = WEIGHT_TEXT.exec(text);

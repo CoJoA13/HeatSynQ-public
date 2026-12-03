@@ -14,6 +14,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { InspectionsSection } from "../src/app/parts/[id]/InspectionsSection";
 import { SpecsSection } from "../src/app/parts/[id]/SpecsSection";
+import { makeHeldStore } from "../src/lib/held-boxes";
+import { NONE_HELD } from "../src/lib/held-texts";
 import { OPTIONS_FAILED, optionsSelectTitle } from "../src/lib/options-read";
 import type { Gate } from "../src/lib/permission-ui";
 import { LOADING_OPTIONS } from "../src/lib/waiting-titles";
@@ -21,7 +23,7 @@ import { jsxTags } from "./helpers/jsx-source";
 import { literalTexts } from "./helpers/ts-parse";
 
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
-const DENIED: Gate = { allowed: false, disabled: true, title: "Requires parts.edit" };
+const DENIED: Gate = { allowed: false, disabled: true, title: "Requires the Parts edit permission." };
 
 describe("the words", () => {
   it("the loading title is the owner's (2026-11-02), and the failure sentence is the one the selects always carried", () => {
@@ -36,7 +38,7 @@ describe("optionsSelectTitle", () => {
   });
 
   it("a read that is out keeps a closed gate's own title", () => {
-    expect(optionsSelectTitle(DENIED, "loading")).toBe("Requires parts.edit");
+    expect(optionsSelectTitle(DENIED, "loading")).toBe("Requires the Parts edit permission.");
   });
 
   it("a read that failed says so, ahead of the gate, as before", () => {
@@ -46,7 +48,7 @@ describe("optionsSelectTitle", () => {
 
   it("a read that is ready gives the gate's title", () => {
     expect(optionsSelectTitle(OPEN, "ready")).toBeUndefined();
-    expect(optionsSelectTitle(DENIED, "ready")).toBe("Requires parts.edit");
+    expect(optionsSelectTitle(DENIED, "ready")).toBe("Requires the Parts edit permission.");
   });
 });
 
@@ -69,12 +71,13 @@ describe("while the options read is out (the first render)", () => {
     const html = renderToStaticMarkup(
       <SpecsSection partId="part-1" perms={["parts.view"]} onOptionsError={() => {}} />,
     );
-    expect(selectTitles(html)).toEqual(["Requires parts.edit"]);
+    expect(selectTitles(html)).toEqual(["Requires the Parts edit permission."]);
   });
 
   it("Inspections' entry row says both its reads are loading", () => {
     const html = renderToStaticMarkup(
-      <InspectionsSection partId="part-1" perms={["parts.view", "parts.edit"]} onOptionsError={() => {}} />,
+      <InspectionsSection partId="part-1" perms={["parts.view", "parts.edit"]} holds={{ store: makeHeldStore(), held: NONE_HELD }}
+                          onOptionsError={() => {}} />,
     );
     expect(selectTitles(html)).toEqual([LOADING_OPTIONS, LOADING_OPTIONS]);
     expect(html).not.toContain(OPTIONS_FAILED);

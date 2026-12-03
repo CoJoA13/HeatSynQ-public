@@ -4,7 +4,7 @@ it("retains an explicit minimal shipment baseline rather than whole endpoint res
   const response = {
     permissions: ["shipping.create", "customers.view", "orders.view"],
     customer: { id: "customer", code: "C", name: "Customer", creditHold: false, creditLimit: "PRIVATE UNRELATED CUSTOMER VALUE" },
-    addresses: [{ id: "address", kind: "SHIP_TO", name: "Dock", street: "Main", city: "Town", state: "IL", zip: "12345", audit: "PRIVATE ADDRESS AUDIT" }],
+    addresses: [{ id: "address", kind: "SHIP_TO", name: "Dock", street: "Main", city: "Town", state: "ZZ", zip: "00412", audit: "PRIVATE ADDRESS AUDIT" }],
     carriers: [{ id: "carrier", name: "Carrier", internalMetadata: "PRIVATE CARRIER METADATA" }],
     orders: [{ id: "order", customerId: "customer", orderNumber: 42, poNumber: "PO", customerJobNo: "Job", status: "OPEN", voided: false,
       notes: "PRIVATE ORDER NOTES", loads: [{ contents: "PRIVATE LOAD" }], charges: [{ contents: "PRIVATE CHARGE" }],

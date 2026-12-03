@@ -51,109 +51,109 @@ const LEFT = 24; // LETTER with 24pt margins: the content width is 564, its righ
 // One record per document, as the template suites write them.
 // ------------------------------------------------------------------------------------------------
 
-const BARCODE = pngDataUri(await barcodePng("91246"));
+const BARCODE = pngDataUri(await barcodePng("63508"));
 
 const traveler: TravelerData = {
-  orderNumber: 91246, poNumber: "", customerName: "Demo Castings Group", receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"],
-  customerPhone: "", company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
+  orderNumber: 63508, poNumber: "", customerName: "Demo Castings Group", receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"],
+  customerPhone: "", company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
   lines: [{
-    qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate",
-    description: "Machined", eachWeight: 13.5, lineWeight: 60750,
+    qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket",
+    description: "Forged", eachWeight: 12.5, lineWeight: 53750,
   }],
-  orderQty: 4500,
-  containers: [{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }],
-  materialName: "Ductile Iron", processId: "DEMO-PL-2001",
-  inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+  orderQty: 4300,
+  containers: [{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }],
+  materialName: "4140 Steel", processId: "DEMO-PL-2001",
+  inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
   revisionNumber: 1,
   steps: [{
-    position: 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.",
+    position: 1, codeName: "Austemper", instruction: "Preheat to 1000F.",
     values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }],
   }],
-  sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE }],
+  sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE }],
   processName: "",
 };
 
 const ticket: TicketData = {
   company: {
-    name: "Example Heat Treating - Alabama,", address: "1201 Front St", phone: "(256) 555-0100",
+    name: "Example Heat Treating - Midland,", address: "1201 Front St", phone: "(202) 555-0100",
     liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH.",
   },
-  soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-  shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-  orderLabel: "92036-3", orderNumber: 92036, shipDate: "2026-07-29",
-  poNumber: "DEMO-PO-24115", packingListNo: 92826, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
-  lines: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
+  soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+  shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+  orderLabel: "58217-3", orderNumber: 58217, shipDate: "2026-07-23",
+  poNumber: "DEMO-PO-60418", packingListNo: 61744, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
+  lines: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
   containers: [
     { typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 42.5 },
     { typeName: "Bin", count: 2, customerContainerId: "DEMO-COMP-78", tareEach: 42.5 },
   ],
   serials: [{ serial: "SN-0001", description: "Heat A1" }],
-  shippedComplete: true, totalQty: 192,
+  shippedComplete: true, totalQty: 236,
 };
 
 const bol: BolData = {
-  company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way  Anniston  AL  36207" },
-  bolNumber: 92795, proNumber: "PRO-4471", scacCode: "GFMC", carrierName: "Demo Foundry Truck", shipDate: "2026-07-06",
-  consignee: { name: "Example Coating", street: "400 Demo Drive", city: "Birmingham", state: "AL", zip: "35217" },
-  orderNumbers: [91955], poNumbers: ["DEMO-PO-24115"], packageCount: 15, freightDescription: "Manufactured Castings I/S",
-  orders: [{ lineWeights: [11415], containers: [] }], freightClass: "70", freightTerms: "PREPAID",
+  company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way  Exampleton  ZZ  00112" },
+  bolNumber: 40517, proNumber: "PRO-5517", scacCode: "EXMP", carrierName: "Demo Line Truck", shipDate: "2026-07-09",
+  consignee: { name: "Example Finishing", street: "400 Demo Drive", city: "Demoport", state: "ZZ", zip: "00311" },
+  orderNumbers: [40311], poNumbers: ["DEMO-PO-60418"], packageCount: 12, freightDescription: "Machined Steel Parts",
+  orders: [{ lineWeights: [12630], containers: [] }], freightClass: "65", freightTerms: "PREPAID",
 };
 
 const cert: CertPdfData = {
-  company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way  Anniston  AL  36207", phone: "256-555-0100" },
-  orderLabel: "92036-3", printDate: "2026-08-03", entryDate: "2026-07-29",
-  to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-  poNumber: "DEMO-PO-24115", packingListNo: 92826, material: "steel",
-  parts: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
-  statement: "We certify that the listed Parts / Materials were heat treated as follows:",
+  company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way  Exampleton  ZZ  00112", phone: "202-555-0100" },
+  orderLabel: "58217-3", printDate: "2026-08-07", entryDate: "2026-07-23",
+  to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+  poNumber: "DEMO-PO-60418", packingListNo: 61744, material: "carbon steel",
+  parts: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
+  statement: "We certify that the parts listed were processed as follows:",
   requirements: [{
-    lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular",
-    specification: "Were heat treated as per P.O. NONE", scale: "HRC", readings: [28, 30, 29],
+    lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor",
+    specification: "Hardened per customer drawing", scale: "HRC", readings: [30.4, 31.2, 29.6],
   }],
   serialBlocks: [], freeform: "",
-  signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: null },
+  signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Midland, LLC", signatureDataUri: null },
 };
 
 const invoice: InvoicePdfData = {
-  company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100" },
-  remitTo: { name: "Example Heat Treating - Alabama, LLC", lines: ["100 Example Way", "Anniston AL 36207"] },
-  billTo: ["Demo Foundry - Columbus LLC", "500 Example Street", "Columbus  GA  31902-0096"],
-  shipTo: ["Demo Foundry - Columbus LLC", "500 Example Street", "Columbus  GA  31902-0096"],
-  title: "Invoice", documentNumber: "7 - 92026", invoiceDate: "2026-07-29", termsName: "Net 30",
-  orderNumber: 92026, poNumber: "89499", materialName: "Ductile Iron", processNames: "Austemper",
-  parts: [{ qty: 144, partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "", eachWeight: 21, totalWeight: 3024 }],
-  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: 937.44, partIndex: 0 }],
-  subtotal: 937.44, surchargeRows: [], chargeRows: [], certRow: null, freightRow: null, taxRow: null, total: 937.44,
+  company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100" },
+  remitTo: { name: "Example Heat Treating - Midland, LLC", lines: ["100 Example Way", "Exampleton ZZ 00112"] },
+  billTo: ["Demo Foundry - Eastside LLC", "500 Example Street", "Eastside  ZZ  00211-0042"],
+  shipTo: ["Demo Foundry - Eastside LLC", "500 Example Street", "Eastside  ZZ  00211-0042"],
+  title: "Invoice", documentNumber: "3 - 58104", invoiceDate: "2026-07-23", termsName: "Net 30",
+  orderNumber: 58104, poNumber: "61372", materialName: "4140 Steel", processNames: "Austemper",
+  parts: [{ qty: 168, partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 19, totalWeight: 3192 }],
+  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: 955.92, partIndex: 0 }],
+  subtotal: 955.92, surchargeRows: [], chargeRows: [], certRow: null, freightRow: null, taxRow: null, total: 955.92,
 };
 
 const statement: StatementData = {
-  asOf: "2026-07-29",
-  company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100" },
-  remitTo: { name: "Example Heat Treating - Alabama, LLC", lines: ["100 Example Way", "Anniston AL 36207"] },
-  customer: { code: "C100", name: "Demo Foundry - Columbus LLC", billTo: ["Demo Foundry - Columbus LLC", "500 Example Street"] },
-  openItems: [{ documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 }],
+  asOf: "2026-07-23",
+  company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100" },
+  remitTo: { name: "Example Heat Treating - Midland, LLC", lines: ["100 Example Way", "Exampleton ZZ 00112"] },
+  customer: { code: "C100", name: "Demo Foundry - Eastside LLC", billTo: ["Demo Foundry - Eastside LLC", "500 Example Street"] },
+  openItems: [{ documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 }],
   aging: {
-    customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Columbus LLC",
+    customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Eastside LLC",
     current: 0, d1_30: 0, d31_60: 400, d61_90: 0, d90_plus: 0, unapplied: 200, net: 200,
   },
   financeCharge: null, totalDue: 200,
 };
 
 const quote: QuotePdfData = {
-  company: { name: "Example Supplier Inc.", address: "600 Example Street\nCrystal Lake IL 60014", phone: "312.555.0100" },
-  quoteNumber: 1006, effectiveDate: "2018-06-30", expiryDate: "2018-07-10", termsName: "Net 30", rfqNumber: "12345",
-  attn: "Casey Example", customerPhone: "312.555.0102", billTo: ["Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"],
+  company: { name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100" },
+  quoteNumber: 2418, effectiveDate: "2018-06-23", expiryDate: "2018-07-03", termsName: "Net 30", rfqNumber: "48213",
+  attn: "Jordan Example", customerPhone: "312.555.0102", billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
   introText: "We are pleased to provide you with the following quotation:",
   lines: [{
-    quotedQty: 100, quotedUnlimited: false, partNumber: "Customer Part ID", partName: "Customer part name",
-    partDescription: "Description of Part", eachWeight: 10, totalLbs: 1000, surcharges: [], material: "Customer Material",
+    quotedQty: 80, quotedUnlimited: false, partNumber: "DEMO-Q-100", partName: "Sample bracket",
+    partDescription: "Bracket, welded", eachWeight: 12, totalLbs: 960, surcharges: [], material: "1018 Steel",
     prices: [{
-      stepName: "Bake", notes: "Quote Notes", setupCharge: 2, unitPrice: 0.15,
-      minimumCharge: 100, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 102,
+      stepName: "Stress Relieve", notes: "See drawing notes", setupCharge: 5, unitPrice: 0.2,
+      minimumCharge: 120, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 125,
     }],
   }],
-  endingStatementText: "Ending Statement from Quote Control", notes: "Our terms are net 30",
-  liabilityText: "You can add a limited Liability Statement here.", signer: { name: "Mr. Johnathen Smith", title: "V.P. Sales" },
+  endingStatementText: "Prices are valid for 30 days.", notes: "Payment terms: net 30 days.",
+  liabilityText: "Liability is limited as stated in our terms.", signer: { name: "Morgan Example", title: "Sales Manager" },
 };
 
 /** Each document's built-in config, its builder over the record above, and its print path's renderer. */

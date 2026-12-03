@@ -29,13 +29,15 @@ import { tareEachAfterTypeChange, typeDefaultTare } from "../src/lib/container-t
 import { decimalRefusal } from "../src/lib/decimal-entry";
 import { CHECKING_ACCESS } from "../src/lib/draft-recovery-words";
 import { ApiError } from "../src/lib/fetcher";
-import { SCALE_GROSS, TARE_EACH } from "../src/lib/order-boxes";
+import { CONTAINER_COUNT, CONTAINER_PIECES, CUSTOMER_CONTAINER_ID, SCALE_GROSS, TARE_EACH } from "../src/lib/order-boxes";
 import {
   createOrderBulkSource, orderAckSnapshot, projectContainers, type ContainerFields, type OrderBulkSnapshot,
 } from "../src/lib/order-bulk-recovery";
 import type { SavedTotalsLine } from "../src/lib/order-totals";
 import { gate, type Gate } from "../src/lib/permission-ui";
 import { DRAFT_RECOVERY_TITLE } from "../src/lib/shipment-gates";
+import { textRefusal } from "../src/lib/text-entry";
+import { wholeNumberSentence } from "../src/lib/whole-number-entry";
 import { bindDraftHarness, openDraftHarness, scalarAdapter } from "./helpers/draft-store";
 import { createDraftStore, type DraftStore } from "../src/lib/draft-store";
 import { EMPTY_DRAFT_SUMMARY } from "../src/lib/draft-session";
@@ -231,7 +233,8 @@ describe("the saved order's Containers grid: what a row shows", () => {
     // above), so below it the first row is Type, Containers, Pieces and Tare each, and the second
     // is Tare total, Scale gross, Cust Cont Id and Remove.
     const html = render(open([container(), container({ id: "container-2", position: 2 })]));
-    const rowClasses = [...html.matchAll(/<div class="([^"]*)"><label\b/g)].map(match => match[1].split(" "));
+    // Each row's element carries its cursor mark too (ruling 3, part B), ahead of its classes.
+    const rowClasses = [...html.matchAll(/<div (?:data-row-first="[^"]*" )?class="([^"]*)"><label\b/g)].map(match => match[1].split(" "));
     expect(rowClasses).toHaveLength(2);
     for (const classes of rowClasses) {
       expect(classes).toContain("grid");
@@ -261,9 +264,9 @@ describe("the saved order's Containers grid: what a row shows", () => {
   it("Tare total follows the row as it is typed, and is a dash while it cannot be worked out", () => {
     const editor = open([container(), container({ id: "container-2", position: 2, typeId: "skid", count: 1, pieces: 15, tareEach: null, customerContainerId: "" })]);
     expect(tareTotals(render(editor))).toEqual(["127.50", "—"]);
-    // The owner's figure: 14 bins at 310 lb is 4,340 lb.
-    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "310" } });
-    expect(tareTotals(render(editor))).toEqual(["4,340.00", "—"]);
+    // The owner's figure: 14 bins at 295 lb is 4,130 lb.
+    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "295" } });
+    expect(tareTotals(render(editor))).toEqual(["4,130.00", "—"]);
     // A Containers box that is not a whole number yet shows no figure, never a wrong one.
     editor.change({ kind: "edit", id: "container-1", patch: { count: "1." } });
     expect(tareTotals(render(editor))).toEqual(["—", "—"]);
@@ -316,12 +319,12 @@ describe("the saved order's Containers grid: the edit gate", () => {
     // The page hands the section its edit gate: `orders.edit`, and the lock on a voided order.
     // This one is the gate of someone who holds no permission, built by the page's own function.
     const closed = gate([], "orders.edit");
-    expect(closed).toEqual({ allowed: false, disabled: true, title: "Requires orders.edit" });
+    expect(closed).toEqual({ allowed: false, disabled: true, title: "Requires the Orders edit permission." });
     const editor = open([container()]);
     // Open first: the same eight controls, none closed and none titled. So the recovery binding is
     // ready to edit, and what closes them below is the gate and nothing else.
     expect(controls(render(editor))).toEqual(CONTROLS.map(name => [name, false, undefined]));
-    expect(controls(render(editor, closed))).toEqual(CONTROLS.map(name => [name, true, "Requires orders.edit"]));
+    expect(controls(render(editor, closed))).toEqual(CONTROLS.map(name => [name, true, "Requires the Orders edit permission."]));
   });
 
   // Save containers is handed `gridGate(editGate, grid.mode)` (#483, #487), and the boxes, Remove
@@ -658,6 +661,7 @@ describe("the saved order's Containers grid: Save containers", () => {
       applyMutation: async (mutation: () => Promise<unknown>) => { await mutation(); },
       api: async (url: string, init: { method: string; body: string }) => { requests.push({ url, init }); return answer(); },
       ApiError, orderId: "order-1", projectContainers, orderAckSnapshot, decimalRefusal, TARE_EACH, SCALE_GROSS,
+      wholeNumberSentence, CONTAINER_COUNT, CONTAINER_PIECES, textRefusal, CUSTOMER_CONTAINER_ID,
     });
     return { save, onError, requests, binding };
   }
@@ -693,11 +697,18 @@ describe("the saved order's Containers grid: Save containers", () => {
 
   it.each<[string, Partial<ContainerFields>, string]>([
     ["a row with no type", { typeId: "" }, "Container 1: pick a type."],
-    ["a blank Containers box", { count: "" }, "Container 1: Containers must be a whole number of at least 1."],
-    ["Containers of 0", { count: "0" }, "Container 1: Containers must be a whole number of at least 1."],
-    ["Containers of 1.5", { count: "1.5" }, "Container 1: Containers must be a whole number of at least 1."],
-    ["Pieces of 0", { pieces: "0" }, "Container 1: Pieces must be a whole number of at least 1."],
-    ["Pieces of 12.5", { pieces: "12.5" }, "Container 1: Pieces must be a whole number of at least 1."],
+    ["a blank Containers box", { count: "" }, "Container 1: Containers must be a whole number from 1 to 2,147,483,647."],
+    ["Containers of 0", { count: "0" }, "Container 1: Containers must be a whole number from 1 to 2,147,483,647."],
+    ["Containers of 1.5", { count: "1.5" }, "Container 1: Containers must be a whole number from 1 to 2,147,483,647."],
+    ["Pieces of 0", { pieces: "0" }, "Container 1: Pieces must be a whole number from 1 to 2,147,483,647."],
+    ["Pieces of 12.5", { pieces: "12.5" }, "Container 1: Pieces must be a whole number from 1 to 2,147,483,647."],
+    // Ruling 17, T9 to T11: each box's ceiling is its column's, and the page refuses one past it in
+    // the box's own sentence. Before, the figure went to the server and came back as a schema path.
+    ["Containers one past the column", { count: "2147483648" }, "Container 1: Containers must be a whole number from 1 to 2,147,483,647."],
+    ["Pieces one past the column", { pieces: "2147483648" }, "Container 1: Pieces must be a whole number from 1 to 2,147,483,647."],
+    ["a Cust Cont Id of 61 characters", { customerContainerId: "B".repeat(61) }, "Container 1: customer container ID must be at most 60 characters."],
+    // The schema does not trim this box, so the page measures it as typed: 60 and a space is 61.
+    ["a Cust Cont Id of 60 characters and a space", { customerContainerId: `${"B".repeat(60)} ` }, "Container 1: customer container ID must be at most 60 characters."],
     ["a negative Tare each", { tareEach: "-1" }, "Container 1, Tare each (lb): cannot be negative."],
     ["a negative Scale gross", { scaleGross: "-0.01" }, "Container 1, Scale gross (lb): cannot be negative."],
     // The one rule's sentences (decimal entry design §1.2): text that is not a number, too many
@@ -717,22 +728,36 @@ describe("the saved order's Containers grid: Save containers", () => {
   it("names the row a refusal is about by its place in the grid", async () => {
     const { save, onError } = saver([saved(), added({ pieces: "x" })]);
     await save();
-    expect(onError.mock.calls).toEqual([["Container 2: Pieces must be a whole number of at least 1."]]);
+    expect(onError.mock.calls).toEqual([["Container 2: Pieces must be a whole number from 1 to 2,147,483,647."]]);
+  });
+
+  it("takes Containers and Pieces at the column's ceiling and a Cust Cont Id of exactly 60 characters, and sends them", async () => {
+    const id = "B".repeat(60);
+    const { save, onError, requests } = saver([saved({ count: "2147483647", pieces: "2147483647", customerContainerId: id })]);
+    await save();
+    expect(onError.mock.calls).toEqual([[null]]);
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0].init.body)).toStrictEqual([
+      { id: "container-1", typeId: "basket", count: 2147483647, pieces: 2147483647, tareEach: "42.5", scaleGross: null, customerContainerId: id },
+    ]);
   });
 
   it("lists every refusal of every row at once, each row's checks in field order, and sends nothing", async () => {
     const { save, onError, requests, binding } = saver([
-      saved({ typeId: "", count: "0", pieces: "x", tareEach: "-1", scaleGross: "1.234" }),
-      added({ tareEach: "abc", scaleGross: "-2" }),
+      saved({ typeId: "", count: "0", pieces: "x", tareEach: "-1", scaleGross: "1.234", customerContainerId: "B".repeat(61) }),
+      added({ count: "2147483648", pieces: "2147483648", tareEach: "abc", scaleGross: "-2" }),
       { ...saved(), key: "container-3" },
     ]);
     await save();
     expect(onError.mock.calls).toEqual([[[
       "Container 1: pick a type.",
-      "Container 1: Containers must be a whole number of at least 1.",
-      "Container 1: Pieces must be a whole number of at least 1.",
+      "Container 1: Containers must be a whole number from 1 to 2,147,483,647.",
+      "Container 1: Pieces must be a whole number from 1 to 2,147,483,647.",
       "Container 1, Tare each (lb): cannot be negative.",
       "Container 1, Scale gross (lb): use at most 2 digits after the point.",
+      "Container 1: customer container ID must be at most 60 characters.",
+      "Container 2: Containers must be a whole number from 1 to 2,147,483,647.",
+      "Container 2: Pieces must be a whole number from 1 to 2,147,483,647.",
       "Container 2, Tare each (lb): enter a number without $ or commas, such as 0.36.",
       "Container 2, Scale gross (lb): cannot be negative.",
     ].join("\n")]]);
@@ -781,11 +806,11 @@ describe("the saved order's Containers grid: the order totals above the rows", (
 
   it("follows the grid's rows as they are typed, tagged Unsaved totals, and returns to the saved figures on Discard", () => {
     const editor = open([container()]);
-    // The owner's figure: 14 bins at 310 lb is 4,340.00 lb. The `containers` prop still holds 3 at 42.50.
-    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "310" } });
+    // The owner's figure: 14 bins at 295 lb is 4,130.00 lb. The `containers` prop still holds 3 at 42.50.
+    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "295" } });
     expect(totalsShown(render(editor))).toEqual({
       tag: "Unsaved totals", note: null, weighed: [],
-      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,340.00", ""], Order: ["", "1,600.00", "4,340.00", "5,940.00"] },
+      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,130.00", ""], Order: ["", "1,600.00", "4,130.00", "5,730.00"] },
     });
     // Back to 3 at 42.50, and on a scale at 1,740.00 lb: order 1004's two weighed lines.
     editor.change({ kind: "edit", id: "container-1", patch: { count: "3", tareEach: "42.5", scaleGross: "1740" } });
@@ -823,12 +848,12 @@ describe("the saved order's Containers grid: the order totals above the rows", (
     // The store's own steps for one Save containers, in the order the section's `save` and
     // useBulkGrid take them: capture, dispatched, settle as persisted, and then the read the hook
     // begins when a settled view owes one and has nothing submitted (src/lib/bulk-grid.ts). The
-    // save here turns order 1004's 3 baskets at 42.50 lb into the owner's 14 bins at 310 lb. The
+    // save here turns order 1004's 3 baskets at 42.50 lb into the owner's 14 bins at 295 lb. The
     // row keeps its id: a save updates it in place (#493).
     const before = [container()];
-    const after = [container({ count: 14, tareEach: 310 })];
+    const after = [container({ count: 14, tareEach: 295 })];
     const editor = open(before);
-    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "310" } });
+    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "295" } });
     const submission = editor.binding.capture([], "request-1");
     expect(editor.binding.dispatched(submission)).toBe(true);
     editor.binding.settle(submission, { kind: "persisted", response: projectContainers(snapshot(after)).baseline });
@@ -838,7 +863,7 @@ describe("the saved order's Containers grid: the order totals above the rows", (
     expect([settled.mode, settled.needsRefresh, settled.submitted]).toEqual(["editing", true, undefined]);
     const asSent = {
       tag: null, note: null, weighed: [],
-      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,340.00", ""], Order: ["", "1,600.00", "4,340.00", "5,940.00"] },
+      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,130.00", ""], Order: ["", "1,600.00", "4,130.00", "5,730.00"] },
     };
     expect(totalsShown(render(editor))).toEqual(asSent);
     // The read begins, and until it lands the grid has no baseline: it draws no row and reads None.
@@ -867,20 +892,20 @@ describe("the saved order's Containers grid: the order totals above the rows", (
     // So this case holds the section's expression to the hook's, and not a state an operator can
     // reach.
     const editor = open([container()]);
-    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "310" } });
+    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "295" } });
     const view = editor.binding.getSnapshot();
     expect(view.mode).toBe("editing");
     expect(view.savedBaseline).toBe(view.current!.baseline);
     const typed = {
       tag: "Unsaved totals", note: null, weighed: [],
-      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,340.00", ""], Order: ["", "1,600.00", "4,340.00", "5,940.00"] },
+      rows: { Parts: SAVED.Parts, Containers: ["252", "", "4,130.00", ""], Order: ["", "1,600.00", "4,130.00", "5,730.00"] },
     };
     expect(totalsShown(render(editor))).toEqual(typed);
     const html = render({
       containers: editor.containers,
       binding: { ...editor.binding, getSnapshot: () => ({ ...view, savedBaseline: undefined }) },
     });
-    expect(boxes(html).slice(1, 4).map(box => box.value)).toEqual(["14", "252", "310"]);
+    expect(boxes(html).slice(1, 4).map(box => box.value)).toEqual(["14", "252", "295"]);
     expect(totalsShown(html)).toEqual(typed);
   });
 
@@ -909,10 +934,10 @@ describe("the saved order's Containers grid: the order totals above the rows", (
     // only while the view is editing (src/lib/bulk-grid.ts), so until Restore the grid draws the
     // read's rows with nothing unsaved over them.
     const editor = open([container()]);
-    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "310" } });
+    editor.change({ kind: "edit", id: "container-1", patch: { count: "14", tareEach: "295" } });
     const typed = totalsShown(render(editor));
     expect(typed.tag).toBe("Unsaved totals");
-    expect(typed.rows.Order).toEqual(["", "1,600.00", "4,340.00", "5,940.00"]);
+    expect(typed.rows.Order).toEqual(["", "1,600.00", "4,130.00", "5,730.00"]);
     editor.detach();
     editor.binding.attach("the-view-that-takes-its-place");
     const readId = editor.binding.beginRead();

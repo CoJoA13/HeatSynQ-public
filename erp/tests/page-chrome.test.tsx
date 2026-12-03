@@ -71,4 +71,19 @@ describe("RecordTabs", () => {
     expect(html).toMatch(/Parts &amp; containers<span class="rounded-\[5px\] bg-accent-50[^"]*">Unsaved changes<\/span>/);
     expect(html).not.toMatch(/Overview<span/);
   });
+  // Ruling 17, PR 7b: a held box of a row registers under a name that carries its row, which no
+  // tab's `sections` can list, so the page names the tab itself. The registry's own badge stays.
+  it("badges a further tab the page names (alsoUnsaved), beside the registry's", () => {
+    const also = renderToStaticMarkup(<RecordTabs label="Order sections" tabs={TABS} alsoUnsaved={["overview"]}
+      panels={{ overview: <p>overview body</p>, parts: <p>parts body</p> }} />);
+    expect(also).toMatch(/Overview<span class="rounded-\[5px\] bg-accent-50[^"]*">Unsaved changes<\/span>/);
+    expect(also).toMatch(/Parts &amp; containers<span class="rounded-\[5px\] bg-accent-50[^"]*">Unsaved changes<\/span>/);
+    expect(also.match(/Unsaved changes/g)).toHaveLength(2);
+  });
+  it("with none named, or an empty list, the badges are the registry's alone", () => {
+    const none = renderToStaticMarkup(<RecordTabs label="Order sections" tabs={TABS} alsoUnsaved={[]}
+      panels={{ overview: <p>overview body</p>, parts: <p>parts body</p> }} />);
+    expect(none).toBe(html);
+    expect(html.match(/Unsaved changes/g)).toHaveLength(1);
+  });
 });

@@ -51,13 +51,13 @@ async function fixture() {
   const customer = await prisma.customer.create({ data: { code: "ACME", name: "Acme Gear" } });
   const stepCode = await prisma.processStepCode.create({ data: { code: "HT-01", name: "Austenitize" } });
   const lead = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "12.5000" },
   });
   const rider = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "12.5000" },
   });
   const second = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1003", name: "Ring gear C", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1003", name: "Ring gear C", eachWeight: "12.5000" },
   });
   const rev = await prisma.partProcessRevision.create({ data: { partId: lead.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({

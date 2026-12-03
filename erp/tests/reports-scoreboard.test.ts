@@ -12,7 +12,7 @@ import { GET as scoreboardExportRoute } from "@/app/api/reports/scoreboard/expor
 import { parseDateOnly } from "@/lib/business-days";
 
 // Phase 8A Task 7 (spec §4.3): the Comparison scoreboard — the weekly parallel-run eyeball page.
-// THREE HeatSynQ figures for one {from,to} window, to compare against Visual Shop's own reports:
+// THREE HeatSynQ figures for one {from,to} window, to compare against the legacy system's own reports:
 //   • Orders entered — COUNT of orders by `Order.receivedDate`, voided excluded (`deletedAt: null`).
 //   • Shipped — pounds & pieces, by REUSING `reportShipped` for the same window (the scoreboard's
 //     shipped number MUST equal the Shipped report's — no re-derivation).

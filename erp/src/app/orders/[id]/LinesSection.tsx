@@ -17,7 +17,8 @@ import {
 import { decimalRefusal } from "@/lib/decimal-entry";
 import { askConfirm } from "@/lib/modal";
 import { lineWeightOffer } from "@/lib/net-weight";
-import { LINE_NET_WEIGHT } from "@/lib/order-boxes";
+import { LINE_NET_WEIGHT, LINE_QUANTITY } from "@/lib/order-boxes";
+import { boundText } from "@/lib/whole-number-entry";
 import type { Gate } from "@/lib/permission-ui";
 import { serialsScope, unsavedPresentInScope } from "@/lib/unsaved-guard";
 import { useUnsavedSection } from "@/lib/use-unsaved-section";
@@ -33,6 +34,9 @@ import { PanelMessage } from "@/components/PanelMessage";
 import type { ApplyMutation, OrderLine, OrderMutationResult, PartOption } from "./page";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK } from "@/lib/ui-classes";
 import { partOptions } from "@/lib/menu-options";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRowOnceKnown, newRowKey } from "@/lib/focus-new-row";
+import { permissionPhrase } from "@/lib/permission-words";
 
 function lineLabel(line: OrderLine): string {
   return line.position === 1 ? "Lead" : `Line ${line.position}`;
@@ -119,7 +123,7 @@ function LineQuoteRepick({
   if (!viewAllowed) {
     return (
       <span className="ml-2 text-xs text-ink-500">
-        Re-pick requires orders.view.{" "}
+        Re-pick requires {permissionPhrase(["orders.view"])}.{" "}
         <button onClick={onClose} className={LINK}>close</button>
       </span>
     );
@@ -132,7 +136,7 @@ function LineQuoteRepick({
       </span>
     );
   }
-  if (!payload) return <span className="ml-2 text-xs text-ink-500">Checking quotes…</span>;
+  if (!payload) return <span className="ml-2 text-xs text-ink-500">Loading…</span>;
 
   const options = payload.candidates.filter((c) => c.quoteLineId !== line.quoteLineId);
   const nothingToChange = options.length === 0 && line.quoteLineId === null;
@@ -630,6 +634,10 @@ export function LinesSection({
   // because vitest has no DOM to click Add rider in. It stays a function declaration of its name.
   // If it comes to read a new name from this component, that name joins the test's `strip()` in
   // the same change.
+  // The lines as the newest render drew them, for an add's cursor (ruling 3): the reload that brings
+  // the new line lands a render after the add's answer.
+  const linesNow = useRef(lines);
+  useEffect(() => { linesNow.current = lines; });
   async function addRider() {
     if (adding) return;
     if (!addPartId) { onError("Pick a part to add as a rider."); return; }
@@ -637,11 +645,15 @@ export function LinesSection({
     const weight = addWeightOverride !== null ? addWeightOverride.trim() : String(computedAddWeight ?? 0);
     // Both boxes are checked and every refusal listed, the quantity's first, one to a line.
     const refusals: string[] = [];
-    if (!Number.isInteger(qty) || qty < 1) refusals.push("New line: enter a quantity of at least 1.");
+    // The quantity's bounds are the line Qty box's, the server's own (`LINE_QUANTITY`; ruling 17, T8).
+    if (!Number.isInteger(qty) || qty < LINE_QUANTITY.min || qty > LINE_QUANTITY.max) {
+      refusals.push(`New line: enter a quantity from ${boundText(LINE_QUANTITY.min)} to ${boundText(LINE_QUANTITY.max)}.`);
+    }
     const weightRefusal = decimalRefusal(`New line, ${LINE_NET_WEIGHT.label}`, weight, LINE_NET_WEIGHT.box, { required: true });
     if (weightRefusal !== null) refusals.push(weightRefusal);
     if (refusals.length > 0) { onError(refusals.join("\n")); return; }
     setAdding(true);
+    const before = linesNow.current.map((l) => l.id);
     try {
       await applyMutation(() => api<OrderMutationResult>(`/api/orders/${orderId}/lines`, {
         method: "POST", body: JSON.stringify({
@@ -656,6 +668,8 @@ export function LinesSection({
       setAddQty("");
       setAddWeightOverride(null);
       setAddQuotePick(undefined);
+      // Ruling 3: the cursor goes to the new line's first box, its Qty.
+      focusAddedRowOnceKnown(() => newRowKey(before, linesNow.current.map((l) => l.id)));
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -706,7 +720,7 @@ export function LinesSection({
             // and the box being typed into would lose focus mid-keystroke.
             return (
               <Fragment key={line.id}>
-                <tr className="border-t">
+                <tr data-row-first={line.id} className="border-t">
                   <td className="py-1">
                     {line.position === 1 ? (
                       <span className="rounded bg-ink-900 px-1.5 py-0.5 text-xs text-white">
@@ -834,20 +848,23 @@ export function LinesSection({
           <Combobox value={addPartId} options={addOptions}
                      onSelect={(id) => { setAddPartId(id); setAddQuotePick(undefined); }}
                      disabled={editGate.disabled || !partsGate.allowed} title={addTitle}
-                     placeholder="Part number or name" ariaLabel="Add rider part" />
+                     placeholder="Part number or name" ariaLabel="Add rider part"
+                     onEnter={(e) => addRowEnter(e, editGate.disabled || !partsGate.allowed || adding, () => void addRider())} />
         </label>
         <label className="block">
           Qty
           <input value={addQty} inputMode="numeric" onChange={(e) => setAddQty(e.target.value)}
                  disabled={editGate.disabled || !partsGate.allowed} title={addTitle}
-                 aria-label="Add rider quantity" className={`${INPUT_COMPACT} mt-1 w-24 disabled:bg-surface-50`} />
+                 aria-label="Add rider quantity" onKeyDown={(e) => addRowEnter(e, editGate.disabled || !partsGate.allowed || adding, () => void addRider())}
+                 className={`${INPUT_COMPACT} mt-1 w-24 disabled:bg-surface-50`} />
         </label>
         <label className="block">
           {NET_WEIGHT_LB}
           <input value={displayedAddWeight} inputMode="decimal"
                  onChange={(e) => setAddWeightOverride(e.target.value)}
                  disabled={editGate.disabled || !partsGate.allowed} title={addTitle}
-                 aria-label="Add rider weight" className={`${INPUT_COMPACT} mt-1 w-28 disabled:bg-surface-50`} />
+                 aria-label="Add rider weight" onKeyDown={(e) => addRowEnter(e, editGate.disabled || !partsGate.allowed || adding, () => void addRider())}
+                 className={`${INPUT_COMPACT} mt-1 w-28 disabled:bg-surface-50`} />
         </label>
         {addWeightOverride !== null && (
           <button type="button" onClick={() => setAddWeightOverride(null)}

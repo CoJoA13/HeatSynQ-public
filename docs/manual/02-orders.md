@@ -83,7 +83,7 @@ screen as you scroll (a long list scrolls inside it), and each box it names is o
    **Review extra charges** opens the charges editor in a dialog. Standing customer notes are read-only.
    The request date derives from the customer's or part's lead time until you override it. If it
    cannot be worked out, the reason shows under the box, and without the **orders.view**
-   permission the box says *"Requires orders.view"*; the save still works the date out.
+   permission the box says *"Requires the Orders view permission."*; the save still works the date out.
 2. **Parts & containers.** Choose the lead part and any rider lines; each needs a quantity and
    a net weight. Net weight normally computes from the part's each weight, with an explicit override and
    **Reset to computed**. Quote choices and serial ranges remain with their line. Part numbers
@@ -267,7 +267,8 @@ containers on the whole order (every row's Containers added up) and *Received* w
 date and the time of day the order was keyed in. A tag names no container type, Cust Cont Id or
 load, and carries no barcode. The tags are for telling containers apart on the shop floor; they
 are not kept with the order's documents, and nothing changes when you print them. Print tags is
-greyed while a Lines box reads *Not saved* or the Containers grid has unsaved edits, because the
+greyed while a Lines box or one of the order's text boxes reads *Not saved*, or the Containers
+grid has unsaved edits, because the
 tags print what is saved, and on an order with no container row or a voided order. A tag lists at
 most six part lines and then says how many more there are, and a long name or PO is cut at the
 tag's edge, so a tag is always one page. A customer whose Container tag template is laid out on a canvas
@@ -280,24 +281,41 @@ box. When the save lands, **Saved** appears beside the box. It goes when you nex
 or reload the page.
 
 If a value cannot be saved, it stays in the box, marked **Not saved**. The reason shows in red
-under the line, and again under the table of lines: *"Lead: quantity must be a whole number of at
-least 1."*, for instance, or the refusal to take a quantity below what has already shipped. Beside
-the mark is a button that names the stored value, such as **Restore 32**. It puts that value back
-in the box. Usually that is all it does: nothing is sent. When the app could not tell whether a
-save of that box went through (the connection dropped, for instance), Restore saves the stored
-value again, so the order and the screen agree, and the mark goes when that save lands. After
-such a save the mark stays until a save of that box does land, even if the box already shows the
-value the order holds: press **Enter** to save what is in the box, or use Restore. If that
+under the line, and again under the table of lines: *"Lead: quantity must be a whole number from 1
+to 10,000,000."*, for instance, or the refusal to take a quantity below what has already shipped.
+Beside the mark is a button that names the stored value, such as **Restore 32**. It puts that
+value back in the box. Usually that is all it does: nothing is sent. When the app could not tell
+whether a save of that box went through (the connection dropped, for instance), Restore saves the
+stored value again, so the order and the screen agree, and the mark goes when that save lands.
+After such a save the mark stays until a save of that box does land, even if the box already shows
+the value the order holds: press **Enter** to save what is in the box, or use Restore. If that
 save is refused or fails as well, the box stays marked Not saved and Restore tries again each time
 you click it; if the order can no longer be changed at all (it was voided or invoiced in the
-meantime, say), reload the page to see what it holds. To correct the value instead, type a new
-one and leave the box.
-Press **Enter** to try the same value again; tabbing through the box does not resend it.
+meantime, say), reload the page to see what it holds. To correct the value instead, type a new one
+and leave the box. Press **Enter** to try the same value again; tabbing through the box does not
+resend it.
 
 A value marked Not saved is unsaved work. While it stands, the app asks before you leave the page,
 and the traveler print buttons are disabled with the reason *"Save the changes first, restore a
 value marked Not saved, or press Remove again on a line marked Removal not confirmed — a print
 archives what the server holds"*.
+
+The text boxes at the top of the order work the same way for one thing only: a text that is too
+long. **PO number**, **VS reference**, **Customer job** and **Order notes** each have a limit. A
+text past it is not sent. It stays in the box, marked **Not saved**, with the reason in red under
+the box (*"PO number must be at most 200 characters."*) and a **Restore** button that puts the
+saved value back. Shorten the text and leave the box and it saves (in a one-line box **Enter**
+saves too). The rest of the page goes on showing the saved value meanwhile. Until then it is unsaved work: the
+**Overview** tab shows **Unsaved changes**, the app asks before you leave the page, and the
+traveler print buttons and **Print tags** are disabled.
+
+**Received date**, **Request date** and **Target date** save when you leave the box or press
+**Enter**, not while you type, so a date can be typed part by part, or picked from the calendar,
+and corrected before anything is saved. **Saved** appears beside the box when the save lands. A
+date left half-typed or impossible (02/31, say) is not saved: the box goes back to the saved
+date. For the Received date and the Request date, which may not be blank, the red line at the
+top of the page says so as well (*"Received date is required."*), as it does when one is
+emptied. The Target date may be blank: empty the box and leave it, and the order has none.
 
 If the app could not tell whether a rider's removal went through, the line stays on the page
 marked **Removal not confirmed**. Press **Remove** to try again. The mark goes when the order no
@@ -351,8 +369,8 @@ Saving a recipe or order does not send settings to equipment.
 ### The traveler
 
 **Print N travelers** produces the shop paper, with the barcode that brings you back to this order
-when scanned. Each load has its own barcode: order 91246 split into five loads prints
-**91246-1**, **91246-2**, **91246-3**, **91246-4**, and **91246-5** on the five travelers.
+when scanned. Each load has its own barcode: order 63508 split into five loads prints
+**63508-1**, **63508-2**, **63508-3**, **63508-4**, and **63508-5** on the five travelers.
 Continuation pages repeat the same load barcode. You can print all loads at once or one load
 at a time; entry's Save & Print also supports a selected set. Each load's sheets carry their own
 page numbering. The Documents list identifies selected-load archives separately from all-load

@@ -106,7 +106,7 @@ async function addQuoteRow(quoteLineId: string, spec: QuoteRowSpec): Promise<Pro
   await prisma.quotePrice.create({
     data: {
       quoteLineId, processStepCodeId: code.id, position: spec.position ?? quoteStepSeq,
-      unitPrice: spec.unitPrice === null ? null : (spec.unitPrice ?? "6.5100"),
+      unitPrice: spec.unitPrice === null ? null : (spec.unitPrice ?? "5.6900"),
       minimumCharge: spec.minimumCharge ?? null,
       setupCharge: spec.setupCharge ?? null,
       pricePer: spec.pricePer ?? "EACH",
@@ -122,7 +122,7 @@ async function addQuoteRow(quoteLineId: string, spec: QuoteRowSpec): Promise<Pro
 }
 
 /**
- * A SHIPPED order whose one line auto-linked (Task 5) to quote #1006's line for its part.
+ * A SHIPPED order whose one line auto-linked (Task 5) to quote #2418's line for its part.
  * The part carries its OWN tier-2 price row (a different step code, $9.99 EACH, GL 4010) unless
  * `partRow: false` — present precisely so its ABSENCE from the invoice can be asserted (ruling 4's
  * wholesale rule: when the link is taken the part's rows are not even fetched).
@@ -152,7 +152,7 @@ async function quotedShippedOrder(opts: {
   const today = todayDateOnly();
   const quote = await prisma.quote.create({
     data: {
-      quoteNumber: 1006, customerId: customer.id, quotedById: user.id,
+      quoteNumber: 2418, customerId: customer.id, quotedById: user.id,
       quoteDate: today, effectiveDate: addDays(today, -5), expiryDate: addDays(today, 30),
       lines: { create: [{ position: 1, partId: part.id }] },
     },
@@ -166,7 +166,7 @@ async function quotedShippedOrder(opts: {
 
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id,
-    lines: [{ partId: part.id, qty: opts.qty ?? 144, weight: opts.weight ?? "3024.00" }],
+    lines: [{ partId: part.id, qty: opts.qty ?? 168, weight: opts.weight ?? "3192.00" }],
   }));
   // The fixture's own guard: without the auto-link every assertion below tests nothing.
   if (order.lines[0].quoteLineId !== quoteLine.id) {
@@ -205,15 +205,15 @@ describe("tier-1 substitution — wholesale (ruling 4)", () => {
     expect(op.processStepCodeId).toBe(f.quoteStepCodes[0].id);
     expect(op.description).toBe("Quoted Op 1");
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
     expect(op.glAccountName).toBe("4020"); // resolved from the QUOTE row's step code, listPartPrices-style
-    expect(op.amount).toBe(937.44);        // 144 × 6.51 — the quote's price, not the part's 9.99
+    expect(op.amount).toBe(955.92);        // 168 × 5.69 — the quote's price, not the part's 9.99
 
     // Ruling 4, RED-verified: the part's own row must not appear in ANY form — not as a line, not
     // as a merged price, not as an amount.
     expect(invoice.lines.some((l) => l.processStepCodeId === f.partStepCode!.id)).toBe(false);
-    expect(invoice.lines.some((l) => l.amount === 1438.56)).toBe(false); // 144 × 9.99
-    expect(invoice.total).toBe(937.44);
+    expect(invoice.lines.some((l) => l.amount === 1678.32)).toBe(false); // 168 × 9.99
+    expect(invoice.total).toBe(955.92);
     expect(warnings).toEqual([]);
 
     // The lead-price path (invoice header "Process:") substitutes too — the quote's step names,
@@ -227,7 +227,7 @@ describe("tier-1 substitution — wholesale (ruling 4)", () => {
         // Live row, position 2 — created FIRST so position (not insertion) must order the lines.
         { position: 2, stepName: "Second Op", unitPrice: "1.0000" },
         // Live row, position 1, with a soft-deleted break that would change the price if read.
-        { position: 1, stepName: "First Op", unitPrice: "6.5100",
+        { position: 1, stepName: "First Op", unitPrice: "5.6900",
           breaks: [{ threshold: "1.00", price: "0.0100", deleted: true }] },
         // Soft-deleted row with a LIVE break — the Task 4 dangling-grandchildren shape: the break
         // is live, its parent is not, so nothing here may ever read it.
@@ -239,12 +239,12 @@ describe("tier-1 substitution — wholesale (ruling 4)", () => {
 
     const ops = opLines(invoice);
     expect(ops.map((l) => l.description)).toEqual(["First Op", "Second Op"]);
-    expect(ops[0].unitPrice).toBe(6.51);      // the deleted break did NOT price this row
+    expect(ops[0].unitPrice).toBe(5.69);      // the deleted break did NOT price this row
     expect(ops[0].breakThreshold).toBeNull();
-    expect(ops[0].amount).toBe(937.44);
-    expect(ops[1].amount).toBe(144);
+    expect(ops[0].amount).toBe(955.92);
+    expect(ops[1].amount).toBe(168);
     expect(invoice.lines.some((l) => l.description === "Dead Op")).toBe(false);
-    expect(invoice.total).toBe(1081.44);
+    expect(invoice.total).toBe(1123.92);
   });
 
   it("a linked line whose quote line has ZERO live rows invoices as needs-price — never the part fallback (ruling 4)", async () => {
@@ -262,7 +262,7 @@ describe("tier-1 substitution — wholesale (ruling 4)", () => {
     expect(ops[0].processStepCodeId).toBeNull();
     // The part's rows were not fetched, not merged, not fallen back to.
     expect(invoice.lines.some((l) => l.processStepCodeId === f.partStepCode!.id)).toBe(false);
-    expect(invoice.lines.some((l) => l.amount === 1438.56)).toBe(false);
+    expect(invoice.lines.some((l) => l.amount === 1678.32)).toBe(false);
     expect(invoice.total).toBe(0);
     expect(warnings.join(" ")).toMatch(/needs a price/i);
   });
@@ -276,18 +276,18 @@ describe("tier-1 substitution — engine semantics over quote rows", () => {
   it("breaks, minimum-as-floor and setup-on-top apply to quote rows through the real engine", async () => {
     const f = await quotedShippedOrder({
       quoteRows: [{
-        unitPrice: "6.5100", minimumCharge: "1000.00", setupCharge: "75.00",
+        unitPrice: "5.6900", minimumCharge: "1100.00", setupCharge: "75.00",
         breaks: [{ threshold: "100.00", price: "6.0000" }],
       }],
     });
     const { invoice } = await asSystem(() => createInvoice({ orderId: f.order.id }));
     const op = opLines(invoice)[0];
-    expect(op.unitPrice).toBe(6);          // the 100-threshold break resolved the price (qty 144)
+    expect(op.unitPrice).toBe(6);          // the 100-threshold break resolved the price (qty 168)
     expect(op.breakThreshold).toBe(100);
-    expect(op.minimumApplied).toBe(true);  // 144 × 6.00 = 864, floored to 1000
-    expect(op.amount).toBe(1075);          // + 75 setup ON TOP (ruling 13)
+    expect(op.minimumApplied).toBe(true);  // 168 × 6.00 = 1008, floored to 1100
+    expect(op.amount).toBe(1175);          // + 75 setup ON TOP (ruling 13)
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
   });
 
   it("surcharges scope by step code over quote-priced operations exactly as over part-priced ones", async () => {
@@ -322,24 +322,24 @@ describe("tier-1 substitution — live until finalize (ruling 8) and the frozen 
     const price = await prisma.quotePrice.findFirstOrThrow({ where: { quoteLineId: f.quoteLine.id } });
 
     const first = await asSystem(() => createInvoice({ orderId: f.order.id }));
-    expect(opLines(first.invoice)[0].amount).toBe(937.44); // 144 × 6.51
+    expect(opLines(first.invoice)[0].amount).toBe(955.92); // 168 × 5.69
     await asSystem(() => discardInvoice(first.invoice.id, "re-quote"));
 
     await prisma.quotePrice.update({ where: { id: price.id }, data: { unitPrice: "7.0000" } });
     const second = await asSystem(() => createInvoice({ orderId: f.order.id }));
-    expect(opLines(second.invoice)[0].amount).toBe(1008); // 144 × 7.00 — live until finalize
+    expect(opLines(second.invoice)[0].amount).toBe(1176); // 168 × 7.00 — live until finalize
 
     await asSystem(() => finalizeInvoice(second.invoice.id));
     await prisma.quotePrice.update({ where: { id: price.id }, data: { unitPrice: "8.0000" } });
     const frozen = await getInvoice(second.invoice.id);
-    expect(opLines(frozen)[0].amount).toBe(1008); // finalized paper does not move
+    expect(opLines(frozen)[0].amount).toBe(1176); // finalized paper does not move
 
     await asSystem(() => unlockInvoice(second.invoice.id, "renegotiated"));
     const recalced = await asSystem(() => recalculateInvoice(second.invoice.id));
     const op = opLines(recalced)[0];
-    expect(op.amount).toBe(1152); // 144 × 8.00 — the link honored, CURRENT quote rows (ruling 8)
+    expect(op.amount).toBe(1344); // 168 × 8.00 — the link honored, CURRENT quote rows (ruling 8)
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
   });
 
   it("the frozen sourceQuoteNumber survives quote deletion — the invoice line and PDF read the line's own column", async () => {
@@ -357,11 +357,11 @@ describe("tier-1 substitution — live until finalize (ruling 8) and the frozen 
     const detail = await getInvoice(invoice.id);
     const op = opLines(detail)[0];
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
 
     const data = await readInvoicePdfData(prisma, invoice.id);
-    expect(data.priceRows[0].sourceQuoteNumber).toBe(1006);
-    expect(allText(buildInvoiceDefinition(data)).join("\n")).toContain("Quote #1006");
+    expect(data.priceRows[0].sourceQuoteNumber).toBe(2418);
+    expect(allText(buildInvoiceDefinition(data)).join("\n")).toContain("Quote #2418");
   });
 
   it("createCredit's line copy carries sourceQuoteNumber with the money sign flipped", async () => {
@@ -372,8 +372,8 @@ describe("tier-1 substitution — live until finalize (ruling 8) and the frozen 
 
     const op = opLines(credit)[0];
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
-    expect(op.amount).toBe(-937.44);
+    expect(op.sourceQuoteNumber).toBe(2418);
+    expect(op.amount).toBe(-955.92);
   });
 
   it("replaceInvoiceLines round-trips the frozen sourceQuoteNumber (the UI grid's save path)", async () => {
@@ -394,7 +394,7 @@ describe("tier-1 substitution — live until finalize (ruling 8) and the frozen 
     const saved = await asSystem(() => replaceInvoiceLines(invoice.id, payload));
     const op = opLines(saved)[0];
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
   });
 });
 

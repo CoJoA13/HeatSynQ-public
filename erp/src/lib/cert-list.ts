@@ -3,9 +3,9 @@
 // two of the three states of the Printed select the list already has, never a filter of their
 // own: the active tab is DERIVED from the filters (`presetFor`), so choosing "Printed" by hand
 // lights neither, and Search, Customer, Scope and Show voided narrow within a preset (the board's
-// rule, `board-presets.ts`). The Scope cell holds the subject the row carries ("Load 3", "Shipper
-// #1042") and the scope's label where it carries none, one rule for the list; the page's own
-// subtitle keeps its "Packing List N" wording. Structural over the page's own filters type;
+// rule, `board-presets.ts`). The Scope cell holds the subject the row carries ("Load 3", "Packing
+// List 1042", the certification page's own wording; owner 2026-11-30) and the scope's label where
+// it carries none, one rule for the list. Structural over the page's own filters type;
 // client-safe.
 import { CERT_SCOPE_LABELS, type CertScopeValue } from "./cert-constants";
 
@@ -32,6 +32,6 @@ export function presetFor(filters: { printed: CertPrinted }): CertPresetKey | nu
 /** The list's Scope cell: the subject the scope carries, else the scope's label. */
 export function scopeCell(row: { scope: CertScopeValue; loadNumber: number | null; shipperNumber: number | null }): string {
   if (row.scope === "LOAD" && row.loadNumber !== null) return `Load ${row.loadNumber}`;
-  if (row.scope === "SHIPMENT" && row.shipperNumber !== null) return `Shipper #${row.shipperNumber}`;
+  if (row.scope === "SHIPMENT" && row.shipperNumber !== null) return `Packing List ${row.shipperNumber}`;
   return CERT_SCOPE_LABELS[row.scope];
 }

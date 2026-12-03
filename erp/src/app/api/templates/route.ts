@@ -4,9 +4,11 @@ import { handle, requireUser } from "@/server/http";
 import { mustCan } from "@/server/permissions";
 import { listTemplates, createTemplate } from "@/server/templates";
 import { TEMPLATE_DOC_TYPES } from "@/lib/template-contracts/index";
+import { TEMPLATE_NAME } from "@/lib/template-boxes";
 
 const DOC_TYPE = z.enum(TEMPLATE_DOC_TYPES);
-const CREATE = z.object({ docType: DOC_TYPE, name: z.string().min(1).max(200) }).strict();
+// The name's limit is `TEMPLATE_NAME`'s (ruling 17), as the service's own schema reads it.
+const CREATE = z.object({ docType: DOC_TYPE, name: z.string().min(1).max(TEMPLATE_NAME.max) }).strict();
 
 export const GET = handle(async (req) => {
   mustCan(requireUser(), "templates", "view");

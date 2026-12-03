@@ -188,7 +188,7 @@ export const SHIPPER_CONTRACT: TemplateContract = {
     },
   ],
   // `num()` groups thousands; the ONE date knob defaults to the header's `shortDate` style
-  // ("7/29/2026") — the tear-off's zero-padded "07/29/2026" is the builder's own second slot,
+  // ("7/23/2026") — the tear-off's zero-padded "07/23/2026" is the builder's own second slot,
   // for the conversion task to map.
   formats: { thousandsSeparator: true, dateFormat: "M/D/YYYY" },
   // Today's builder: defaultStyle 8pt; "Shipping Ticket" (16pt) is the heading; 5.5pt is the

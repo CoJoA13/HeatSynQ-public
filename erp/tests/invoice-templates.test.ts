@@ -58,15 +58,15 @@ let partSeq = 0;
 async function makePart(customerId: string, processName = ""): Promise<Part> {
   partSeq += 1;
   return prisma.part.create({
-    data: { customerId, partNumber: `P-${partSeq}`, name: "EQUALIZER-RR SUSP", eachWeight: "21.0000", processName },
+    data: { customerId, partNumber: `P-${partSeq}`, name: "CROSS ARM-FR ASSY", eachWeight: "19.0000", processName },
   });
 }
 
 async function makeBillTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
-      customerId, kind: "BILL_TO", name: "Demo Foundry - Columbus LLC", street: "500 Example Street",
-      city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+      customerId, kind: "BILL_TO", name: "Demo Foundry - Eastside LLC", street: "500 Example Street",
+      city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
     },
   });
 }
@@ -85,8 +85,8 @@ async function savedOrder(processName = ""): Promise<{ order: OrderDetail; part:
   const part = await makePart(customer.id, processName);
   await giveSteps(part.id);
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "89499",
-    lines: [{ partId: part.id, qty: 144, weight: "3024.00" }],
+    customerId: customer.id, poNumber: "61372",
+    lines: [{ partId: part.id, qty: 168, weight: "3192.00" }],
   }));
   return { order, part, customer };
 }
@@ -94,7 +94,7 @@ async function savedOrder(processName = ""): Promise<{ order: OrderDetail; part:
 function oneOrderInput(order: OrderDetail) {
   return {
     customerId: order.customerId,
-    shipDate: "2026-07-29",
+    shipDate: "2026-07-23",
     orders: [{
       orderId: order.id,
       lines: [{ orderLineId: order.lines[0].id, qty: order.lines[0].qty, weight: order.lines[0].weight, lineComplete: true }],
@@ -104,14 +104,14 @@ function oneOrderInput(order: OrderDetail) {
   };
 }
 
-/** A fully-shipped order priced at $6.51/each with a $600 minimum — the sample invoice's numbers. */
+/** A fully-shipped order priced at $5.69/each with a $500 minimum — the fixture invoice's numbers. */
 async function pricedShippedOrder(processName = "") {
   const { order, part, customer } = await savedOrder(processName);
   const { shipper } = await createShipper(oneOrderInput(order), { canOverrideCreditHold: false });
   const gl = await prisma.glAccount.create({ data: { name: `4010-${partSeq}`, description: "Sales" } });
   const code = await prisma.processStepCode.create({ data: { code: `AUST-${partSeq}`, name: "Austemper", glAccountId: gl.id } });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+    processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
   }));
   return { order: await getOrder(order.id), part, customer, shipper, stepCode: code, glAccount: gl };
 }
@@ -155,11 +155,11 @@ describe("replaceInvoiceLines — #98: sourceQuoteNumber requires priceSource QU
   it("allows a QUOTE line to carry its sourceQuoteNumber (the echo-back survives)", async () => {
     const { invoice } = await draftFixture();
     const edited = await asSystem(() => replaceInvoiceLines(invoice.id, [
-      { kind: "OPERATION", description: "Austemper", amount: "937.44", priceSource: "QUOTE", sourceQuoteNumber: 1006 },
+      { kind: "OPERATION", description: "Austemper", amount: "955.92", priceSource: "QUOTE", sourceQuoteNumber: 2418 },
     ]));
     const op = edited.lines.find((l) => l.kind === "OPERATION")!;
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
+    expect(op.sourceQuoteNumber).toBe(2418);
   });
 
   it("allows a MANUAL line with no sourceQuoteNumber (the ordinary manual charge)", async () => {
@@ -195,8 +195,8 @@ describe("invoice processNames — create-time source (spec §5.7)", () => {
 
   it("a processName edit after finalize changes NOTHING on raised paper (the frozen-paper proof)", async () => {
     const { invoice, part } = await finalizedFixture("MARQUENCHZONE");
-    await asSystem(() => setSetting("company_name", "Example Heat Treating - Alabama, LLC"));
-    await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating - Midland, LLC"));
+    await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
 
     // Print once: the paper carries the frozen snapshot value.
     const first = await asSystem(() => printInvoice(invoice.id));
@@ -234,24 +234,24 @@ describe("invoice processNames — create-time source (spec §5.7)", () => {
 // fonts/formats/logo over the frozen data; it introduces NO live re-join.
 // ================================================================================================
 
-/** The owner's own invoice as plain builder input (order 92026) — billTo/shipTo/remitTo are line
+/** The fixture invoice as plain builder input — billTo/shipTo/remitTo are line
  *  arrays (an invoice's billTo/shipTo are FROZEN snapshot strings, split here into lines). */
 function sampleData(overrides: Partial<InvoicePdfData> = {}): InvoicePdfData {
   return {
-    company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100" },
-    remitTo: { name: "Example Heat Treating - Alabama, LLC", lines: ["100 Example Way", "Anniston AL 36207"] },
-    billTo: ["Demo Foundry - Columbus LLC", "PO Box 100", "500 Example Street", "Columbus  GA  31902-0096"],
-    shipTo: ["Demo Foundry - Columbus LLC", "PO Box 100", "500 Example Street", "Columbus  GA  31902-0096"],
+    company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100" },
+    remitTo: { name: "Example Heat Treating - Midland, LLC", lines: ["100 Example Way", "Exampleton ZZ 00112"] },
+    billTo: ["Demo Foundry - Eastside LLC", "PO Box 100", "500 Example Street", "Eastside  ZZ  00211-0042"],
+    shipTo: ["Demo Foundry - Eastside LLC", "PO Box 100", "500 Example Street", "Eastside  ZZ  00211-0042"],
     title: "Invoice",
-    documentNumber: "7 - 92026", invoiceDate: "2026-07-29", termsName: "Net 30",
-    orderNumber: 92026, poNumber: "89499",
-    materialName: "Ductile Iron", processNames: "Austemper",
-    parts: [{ qty: 144, partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "", eachWeight: 21, totalWeight: 3024 }],
-    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: 937.44, partIndex: 0 }],
-    subtotal: 937.44,
-    surchargeRows: [{ description: "EnergySur", amount: 37.5 }],
+    documentNumber: "3 - 58104", invoiceDate: "2026-07-23", termsName: "Net 30",
+    orderNumber: 58104, poNumber: "61372",
+    materialName: "4140 Steel", processNames: "Austemper",
+    parts: [{ qty: 168, partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 19, totalWeight: 3192 }],
+    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: 955.92, partIndex: 0 }],
+    subtotal: 955.92,
+    surchargeRows: [{ description: "EnergyFee", amount: 38.24 }],
     chargeRows: [], certRow: null, freightRow: null, taxRow: null,
-    total: 974.94,
+    total: 994.16,
     ...overrides,
   };
 }
@@ -260,8 +260,8 @@ function sampleData(overrides: Partial<InvoicePdfData> = {}): InvoicePdfData {
 function creditData(overrides: Partial<InvoicePdfData> = {}): InvoicePdfData {
   return sampleData({
     title: "Credit", documentNumber: "1000",
-    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: -937.44, partIndex: 0 }],
-    subtotal: -937.44, surchargeRows: [{ description: "EnergySur", amount: -37.5 }], total: -974.94,
+    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: -955.92, partIndex: 0 }],
+    subtotal: -955.92, surchargeRows: [{ description: "EnergyFee", amount: -38.24 }], total: -994.16,
     ...overrides,
   });
 }
@@ -321,8 +321,8 @@ describe("buildInvoiceDefinition — config-driven over frozen data", () => {
     expect(text).toContain("Balance Due:");
     expect(text).not.toContain("Total Amount Due:");
     // The FROZEN values are untouched by the relabel — the config maps over frozen data.
-    expect(text).toContain("7 - 92026");
-    expect(text).toContain("$974.94");
+    expect(text).toContain("3 - 58104");
+    expect(text).toContain("$994.16");
   });
 
   it("a width override lands in the column-header strip's widths array", () => {
@@ -357,7 +357,7 @@ describe("buildInvoiceDefinition — config-driven over frozen data", () => {
     const def = buildInvoiceDefinition(sampleData(), checked(c));
     const text = textOf(def);
     expect(text).not.toContain("Your PO #:");
-    expect(text).not.toContain("89499");
+    expect(text).not.toContain("61372");
     expect(text).toContain("Our Order #:"); // its sibling on the same line survives
     // The strip's row holds the three fields left (#590).
     expect(findNodes(def, (n) => n.id === "invoice-order-strip").map((n) => (n.columns as unknown[]).length)).toEqual([3]);
@@ -402,7 +402,7 @@ describe("buildInvoiceDefinition: the order strip prints on one line (owner ruli
   const pair = (label: string, value: string) =>
     ({ width: "auto", text: [{ text: `${label} `, bold: true }, value], fontSize: 9 });
   const PAIRS = [
-    pair("Our Order #:", "92026"), pair("Your PO #:", "89499"), pair("Material:", "Ductile Iron"), pair("Process:", "Austemper"),
+    pair("Our Order #:", "58104"), pair("Your PO #:", "61372"), pair("Material:", "4140 Steel"), pair("Process:", "Austemper"),
   ];
   const HEADING = { text: "PARTS", bold: true, decoration: "underline", fontSize: 9 };
   const hide = (c: TemplateConfig, keys: string[]) => {
@@ -471,17 +471,17 @@ describe("buildInvoiceDefinition: the order strip prints on one line (owner ruli
       fieldOf(c, "order_strip", key).label = `${typed[i]}${br}#:`;
     });
     const def = buildInvoiceDefinition(sampleData({
-      poNumber: `89499${br}REL2`, materialName: `Ductile${br}Iron`, processNames: `Neutral harden,${br}Temper`,
+      poNumber: `61372${br}REL2`, materialName: `4140${br}Steel`, processNames: `Neutral harden,${br}Temper`,
     }), checked(c));
     expect(strip(def).row!.columns.map((column) => column.text)).toEqual([
-      [{ text: "Our Order #: ", bold: true }, "92026"], [{ text: "Your PO #: ", bold: true }, "89499 REL2"],
-      [{ text: "Material #: ", bold: true }, "Ductile Iron"], [{ text: "Process #: ", bold: true }, "Neutral harden, Temper"],
+      [{ text: "Our Order #: ", bold: true }, "58104"], [{ text: "Your PO #: ", bold: true }, "61372 REL2"],
+      [{ text: "Material #: ", bold: true }, "4140 Steel"], [{ text: "Process #: ", bold: true }, "Neutral harden, Temper"],
     ]);
   });
 
   it("prints two line breaks in a row as two spaces, and leaves a tab as it is", () => {
-    expect(strip(buildInvoiceDefinition(sampleData({ poNumber: "89499\n\nREL2", materialName: "Ductile\tIron" }))).row!
-      .columns.map((column) => (column.text as unknown[])[1])).toEqual(["92026", "89499  REL2", "Ductile\tIron", "Austemper"]);
+    expect(strip(buildInvoiceDefinition(sampleData({ poNumber: "61372\n\nREL2", materialName: "4140\tSteel" }))).row!
+      .columns.map((column) => (column.text as unknown[])[1])).toEqual(["58104", "61372  REL2", "4140\tSteel", "Austemper"]);
   });
 
   it("a width override on the Quantity column moves the row's and the heading's indent with it", () => {
@@ -502,7 +502,7 @@ describe("buildInvoiceDefinition: each part's prices, then a rule (owner ruling 
   // printed page.
   const RULE = { canvas: [{ type: "line", x1: 0, y1: 0, x2: 564, y2: 0, lineWidth: 0.5 }], margin: [0, 4, 0, 1] };
   const part = (partNumber: string) =>
-    ({ qty: 10, partNumber, partName: "EQUALIZER-RR SUSP", partDescription: "", eachWeight: 1, totalWeight: 10 });
+    ({ qty: 10, partNumber, partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 1, totalWeight: 10 });
   const PARTS = ["DEMO-9001-000", "DEMO-9002-000", "DEMO-9003-000", "DEMO-9004-000"].map(part);
   /** An operation priced at `unitPrice` each, which prints one detail line beneath it, or none when
    *  it is null (as a needs-price row's). */
@@ -725,16 +725,16 @@ describe("buildInvoiceDefinition — fonts and number formats", () => {
     const c = cfg();
     c.formats.thousandsSeparator = false;
     const big = sampleData({
-      parts: [{ qty: 1440, partNumber: "X", partName: "Y", partDescription: "", eachWeight: 21, totalWeight: 30240 }],
-      priceRows: [{ description: "Op", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: null, setupCharge: null, amount: 9374.4, partIndex: 0 }],
-      subtotal: 9374.4, surchargeRows: [], total: 9374.4,
+      parts: [{ qty: 1680, partNumber: "X", partName: "Y", partDescription: "", eachWeight: 19, totalWeight: 31920 }],
+      priceRows: [{ description: "Op", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: null, setupCharge: null, amount: 9559.2, partIndex: 0 }],
+      subtotal: 9559.2, surchargeRows: [], total: 9559.2,
     });
     const text = textOf(buildInvoiceDefinition(big, checked(c)));
-    expect(text).toContain("1440");
-    expect(findNodes(buildInvoiceDefinition(big, checked(c)), (n) => n.text === "30240.00 lb")).toHaveLength(1);
-    expect(text).toContain("$9374.40");
-    expect(text).not.toContain("1,440");
-    expect(text).not.toContain("$9,374.40");
+    expect(text).toContain("1680");
+    expect(findNodes(buildInvoiceDefinition(big, checked(c)), (n) => n.text === "31920.00 lb")).toHaveLength(1);
+    expect(text).toContain("$9559.20");
+    expect(text).not.toContain("1,680");
+    expect(text).not.toContain("$9,559.20");
   });
 });
 
@@ -780,27 +780,27 @@ describe("buildInvoiceDefinition: a part row's weights carry the unit (weights d
 
 describe("buildInvoiceDefinition — the date knob (the sample's long full-month style)", () => {
   it.each([
-    ["M/D/YYYY", "7/29/2026"],
-    ["MM/DD/YYYY", "07/29/2026"],
-    ["YYYY-MM-DD", "2026-07-29"],
-    ["MMMM D, YYYY", "July 29, 2026"],
-    ["MMM - DD - YYYY", "Jul - 29 - 2026"],
+    ["M/D/YYYY", "7/23/2026"],
+    ["MM/DD/YYYY", "07/23/2026"],
+    ["YYYY-MM-DD", "2026-07-23"],
+    ["MMMM D, YYYY", "July 23, 2026"],
+    ["MMM - DD - YYYY", "Jul - 23 - 2026"],
   ])("renders the invoice date as %s", (format, expected) => {
     const c = cfg();
     c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
     expect(textOf(buildInvoiceDefinition(sampleData(), checked(c)))).toContain(expected);
   });
 
-  it("defaults to the sample's 'July 29, 2026' style", () => {
-    expect(textOf(buildInvoiceDefinition(sampleData()))).toContain("July 29, 2026");
+  it("defaults to the fixture's 'July 23, 2026' style", () => {
+    expect(textOf(buildInvoiceDefinition(sampleData()))).toContain("July 23, 2026");
   });
 });
 
 describe("buildInvoiceDefinition — the negativeStyle knob formats a credit (ruling 3)", () => {
   it.each([
-    ["SIGN_AFTER_SYMBOL", "$-937.44", "$-974.94"],
-    ["LEADING_MINUS", "-$937.44", "-$974.94"],
-    ["PARENTHESES", "($937.44)", "($974.94)"],
+    ["SIGN_AFTER_SYMBOL", "$-955.92", "$-994.16"],
+    ["LEADING_MINUS", "-$955.92", "-$994.16"],
+    ["PARENTHESES", "($955.92)", "($994.16)"],
   ])("renders %s on a credit's negative amounts", (style, amount, total) => {
     const c = cfg();
     c.formats.negativeStyle = style as TemplateConfig["formats"]["negativeStyle"];
@@ -810,9 +810,9 @@ describe("buildInvoiceDefinition — the negativeStyle knob formats a credit (ru
     expect(text).toContain(total);
   });
 
-  it("defaults to SIGN_AFTER_SYMBOL — today's '$-937.44'; a positive invoice is unchanged", () => {
-    expect(textOf(buildInvoiceDefinition(creditData()))).toContain("$-937.44");
-    expect(textOf(buildInvoiceDefinition(sampleData()))).toContain("$937.44");
+  it("defaults to SIGN_AFTER_SYMBOL — today's '$-955.92'; a positive invoice is unchanged", () => {
+    expect(textOf(buildInvoiceDefinition(creditData()))).toContain("$-955.92");
+    expect(textOf(buildInvoiceDefinition(sampleData()))).toContain("$955.92");
   });
 });
 
@@ -881,7 +881,7 @@ describe("buildInvoiceDefinition — pageFooter knob and continuation band", () 
   it("the knob OFF keeps the static company-strip footer; the margins are today's", () => {
     const dflt = buildInvoiceDefinition(sampleData());
     expect(dflt.pageFooterSpec).toBeUndefined();
-    expect(textOf(dflt.footer)).toContain("Phone: 256-555-0100");
+    expect(textOf(dflt.footer)).toContain("Phone: 202-555-0100");
     expect(dflt.pageMargins).toEqual([24, 24, 24, 44]);
   });
 
@@ -891,7 +891,7 @@ describe("buildInvoiceDefinition — pageFooter knob and continuation band", () 
     const def = buildInvoiceDefinition(sampleData(), checked(c));
     expect(def.footer).toBeUndefined();
     expect(def.pageFooterSpec!.kind).toBe("pageNofM");
-    expect(textOf(def.pageFooterSpec!.above)).toContain("Phone: 256-555-0100");
+    expect(textOf(def.pageFooterSpec!.above)).toContain("Phone: 202-555-0100");
     expect(def.pageMargins).toEqual([24, 24, 24, 44]);
   });
 
@@ -907,7 +907,7 @@ describe("buildInvoiceDefinition — pageFooter knob and continuation band", () 
   it("the definition carries the invoice's identity band for continuation pages", () => {
     const def = buildInvoiceDefinition(sampleData());
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Invoice No.: 7 - 92026");
+    expect(band).toContain("Invoice No.: 3 - 58104");
     expect(band).toContain("(continued)");
     expect(def.continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
   });
@@ -918,14 +918,14 @@ describe("buildInvoiceDefinition — pageFooter knob and continuation band", () 
     fieldOf(c, "identity", "invoice_no").visible = false;
     const def = buildInvoiceDefinition(sampleData(), checked(c));
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Job No.: 7 - 92026");
+    expect(band).toContain("Job No.: 3 - 58104");
     // …while the sheet body honours the hide.
     expect(textOf(def.content)).not.toContain("Job No.:");
   });
 
   it("a many-part invoice overflows LETTER and repeats its identity on the last page (the live overflow path)", async () => {
     const parts = Array.from({ length: 40 }, (_, i) => ({
-      qty: 144, partNumber: `A16-${i}`, partName: "EQUALIZER-RR SUSP", partDescription: "SUSP", eachWeight: 21, totalWeight: 3024,
+      qty: 168, partNumber: `DEMO-${i}`, partName: "CROSS ARM-FR ASSY", partDescription: "ASSY", eachWeight: 19, totalWeight: 3192,
     }));
     const pdf = await renderPdf(buildInvoiceDefinition(sampleData({ parts })));
     expect(pageCount(pdf)).toBeGreaterThanOrEqual(2);
@@ -981,9 +981,9 @@ describe("printInvoice — resolution stamps the version (INVOICE for both invoi
   beforeEach(async () => {
     await truncateAll();
     await seedOrderGatePrereqs();
-    await asSystem(() => setSetting("company_name", "Example Heat Treating - Alabama, LLC"));
-    await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
-    await asSystem(() => setSetting("company_phone", "256-555-0100"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating - Midland, LLC"));
+    await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
+    await asSystem(() => setSetting("company_phone", "202-555-0100"));
   });
 
   it("no assignment: resolves the seeded Standard invoice and stamps ITS version id", async () => {
@@ -1025,7 +1025,7 @@ describe("printInvoice — resolution stamps the version (INVOICE for both invoi
     const { pdf } = await asSystem(() => printInvoice(credit.id));
     const text = drawnText(pdf);
     expect(text).toContain("Credit");
-    expect(text).toContain("($937.44)");
+    expect(text).toContain("($955.92)");
   });
 
   it("the pageFooter knob prints per-page numbers; the default prints none", async () => {

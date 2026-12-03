@@ -42,7 +42,7 @@ export async function shippedInvoice(options: { parts?: number } = {}): Promise<
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: "Accounts payable", street: "500 Example Street",
-      city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+      city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
     },
   });
   const gl = await prisma.glAccount.create({ data: { name: `ICP-GL-${seq}`, description: "Sales" } });
@@ -50,7 +50,7 @@ export async function shippedInvoice(options: { parts?: number } = {}): Promise<
   const made: { id: string }[] = [];
   for (let p = 0; p < parts; p++) {
     const part = await prisma.part.create({
-      data: { customerId: customer.id, partNumber: `ICP-${seq}-${p + 1}`, name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" },
+      data: { customerId: customer.id, partNumber: `ICP-${seq}-${p + 1}`, name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" },
     });
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
     await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Austemper." } });
@@ -60,10 +60,10 @@ export async function shippedInvoice(options: { parts?: number } = {}): Promise<
     made.push(part);
   }
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "89499", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "210.00" })),
+    customerId: customer.id, poNumber: "61372", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "190.00" })),
   }));
   await createShipper({
-    customerId: customer.id, shipDate: "2026-07-29",
+    customerId: customer.id, shipDate: "2026-07-23",
     orders: [{
       orderId: order.id,
       lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -196,7 +196,7 @@ export async function budgetInvoice(customer?: Customer): Promise<InvoiceDetail>
   const made: { id: string }[] = [];
   for (let p = 0; p < 100; p++) {
     const part = await prisma.part.create({
-      data: { customerId: owner.id, partNumber: `ICB-${seq}-${p + 1}`, name: `EQUALIZER ${p + 1}`, eachWeight: "21.0000" },
+      data: { customerId: owner.id, partNumber: `ICB-${seq}-${p + 1}`, name: `CROSS ARM ${p + 1}`, eachWeight: "19.0000" },
     });
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
     for (const [i, code] of codes.entries()) {
@@ -208,10 +208,10 @@ export async function budgetInvoice(customer?: Customer): Promise<InvoiceDetail>
     made.push(part);
   }
   const { order } = await asSystem(() => createOrder({
-    customerId: owner.id, poNumber: "89499", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "210.00" })),
+    customerId: owner.id, poNumber: "61372", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "190.00" })),
   }));
   await createShipper({
-    customerId: owner.id, shipDate: "2026-07-29",
+    customerId: owner.id, shipDate: "2026-07-23",
     orders: [{
       orderId: order.id,
       lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),

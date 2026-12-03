@@ -28,6 +28,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { ListTabs } from "@/components/ListTabs";
 import { BOARD_PRESETS, applyPreset, presetFor, type BoardPresetKey } from "@/lib/board-presets";
 import { oneShotHold } from "@/lib/single-flight";
+import { VIEW_NAME } from "@/lib/saved-view-boxes";
+import { textRefusal } from "@/lib/text-entry";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { boardEmptyWords } from "@/lib/filtered-list-words";
+import { customerOptions } from "@/lib/menu-options";
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -37,8 +43,9 @@ export default function OrdersPage() {
   // #223 item 4: distinct from "the array is empty" (the CertList/InvoicingList convention). The
   // board makes TWO sequential round trips on every visit (saved views, then this load), and
   // "No orders match these filters." rendered through both — an in-flight first fetch is not a
-  // filter result. Only ever false→true, so it needs no ticket of its own.
-  const [loaded, setLoaded] = useState(false);
+  // filter result. Ruling 7 (WORDING.md 3.2): the query the shown rows were read for, so the empty
+  // words name only filters whose read has answered (`filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   // Lazy initializers (the use-latest.ts precedent): `defaultViewConfig()` only ever needs to run
   // once, on mount. A plain `defaultViewConfig()` call in the render body would recompute it on
   // every render just to throw the result away — `useState` only reads its argument on the FIRST
@@ -74,7 +81,9 @@ export default function OrdersPage() {
   // while the local mirror below shows the second's, and nothing ever reveals the divergence.
   const [settingDefault, setSettingDefault] = useState(false);
   // R20 (#683): Update view writes the on-screen arrangement into the selected saved view; one
-  // PATCH at a time (#145), its refusal shown in the bar beside the control (ruling R1).
+  // PATCH at a time (#145), its refusal shown in the bar beside the control (ruling R1). Save view,
+  // Set as default and Delete view report there too: on the banner they shared the board read's
+  // line, and each cleared the other's message.
   const [updatingView, setUpdatingView] = useState(false);
   // #720: Save view's hold, so a second click while the POST is out sends nothing (a second view
   // of the same name would be refused once the first landed). The bar reads it as `savingView`.
@@ -147,13 +156,13 @@ export default function OrdersPage() {
     try {
       data = await api<ListWindow<BoardRow>>(`/api/orders?${query ? `${query}&` : ""}window=1${override !== null ? "&showAll=1" : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setRows(data.rows);
     setCut(data.cut);
-    setLoaded(true);
+    setLandedFor(query);
     // Clear on success, ticket-gated like the failure path above (Codex, MR !22): without this,
     // a banner from an earlier failed load stays on screen next to freshly loaded rows, with no way
     // to dismiss it.
@@ -194,7 +203,11 @@ export default function OrdersPage() {
 
   async function saveView() {
     const name = saveName.trim();
-    if (!name) { setError("A name is required to save a view"); return; }
+    if (!name) { setViewError("A name is required to save a view"); return; }
+    // Ruling 17 (T18): a name over the box's limit is refused here, by the box's name, and nothing
+    // is sent. Measured trimmed, as the schema measures it and as `name` above is sent.
+    const tooLong = textRefusal(saveName, VIEW_NAME);
+    if (tooLong !== null) { setViewError(tooLong); return; }
     await saveViewHold.run(async () => {
       try {
         const config: ViewConfig = { columns, filters, sort: sort.sort, dir: sort.dir };
@@ -206,8 +219,8 @@ export default function OrdersPage() {
         setSaveOpen(false);
         setSaveName("");
         setSaveDefault(false);
-        setError(null);
-      } catch (e) { setError((e as Error).message); }
+        setViewError(null);
+      } catch (e) { setViewError((e as Error).message); }
     });
   }
 
@@ -230,8 +243,8 @@ export default function OrdersPage() {
         if (v.id === updated.id) return { ...v, isDefault: updated.isDefault };
         return isDefault ? { ...v, isDefault: false } : v;
       }));
-      setError(null);
-    } catch (e) { setError((e as Error).message); }
+      setViewError(null);
+    } catch (e) { setViewError((e as Error).message); }
     finally { setSettingDefault(false); }
   }
 
@@ -263,8 +276,8 @@ export default function OrdersPage() {
       await api(`/api/saved-views/${selectedViewId}`, { method: "DELETE" });
       setSavedViews((prev) => prev.filter((v) => v.id !== selectedViewId));
       applyView("");
-      setError(null);
-    } catch (e) { setError((e as Error).message); }
+      setViewError(null);
+    } catch (e) { setViewError((e as Error).message); }
   }
 
   const visibleDefs: ColumnDef[] = columns
@@ -345,14 +358,18 @@ export default function OrdersPage() {
       )}
 
       <div className={CARD_FLUSH}>
+      <FilteredList state={filteredListState({ landedFor, key: query, failed: error !== null, count: rows.length })}
+                    words={boardEmptyWords({ ...filters, search: debouncedSearch },
+                      pickedLabel(customerOptions(customers, { markInactive: true }), filters.customerId))}
+                    className="p-4">
       <BoardTable
         rows={rows}
-        loaded={loaded}
         visibleDefs={visibleDefs}
         sort={sort}
         onToggleSort={toggleSort}
         onOpenOrder={(id) => router.push(`/orders/${id}`)}
       />
+      </FilteredList>
       </div>
     </div>
   );

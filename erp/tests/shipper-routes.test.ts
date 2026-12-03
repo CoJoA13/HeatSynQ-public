@@ -583,6 +583,42 @@ describe("shipper routes", () => {
     expect(removedBody.warnings).toEqual([]);
   });
 
+  // Owner ruling 17 (the owner's answer of 2026-11-27): Add order holds the credit-hold override
+  // reason to the limit Save lines and New shipment hold it to. The route took a reason of any
+  // length, so one over 1,000 characters was recorded here and then refused on Save lines. The
+  // figure is spelled out, never read from src/lib/shipment-boxes.ts. The reason is measured as
+  // received, as the other two doors measure it: not trimmed first.
+  it("POST .../orders holds the credit-hold override reason to 1,000 characters: 1,001 is a 400 and adds nothing, 1,000 is recorded", async () => {
+    const { customer, order: orderA } = await orderFixture();
+    const partB = await makePart(customer.id);
+    await giveSteps(partB.id);
+    const { order: orderB } = await asSystem(() => createOrder({
+      customerId: customer.id, lines: [{ partId: partB.id, qty: 10, weight: "25.00" }],
+    }));
+    const creator = await signInWith(["shipping.create"], "ship-add-reason-create");
+    const { shipper } = await (await createRoute(bodyReq("http://t/api/shippers", "POST", creator, oneOrderInput(orderA)), noParams)).json();
+    await prisma.customer.update({ where: { id: customer.id }, data: { creditHold: true } });
+    const overrider = await signInWith(["shipping.edit", "action.override_credit_hold"], "ship-add-reason-edit");
+    const add = (creditHoldReason: string) => addOrderRoute(
+      bodyReq(`http://t/api/shippers/${shipper.id}/orders`, "POST", overrider, { orderId: orderB.id, creditHoldReason }),
+      withParams({ id: shipper.id }));
+    const ordersOn = async () => (await prisma.shipperOrder.findMany({ where: { shipperId: shipper.id } })).map((o) => o.orderId);
+    const reason = "r".repeat(1000);
+
+    for (const tooLong of [`${reason}r`, `${reason} `]) {
+      const refused = await add(tooLong);
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).error).toBe("creditHoldReason: Too big: expected string to have <=1000 characters");
+      expect(await ordersOn()).toEqual([orderA.id]);
+    }
+
+    const added = await add(reason);
+    expect(added.status).toBe(200);
+    expect((await ordersOn()).sort()).toEqual([orderA.id, orderB.id].sort());
+    const entries = await prisma.auditLog.findMany({ where: { entity: "shipper", entityId: shipper.id } });
+    expect(entries.some((entry) => entry.reason === reason)).toBe(true);
+  });
+
   it("PUT .../lines requires shipping.edit, returns the wrapped shape, and surfaces an over-ship warning through the route", async () => {
     const { order } = await orderFixture({ qty: 10 });
     const creator = await signInWith(["shipping.create"], "ship-lines-create-1");

@@ -304,7 +304,7 @@ const NEGATIVE_ZEROS: [string, WeightInput][] = [
 
 describe("tareEachCents", () => {
   it("reads a tare each in whole cents, from a number or from text", () => {
-    expect(tareEachCents(310)).toBe(31_000);
+    expect(tareEachCents(295)).toBe(29_500);
     expect(tareEachCents(42.5)).toBe(4250);
     expect(tareEachCents("42.50")).toBe(4250);
     expect(tareEachCents(" 42.5 ")).toBe(4250);
@@ -377,9 +377,9 @@ const NO_COUNT: [string, WeightInput][] = [
 ];
 
 describe("tareTotalCents and tareTotal", () => {
-  it("the owner's case: 14 bins at 310 lb each are 4,340 lb of tare", () => {
-    expect(tareTotalCents(rowOf(14, 310))).toBe(434_000);
-    expect(tareTotal(rowOf(14, 310))).toBe(4340);
+  it("the owner's case: 14 bins at 295 lb each are 4,130 lb of tare", () => {
+    expect(tareTotalCents(rowOf(14, 295))).toBe(413_000);
+    expect(tareTotal(rowOf(14, 295))).toBe(4130);
   });
 
   it("3 baskets at 42.50 lb each are 127.50 lb of tare", () => {
@@ -460,10 +460,10 @@ describe("weightTotals", () => {
       .toEqual({ netCents: 160_000, tareCents: 12_750, grossCents: 172_750, containerRows: 1, rowsWithoutTare: 0 });
   });
 
-  it("adds every row's tare total: 8 drop pans at 367 lb and 12 bins at 319 lb on 60,750 lb", () => {
-    // 2,936 + 3,828 = 6,764 lb of tare, and 67,514 lb gross.
-    expect(weightTotals({ lineWeights: ["60750.00"], containers: [rowOf(8, 367), rowOf(12, 319)] }))
-      .toEqual({ netCents: 6_075_000, tareCents: 676_400, grossCents: 6_751_400, containerRows: 2, rowsWithoutTare: 0 });
+  it("adds every row's tare total: 8 drop pans at 351 lb and 12 bins at 307 lb on 53,750 lb", () => {
+    // 2,808 + 3,684 = 6,492 lb of tare, and 60,242 lb gross.
+    expect(weightTotals({ lineWeights: ["53750.00"], containers: [rowOf(8, 351), rowOf(12, 307)] }))
+      .toEqual({ netCents: 5_375_000, tareCents: 649_200, grossCents: 6_024_200, containerRows: 2, rowsWithoutTare: 0 });
   });
 
   it("adds every line weight into net, the lead and the riders", () => {
@@ -586,15 +586,15 @@ describe("shipmentWeightTotals", () => {
   const O1032 = part([450]);
   const T1031 = own(160_000, 12_750, 172_750);
   const T1032 = own(45_000, null, null, 0);
-  /** 4,000.00 lb in 14 bins at 310 lb. */
-  const BINS = own(400_000, 434_000, 834_000);
+  /** 4,000.00 lb in 14 bins at 295 lb. */
+  const BINS = own(400_000, 413_000, 813_000);
 
   it.each<[string, ShipmentOrderWeights[], ShipmentWeightTotals]>([
     ["one complete order: the shipment's figures are that order's",
       [O1031], whole([T1031], 160_000, 12_750, 172_750, 1, 0, 0)],
-    ["two complete orders, typed text beside stored numbers: 5,600.00, 4,467.50 and 10,067.50 lb",
-      [part(["1600.00"], [rowOf("3", "42.5")]), part([4000], [rowOf(14, 310)])],
-      whole([T1031, BINS], 560_000, 446_750, 1_006_750, 2, 0, 0)],
+    ["two complete orders, typed text beside stored numbers: 5,600.00, 4,257.50 and 9,857.50 lb",
+      [part(["1600.00"], [rowOf("3", "42.5")]), part([4000], [rowOf(14, 295)])],
+      whole([T1031, BINS], 560_000, 425_750, 985_750, 2, 0, 0)],
     ["an order with no container row beside one with rows: no gross, and the tare of the listed rows (answers 1 and 2)",
       [O1031, O1032], whole([T1031, T1032], 205_000, 12_750, null, 1, 0, 1)],
     ["no container row on any order, as on a reversal of two orders: no tare and no gross",
@@ -602,7 +602,7 @@ describe("shipmentWeightTotals", () => {
       whole([own(-185_050, null, null, 0), own(-45_000, null, null, 0)], -230_050, null, null, 0, 0, 2)],
     ["no order at all: a net of 0, and no tare and no gross", [], whole([], 0, null, null, 0, 0, 0)],
     ["a row with no tare each on the second order: no tare and no gross, and the rows counted over every order",
-      [part([4000], [rowOf(14, 310)]), part([1600], [rowOf(3, null), rowOf(2, 30)])],
+      [part([4000], [rowOf(14, 295)]), part([1600], [rowOf(3, null), rowOf(2, 30)])],
       whole([BINS, own(160_000, null, null, 2, 1)], 560_000, null, null, 3, 1, 0)],
     ["an order with no line: a net of 0, and a gross equal to its tare (answer 3)",
       [part([], [rowOf(3, 42.5)])], whole([own(0, 12_750, 12_750)], 0, 12_750, 12_750, 1, 0, 0)],

@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { api, ApiError, trackedFetch } from "@/lib/fetcher";
 import { getBrowserDraftSession } from "@/lib/draft-session";
 import { acceptPreview, previewReducer, type PreviewIdentity } from "@/lib/process-preview-state";
-import { PREVIEW_VIEW_PERMISSIONS, PreviewDenied, contextKeyOf, previewAvailable, readPreviewResponse, resolvePreviewTarget, type PreviewContext } from "@/lib/process-preview-plan";
+import { PREVIEW_VIEW_PERMISSIONS, PreviewDenied, contextKeyOf, previewAvailable, previewRequestBody, readPreviewResponse, resolvePreviewTarget, type PreviewContext } from "@/lib/process-preview-plan";
 import type { ProcessDocumentInput } from "@/lib/process-document";
 import { BUTTON_NEUTRAL_COMPACT, INPUT_COMPACT } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
 
 type ContextPage = { items: PreviewContext[]; nextCursor: string | null };
-const DENIED_REASON = "Preview requires current parts and processes view access.";
+const DENIED_REASON = `Preview requires ${permissionPhrase(["parts.view", "processes.view"])}.`;
 
 /**
  * The traveler preview (spec 2026-09-26 §5): a native `<dialog>` over the real draft-render path.
@@ -100,8 +101,10 @@ export function ProcessPreviewDialog({ open, onClose, partId, document, permissi
         if (!current()) return;
         const abort = new AbortController(); controller.current = abort;
         try {
-          const response = await trackedFetch(`/api/parts/${partId}/process/preview`, { method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...JSON.parse(payload), context, generation: identity.generation }), signal: abort.signal });
+          // A draft too long to post is refused here, in its sentence, and lands as this render's
+          // error like any other: `previewRequestBody` throws before anything is sent.
+          const body = previewRequestBody(payload, context, identity.generation);
+          const response = await trackedFetch(`/api/parts/${partId}/process/preview`, { method: "POST", headers: { "content-type": "application/json" }, body, signal: abort.signal });
           if (!current()) return;
           const result = await readPreviewResponse(response, identity.generation);
           if (!current()) return;
@@ -153,7 +156,7 @@ export function ProcessPreviewDialog({ open, onClose, partId, document, permissi
         {unavailableReason && <p className="mt-3 text-sm text-ink-500">{unavailableReason}</p>}
         {available && <div className="mt-4" aria-live="polite">
           {!currentState || currentState.status === "updating" ? <p className="text-sm text-ink-500">Updating preview…</p>
-            : currentState.status === "error" ? <p role="alert" className="text-sm text-red-700">{currentState.message}</p>
+            : currentState.status === "error" ? <p role="alert" className="whitespace-pre-line text-sm text-red-700">{currentState.message}</p>
             : currentState.status === "ready" && <>
               <p className="text-sm font-medium">{currentState.pages} {currentState.pages === 1 ? "page" : "pages"}{currentState.pages > 1 ? " · Continues on additional pages" : " · Fits on one page"}</p>
               <p className="mb-3 text-xs leading-5 text-ink-500">{context ? `Order ${context.orderNumber} · Load ${context.loadNumber}` : "SAMPLE"} · Template: {currentState.templateName}<br />

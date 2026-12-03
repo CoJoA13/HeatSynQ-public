@@ -8,7 +8,10 @@ import { z } from "zod";
 import { Prisma, type OrderStatus } from "../../prisma/generated/prisma/client";
 import { HttpError } from "./errors";
 import { decimalBoxField } from "./decimal-field";
-import { CHARGE_AMOUNT, LINE_NET_WEIGHT, SCALE_GROSS, TARE_EACH } from "@/lib/order-boxes";
+import {
+  CHARGE_AMOUNT, CHARGE_DESCRIPTION, CONTAINER_COUNT, CONTAINER_PIECES, CUSTOMER_CONTAINER_ID, LINE_NET_WEIGHT,
+  LINE_QUANTITY, SCALE_GROSS, SERIAL_DESCRIPTION, SERIAL_TEXT, SERIALS_PER_LINE, TARE_EACH,
+} from "@/lib/order-boxes";
 import { judgeQuoteLine, resolveAutoLink, type QuoteLinkCandidate } from "./quote-links";
 import { shippedTotals } from "./ship-ledger";
 // Type-only, so it is erased at compile time and adds no runtime edge to shippers.ts.
@@ -18,7 +21,6 @@ import { splitLoads } from "../lib/load-split";
 import { formatDateOnly, parseDateOnly, todayDateOnly } from "../lib/business-days";
 import { computeLight, type TrafficLight } from "../lib/traffic-light";
 import type { CertScopeValue } from "../lib/cert-constants";
-import { INT4_MAX } from "../lib/order-constants";
 import type { Traffic } from "./order-board";
 export type OrderWarnings = string[];
 
@@ -26,7 +28,7 @@ export type OrderLineDetail = {
   id: string; position: number; partId: string; revisionNumber: number | null;
   qty: number; weight: number;
   /** The per-line quote link (Phase 6, ruling 5) — minimal display exposure for the entry form
-   *  and the hub ("Quote #1006", linked): the stored line id plus the quote's id and number,
+   *  and the hub ("Quote #2418", linked): the stored line id plus the quote's id and number,
    *  live-joined (a linked quote line cannot be deleted — §5.14 — so the join always resolves).
    *  Task 9 builds the UI on these three fields. */
   quoteLineId: string | null; quoteId: string | null; quoteNumber: number | null;
@@ -106,9 +108,14 @@ export type OrderRead = OrderDetail & { finalizedInvoiceId: string | null };
 // replaceCharges each accept `z.array(<ITEM>)` directly — same validation as a line's nested
 // array here, just without an outer CREATE envelope) — extracted once so both paths stay in sync
 // by construction rather than by two hand-kept-identical literals.
+// The limits below that a saved-order screen states in a refusal (a serial, its description, a
+// container row's Containers, Pieces and Cust Cont Id, a charge's Description, a line's quantity
+// and its count of serials) are read from src/lib/order-boxes.ts, where each is stated once
+// (owner ruling 17 of the 2026-11-26 screen review, rows T7 to T15): the screen's sentence and
+// this schema cannot name different figures.
 const SERIAL_ITEM = z.object({
-  serial: z.string().trim().min(1).max(120),
-  description: z.string().max(500).default(""),
+  serial: z.string().trim().min(1).max(SERIAL_TEXT.max),
+  description: z.string().max(SERIAL_DESCRIPTION.max).default(""),
 }).strict();
 
 // Fix-wave R3 finding 2: both columns behind these fields (OrderContainer.count/pieces,
@@ -118,15 +125,17 @@ const SERIAL_ITEM = z.object({
 // even opens, the same role `LINE_QTY`'s own `.max()` plays for a line's qty just below.
 // `INT4_MAX` itself now lives in `../lib/order-constants` (Task 8 review, 2026-08-04) — see that
 // module's own comment for why a `const` consumed at module-evaluation time could not stay here
-// once `shippers.ts` needed it too.
+// once `shippers.ts` needed it too. Since ruling 17 this schema reads it through the two boxes
+// that hold it (`CONTAINER_COUNT`, `CONTAINER_PIECES`, src/lib/order-boxes.ts, itself a leaf that
+// imports no server module), so the Containers grid's sentence states the same ceiling.
 
 const CONTAINER_ITEM = z.object({
   typeId: z.string().min(1),
-  count: z.number().int().min(1).max(INT4_MAX),
+  count: z.number().int().min(CONTAINER_COUNT.min).max(CONTAINER_COUNT.max),
   // Renamed with their columns on 2026-10-09 (weights design §9.4): `qty` to `pieces`, `tareWeight`
   // to `tareEach`, `grossWeight` to `scaleGross`, each with a new meaning. `.strict()` below is what
   // refuses a client that still sends an old name, so no figure is saved under an old meaning.
-  pieces: z.number().int().min(1).max(INT4_MAX).nullable().optional(),
+  pieces: z.number().int().min(CONTAINER_PIECES.min).max(CONTAINER_PIECES.max).nullable().optional(),
   tareEach: decimalBoxField(TARE_EACH.box),
   scaleGross: decimalBoxField(SCALE_GROSS.box),
   // §3.22: the ticket's "Cust Cont Id" column — the customer's own identifier for this bin, not
@@ -134,11 +143,11 @@ const CONTAINER_ITEM = z.object({
   // `.optional()`, not `.default("")`: an omitted key stays omitted through to the Prisma create,
   // which is what lets the column's own DB default ("") apply — functionally identical to
   // `.default("")` here, but the brief's exact schema shape is binding.
-  customerContainerId: z.string().max(60).optional(),
+  customerContainerId: z.string().max(CUSTOMER_CONTAINER_ID.max).optional(),
 }).strict();
 
 const CHARGE_ITEM = z.object({
-  description: z.string().trim().min(1).max(500),
+  description: z.string().trim().min(1).max(CHARGE_DESCRIPTION.max),
   amount: decimalBoxField(CHARGE_AMOUNT.box),
 }).strict();
 
@@ -146,13 +155,13 @@ const CHARGE_ITEM = z.object({
 // BEFORE, since zod parses ahead of any transaction) the separate load-COUNT cap `runSplitLoads`
 // enforces below — a fat-fingered extra zero is refused as a clean validation error rather than
 // riding all the way to the split-count check.
-const LINE_QTY = z.number().int().min(1).max(10_000_000);
+const LINE_QTY = z.number().int().min(LINE_QUANTITY.min).max(LINE_QUANTITY.max);
 
 const LINE = z.object({
   partId: z.string().min(1),
   qty: LINE_QTY,
   weight: decimalBoxField(LINE_NET_WEIGHT.box, { required: true }),
-  serials: z.array(SERIAL_ITEM).max(10_000).default([]),
+  serials: z.array(SERIAL_ITEM).max(SERIALS_PER_LINE).default([]),
   // The per-line quote link (Phase 6, spec §5.2 — rulings 5–7). THREE distinct states, so
   // `.nullable().optional()`, never `.default()`: an EXPLICIT id is the operator's re-pick,
   // validated against the full §5.2 eligibility rule (quote-links.ts) and refused with the line
@@ -196,7 +205,7 @@ function lineLabel(index: number, part?: { partNumber: string; customer: { code:
   return part ? `Line ${index + 1} (${part.customer.code} · ${part.partNumber})` : `Line ${index + 1}`;
 }
 
-/** "Packing List 092826 — void the shipment first" (or "Packing List 092826, Packing List
+/** "Packing List 061744 — void the shipment first" (or "Packing List 061744, Packing List
  *  072830 — void the shipments first") — the shared tail every spec §5.5 refusal appends once
  *  `shipmentBlockers` (shippers.ts) has found at least one live shipment; never called with an
  *  empty list. Names the remedy, not only the block (Task 9's last-order refusal precedent,

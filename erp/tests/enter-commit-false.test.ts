@@ -9,10 +9,10 @@ import { decimalRefusal } from "../src/lib/decimal-entry";
 import { CREDIT_LIMIT } from "../src/lib/money-boxes";
 import { FINANCE_CHARGE, SALES_TAX_RATE } from "../src/lib/rate-boxes";
 import { fractionFromPercent } from "../src/lib/rate-display";
-import { readWholeNumber, wholeNumberRefusal } from "../src/lib/whole-number-entry";
+import { readWholeNumber, wholeNumberRefusal, wholeNumberSentence } from "../src/lib/whole-number-entry";
 import { LOAD_QTY, REQUEST_DAYS_OVERRIDE } from "../src/lib/whole-number-boxes";
 import { EACH_WEIGHT, LOAD_WEIGHT } from "../src/lib/part-boxes";
-import { FREIGHT_AMOUNT } from "../src/lib/shipment-boxes";
+import { FREIGHT_AMOUNT, PACKAGE_COUNT } from "../src/lib/shipment-boxes";
 import { rowBoxRefusal } from "../src/lib/pricing-refusals";
 import { callback } from "./helpers/lift-callback";
 import { sameSentValue } from "../src/lib/line-field-saves";
@@ -54,13 +54,14 @@ describe("a commit that puts the box back answers false (R7)", () => {
     const containerSumOf = (orders: { containers: { count: number }[] }[]) =>
       orders.reduce((sum, o) => sum + o.containers.reduce((n, c) => n + c.count, 0), 0);
     const env = { setShipper: vi.fn(), setError: vi.fn(), decimalRefusal, FREIGHT_AMOUNT, patchHeader: sent(),
-      storedPackageCount: { current: 8 }, containerSumOf,
+      storedPackageCount: { current: 8 }, containerSumOf, PACKAGE_COUNT, wholeNumberSentence,
       shipper: { orders: [{ containers: [{ count: 2 }, { count: 1 }] }] } };
     const freight = callback<Commit>("app/shipping/[id]/ShipmentDetail.tsx", "ShipmentDetail", "commitFreightAmount", env);
     expect(freight("1.234", "5")).toBe(false);
     expect(freight(" 12.50 ", "5")).toBe("12.50");
     const count = callback<Commit>("app/shipping/[id]/ShipmentDetail.tsx", "ShipmentDetail", "commitPackageCount", env);
     expect(count("-1", "")).toBe(false);
+    expect(count("2147483648", "")).toBe(false); // above the column's ceiling (ruling 17, T24)
     expect(count("03", "")).toBe("3");
     // A blank clears the override and the box shows the container sum, which the Enter session
     // learns, so leaving the box does not store the sum as an override (#811, Codex P2).

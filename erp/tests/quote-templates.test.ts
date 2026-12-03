@@ -38,30 +38,30 @@ const asSystem = <T>(fn: () => Promise<T>) =>
 
 function sampleData(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
   return {
-    company: { name: "Example Supplier Inc.", address: "600 Example Street\nCrystal Lake IL 60014", phone: "312.555.0100" },
-    quoteNumber: 1006,
-    effectiveDate: "2018-06-30",
-    expiryDate: "2018-07-10",
+    company: { name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100" },
+    quoteNumber: 2418,
+    effectiveDate: "2018-06-23",
+    expiryDate: "2018-07-03",
     termsName: "Net 30",
-    rfqNumber: "12345",
-    attn: "Casey Example",
+    rfqNumber: "48213",
+    attn: "Jordan Example",
     customerPhone: "312.555.0102",
-    billTo: ["Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"],
+    billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
     introText: "We are pleased to provide you with the following quotation:",
     lines: [{
-      quotedQty: 100, quotedUnlimited: false,
-      partNumber: "Customer Part ID", partName: "Customer part name",
-      partDescription: "Description of Part",
-      eachWeight: 10, totalLbs: 1000, surcharges: [], material: "Customer Material",
+      quotedQty: 80, quotedUnlimited: false,
+      partNumber: "DEMO-Q-100", partName: "Sample bracket",
+      partDescription: "Bracket, welded",
+      eachWeight: 12, totalLbs: 960, surcharges: [], material: "1018 Steel",
       prices: [{
-        stepName: "Bake", notes: "Quote Notes", setupCharge: 2, unitPrice: 0.15,
-        minimumCharge: 100, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 102,
+        stepName: "Stress Relieve", notes: "See drawing notes", setupCharge: 5, unitPrice: 0.2,
+        minimumCharge: 120, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 125,
       }],
     }],
-    endingStatementText: "Ending Statement from Quote Control",
-    notes: "Our terms are net 30",
-    liabilityText: "You can add a limited Liability Statement here.",
-    signer: { name: "Mr. Johnathen Smith", title: "V.P. Sales" },
+    endingStatementText: "Prices are valid for 30 days.",
+    notes: "Payment terms: net 30 days.",
+    liabilityText: "Liability is limited as stated in our terms.",
+    signer: { name: "Morgan Example", title: "Sales Manager" },
     ...overrides,
   };
 }
@@ -170,9 +170,9 @@ describe("buildQuoteDefinition — config-driven over the quote data", () => {
     expect(text).toContain("Alloy: ");
     expect(text).not.toContain("Material:");
     // The values are untouched by the relabel — the config maps over the data.
-    expect(text).toContain("1006");
-    expect(text).toContain("06/30/2018");
-    expect(text).toContain("Customer Material");
+    expect(text).toContain("2418");
+    expect(text).toContain("06/23/2018");
+    expect(text).toContain("1018 Steel");
   });
 
   it("a column width override lands in the column-header widths array", () => {
@@ -188,8 +188,8 @@ describe("buildQuoteDefinition — config-driven over the quote data", () => {
     const c = cfg();
     sectionOf(c, "liability").visible = false;
     const text = textOf(buildQuoteDefinition(sampleData(), checked(c)));
-    expect(text).not.toContain("You can add a limited Liability Statement here.");
-    expect(textOf(buildQuoteDefinition(sampleData()))).toContain("You can add a limited Liability Statement here.");
+    expect(text).not.toContain("Liability is limited as stated in our terms.");
+    expect(textOf(buildQuoteDefinition(sampleData()))).toContain("Liability is limited as stated in our terms.");
   });
 
   it("a hidden column field drops its whole column and shrinks the widths", () => {
@@ -232,13 +232,13 @@ describe("buildQuoteDefinition — fonts and number formats", () => {
     c.formats.thousandsSeparator = false;
     const big = sampleData();
     big.lines[0].prices = [{
-      stepName: "Bake", notes: "", setupCharge: 0, unitPrice: 1234.5, minimumCharge: null,
-      pricePerLabel: "Lot (flat)", pricedPerLb: false, breaks: [], amount: 9374.4,
+      stepName: "Stress Relieve", notes: "", setupCharge: 0, unitPrice: 1234.5, minimumCharge: null,
+      pricePerLabel: "Lot (flat)", pricedPerLb: false, breaks: [], amount: 9559.2,
     }];
     const text = textOf(buildQuoteDefinition(big, checked(c)));
-    expect(text).toContain("$9374.40");   // the 2dp amount, ungrouped
+    expect(text).toContain("$9559.20");   // the 2dp amount, ungrouped
     expect(text).toContain("$1234.50");   // the money4 unit price, ungrouped
-    expect(text).not.toContain("$9,374.40");
+    expect(text).not.toContain("$9,559.20");
     expect(text).not.toContain("$1,234.50");
   });
 });
@@ -283,7 +283,7 @@ describe("buildQuoteDefinition: a line's weights and a per-lb price break carry 
   /** One price row with one break. The label is the basis word its price line ends with. The flag
    *  says its break thresholds are weights. */
   const price = (pricePerLabel: string, pricedPerLb: boolean, threshold: number, breakPrice: number): Line["prices"][number] => ({
-    stepName: "Bake", notes: "", setupCharge: null, unitPrice: 0.15, minimumCharge: null,
+    stepName: "Stress Relieve", notes: "", setupCharge: null, unitPrice: 0.2, minimumCharge: null,
     pricePerLabel, pricedPerLb, breaks: [{ threshold, price: breakPrice }], amount: null,
   });
   /** Every break line of a one-line quote with these price rows, in print order. */
@@ -311,8 +311,8 @@ describe("buildQuoteDefinition — priceDecimals maps to unit/break prices ONLY 
   const twoMoneyData = () => {
     const d = sampleData();
     d.lines[0].prices = [{
-      stepName: "Bake", notes: "", setupCharge: 2, unitPrice: 0.0525, minimumCharge: 100,
-      pricePerLabel: "Each", pricedPerLb: false, breaks: [{ threshold: 500, price: 0.0625 }], amount: 102,
+      stepName: "Stress Relieve", notes: "", setupCharge: 5, unitPrice: 0.0525, minimumCharge: 120,
+      pricePerLabel: "Each", pricedPerLb: false, breaks: [{ threshold: 500, price: 0.0625 }], amount: 125,
     }];
     return d;
   };
@@ -321,9 +321,9 @@ describe("buildQuoteDefinition — priceDecimals maps to unit/break prices ONLY 
     const text = textOf(buildQuoteDefinition(twoMoneyData()));
     expect(text).toContain("$0.0525"); // unit price — money4
     expect(text).toContain("$0.0625"); // break price — money4
-    expect(text).toContain("$2.00");   // setup — money() 2dp
-    expect(text).toContain("$100.00"); // minimum — money() 2dp
-    expect(text).toContain("$102.00"); // indicative amount — money() 2dp
+    expect(text).toContain("$5.00");   // setup — money() 2dp
+    expect(text).toContain("$120.00"); // minimum — money() 2dp
+    expect(text).toContain("$125.00"); // indicative amount — money() 2dp
   });
 
   it("priceDecimals 2: the unit/break prices round to cents; setup/minimum/amount are UNCHANGED", () => {
@@ -335,9 +335,9 @@ describe("buildQuoteDefinition — priceDecimals maps to unit/break prices ONLY 
     expect(text).not.toContain("$0.0525");
     expect(text).not.toContain("$0.0625");
     // The load-bearing half: the 2dp money() calls DID NOT MOVE.
-    expect(text).toContain("$2.00");
-    expect(text).toContain("$100.00");
-    expect(text).toContain("$102.00");
+    expect(text).toContain("$5.00");
+    expect(text).toContain("$120.00");
+    expect(text).toContain("$125.00");
   });
 
   it("priceDecimals 3: the unit price prints to 3dp; the 2dp money() calls still do not move", () => {
@@ -345,24 +345,24 @@ describe("buildQuoteDefinition — priceDecimals maps to unit/break prices ONLY 
     c.formats.priceDecimals = 3;
     const d = sampleData();
     d.lines[0].prices = [{
-      stepName: "Bake", notes: "", setupCharge: 2, unitPrice: 0.055, minimumCharge: 100,
-      pricePerLabel: "Per lb", pricedPerLb: true, breaks: [], amount: 102,
+      stepName: "Stress Relieve", notes: "", setupCharge: 5, unitPrice: 0.055, minimumCharge: 120,
+      pricePerLabel: "Per lb", pricedPerLb: true, breaks: [], amount: 125,
     }];
     const text = textOf(buildQuoteDefinition(d, checked(c)));
     expect(text).toContain("$0.055"); // money4 keeps 3 decimals
-    expect(text).toContain("$2.00");
-    expect(text).toContain("$100.00");
-    expect(text).toContain("$102.00");
+    expect(text).toContain("$5.00");
+    expect(text).toContain("$120.00");
+    expect(text).toContain("$125.00");
   });
 });
 
 describe("buildQuoteDefinition — the date knob (both slots, one style)", () => {
   it.each([
-    ["M/D/YYYY", "6/30/2018", "7/10/2018"],
-    ["MM/DD/YYYY", "06/30/2018", "07/10/2018"],
-    ["YYYY-MM-DD", "2018-06-30", "2018-07-10"],
-    ["MMMM D, YYYY", "June 30, 2018", "July 10, 2018"],
-    ["MMM - DD - YYYY", "Jun - 30 - 2018", "Jul - 10 - 2018"],
+    ["M/D/YYYY", "6/23/2018", "7/3/2018"],
+    ["MM/DD/YYYY", "06/23/2018", "07/03/2018"],
+    ["YYYY-MM-DD", "2018-06-23", "2018-07-03"],
+    ["MMMM D, YYYY", "June 23, 2018", "July 3, 2018"],
+    ["MMM - DD - YYYY", "Jun - 23 - 2018", "Jul - 03 - 2018"],
   ])("renders both the Effective and Expires dates as %s", (format, eff, exp) => {
     const c = cfg();
     c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
@@ -373,8 +373,8 @@ describe("buildQuoteDefinition — the date knob (both slots, one style)", () =>
 
   it("defaults to the sample's MM/DD/YYYY padded style", () => {
     const text = textOf(buildQuoteDefinition(sampleData()));
-    expect(text).toContain("06/30/2018");
-    expect(text).toContain("07/10/2018");
+    expect(text).toContain("06/23/2018");
+    expect(text).toContain("07/03/2018");
   });
 });
 
@@ -383,7 +383,7 @@ describe("buildQuoteDefinition — the §5.6 belt, both halves", () => {
     const c = cfg();
     sectionOf(c, "closing").visible = false;
     const text = textOf(buildQuoteDefinition(sampleData(), checked(c)));
-    expect(text).not.toContain("Mr. Johnathen Smith");
+    expect(text).not.toContain("Morgan Example");
   });
 
   it("a raw config OMITTING the intro section entry still renders it (the omission half)", () => {
@@ -454,19 +454,19 @@ describe("buildQuoteDefinition — pageFooter (ON by default — the quote alone
   it("the definition carries the quote number band for continuation pages", () => {
     const def = buildQuoteDefinition(sampleData());
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Quotation Number: 1006");
+    expect(band).toContain("Quotation Number: 2418");
     expect(band).toContain("(continued)");
     expect(def.continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
   });
 
   it("a many-line quote overflows LETTER and prints 'Page: N of M' on every page (byte-identical footer)", async () => {
     const lines = Array.from({ length: 16 }, (_, i) => ({
-      quotedQty: 100, quotedUnlimited: false,
+      quotedQty: 80, quotedUnlimited: false,
       partNumber: `PART-${i}`, partName: `Name ${i}`, partDescription: `Description ${i}`,
-      eachWeight: 10, totalLbs: 1000, surcharges: [], material: "Steel",
+      eachWeight: 12, totalLbs: 960, surcharges: [], material: "Steel",
       prices: [{
-        stepName: "Bake", notes: "Notes", setupCharge: 2, unitPrice: 0.15, minimumCharge: 100,
-        pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 102,
+        stepName: "Stress Relieve", notes: "Notes", setupCharge: 5, unitPrice: 0.2, minimumCharge: 120,
+        pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 125,
       }],
     }));
     const pdf = await renderPdf(buildQuoteDefinition(sampleData({ lines })));
@@ -514,7 +514,7 @@ async function makeBillTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "", street: "700 Demo Drive",
-      city: "Chicago", state: "IL", zip: "12345", isDefault: true,
+      city: "Quoteville", state: "ZZ", zip: "00412", isDefault: true,
     },
   });
 }
@@ -522,19 +522,19 @@ async function makeBillTo(customerId: string) {
 async function makeQuotedBy(): Promise<User> {
   seq += 1;
   return prisma.user.create({
-    data: { username: `qtsales${seq}`, displayName: "Mr. Johnathen Smith", passwordHash: "x", title: "V.P. Sales" },
+    data: { username: `qtsales${seq}`, displayName: "Morgan Example", passwordHash: "x", title: "Sales Manager" },
   });
 }
 
-async function quoteFor(customer: Customer, unitPrice = "0.1500") {
+async function quoteFor(customer: Customer, unitPrice = "0.2000") {
   const quotedBy = await makeQuotedBy();
-  const step = await prisma.processStepCode.create({ data: { code: `QTS${seq++}`, name: "Bake" } });
+  const step = await prisma.processStepCode.create({ data: { code: `QTS${seq++}`, name: "Stress Relieve" } });
   return asSystem(() => createQuote({
-    customerId: customer.id, quotedById: quotedBy.id, rfqNumber: "12345", notes: "Our terms are net 30",
+    customerId: customer.id, quotedById: quotedBy.id, rfqNumber: "48213", notes: "Payment terms: net 30 days.",
     lines: [{
-      partNumberText: "Customer Part ID", partNameText: "Customer part name",
-      materialText: "Customer Material", eachWeight: "10", quotedQty: 100,
-      prices: [{ processStepCodeId: step.id, setupCharge: "2.00", unitPrice, minimumCharge: "100.00", pricePer: "EACH" }],
+      partNumberText: "DEMO-Q-100", partNameText: "Sample bracket",
+      materialText: "1018 Steel", eachWeight: "12", quotedQty: 80,
+      prices: [{ processStepCodeId: step.id, setupCharge: "5.00", unitPrice, minimumCharge: "120.00", pricePer: "EACH" }],
     }],
   }));
 }
@@ -562,7 +562,7 @@ describe("printQuote — resolution stamps the QUOTE version", () => {
   beforeEach(async () => {
     await truncateAll();
     await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
-    await asSystem(() => setSetting("company_address", "600 Example Street\nCrystal Lake IL 60014"));
+    await asSystem(() => setSetting("company_address", "600 Example Street\nExample Falls ZZ 00411"));
     await asSystem(() => setSetting("company_phone", "312.555.0100"));
   });
 
@@ -576,14 +576,14 @@ describe("printQuote — resolution stamps the QUOTE version", () => {
   });
 
   it("an active percent surcharge prints its estimate row through the real print path (#948)", async () => {
-    await asSystem(() => createSurcharge({ name: "EnergySur", kind: "PERCENT", rate: "0.050000", position: 1, scope: "ALL" }));
+    await asSystem(() => createSurcharge({ name: "EnergyFee", kind: "PERCENT", rate: "0.050000", position: 1, scope: "ALL" }));
     const customer = await makeCustomer();
     await makeBillTo(customer.id);
-    const quote = await quoteFor(customer); // setup 2.00 + the 100.00 minimum: indicative $102.00
+    const quote = await quoteFor(customer); // setup 5.00 + the 120.00 minimum: indicative $125.00
     const { pdf } = await asSystem(() => printQuote(quote.id));
     const text = drawnText(pdf);
-    expect(text).toContain("EnergySur 5% (estimate):");
-    expect(text).toContain("$5.10");
+    expect(text).toContain("EnergyFee 5% (estimate):");
+    expect(text).toContain("$6.25");
   });
 
   it("a label override prints through the real path and stamps the assigned version", async () => {
@@ -624,7 +624,7 @@ describe("printQuote — resolution stamps the QUOTE version", () => {
     const text = drawnText(pdf);
     expect(text).toContain("$0.05");     // the unit price rounded to cents
     expect(text).not.toContain("$0.0525");
-    expect(text).toContain("$2.00");     // setup stays 2dp — never moved by the knob
+    expect(text).toContain("$5.00");     // setup stays 2dp — never moved by the knob
   });
 
   it("the pageFooter knob OFF drops the per-page numbers; the default (ON) prints them", async () => {

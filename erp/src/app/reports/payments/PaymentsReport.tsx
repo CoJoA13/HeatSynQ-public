@@ -23,6 +23,9 @@ import { exportState } from "@/lib/report-export-state";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { paymentsEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/reports/payments.ts's row types — NOT imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -53,7 +56,7 @@ const GROUP_HEADER: Record<"customer" | "month" | "type", string> = {
 };
 
 export function PaymentsReport() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   const customersGate = gate(perms, "customers.view");
 
@@ -64,9 +67,6 @@ export function PaymentsReport() {
 
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [result, setResult] = useState<PaymentsResult>({ groupBy: "none", rows: [], total: 0, paymentCount: 0, basis: "" });
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
-  // never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Codex fix 3: option-fetch failures live in their OWN state. The report load()'s setError(null)
   // on success must not erase a customer options failure — that would leave a silently truncated
@@ -99,14 +99,13 @@ export function PaymentsReport() {
     try {
       data = await api<PaymentsResult>(`/api/reports/payments${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setResult(data);
     setAppliedQuery(query);
     setError(null);
-    setLoaded(true);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -122,16 +121,14 @@ export function PaymentsReport() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Payments received" subtitle="Basis: Received date" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -187,12 +184,19 @@ export function PaymentsReport() {
         </div>
       </section>
 
-      <p className="mb-2 text-sm text-ink-500">
-        {formatNumber(result.paymentCount)} payment{result.paymentCount === 1 ? "" : "s"} · total{" "}
-        <span className="font-medium">{formatMoney(result.total)}</span>
-      </p>
+      {/* Only once a result is on screen (`exportable`, the leaf's "a successful load has produced a
+          displayable result"): before the first read lands, and when it fails, the totals of a
+          result that was never read are not zero. A failed reload keeps the line with its table. */}
+      {exportable && (
+        <p className="mb-2 text-sm text-ink-500">
+          {formatNumber(result.paymentCount)} payment{result.paymentCount === 1 ? "" : "s"} · total{" "}
+          <span className="font-medium">{formatMoney(result.total)}</span>
+        </p>
+      )}
 
       <div className={`${CARD_FLUSH} overflow-x-auto ${showingStale ? "opacity-60" : ""}`}>
+        <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: error !== null, count: result.rows.length })}
+                      words={paymentsEmptyWords({ from, to, customer: pickedLabel(customerOptions(customers), customerId) })} className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -230,11 +234,6 @@ export function PaymentsReport() {
                 <td className={`${TABLE_CELL} text-right tabular-nums`}>{formatNumber(r.amount, 2)}</td>
               </tr>
             ))}
-            {result.rows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={isDetail ? 5 : 3} className="p-4 text-center text-ink-500">No posted payments in range</td>
-              </tr>
-            )}
           </tbody>
           {result.rows.length > 0 && (
             <tfoot>
@@ -255,6 +254,7 @@ export function PaymentsReport() {
             </tfoot>
           )}
         </table>
+        </FilteredList>
       </div>
     </div>
   );

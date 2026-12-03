@@ -5,6 +5,7 @@ import { createDraftStore } from "../src/lib/draft-store";
 import { createDraftSession } from "../src/lib/draft-session";
 import { type QuoteDetailData } from "../src/app/quotes/quote-form";
 import { quoteBaselineFrom, quoteDraftFrom, quoteRecoveryAdapter, runQuoteSave, type QuoteRecoveryCatalogs, type QuoteDraft } from "../src/lib/quote-recovery";
+import { denialSentence } from "@/lib/permission-words";
 const catalogs: QuoteRecoveryCatalogs = {
   permissions: ["quotes.edit", "quotes.view", "parts.view", "customers.view", "action.manage_users"],
   contacts: [{ id: "contact-a", name: "Pat Example", active: true }],
@@ -47,7 +48,9 @@ function actualQuoteCallback<T>(name: string, environment: Record<string, unknow
   }
   visit(source); if (!found) throw new Error(`Missing actual quote callback ${name}`);
   const code = ts.transpileModule(`return (${found.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-  return new Function(...Object.keys(environment), code)(...Object.values(environment)) as T;
+  // The lifted source words a denial through the leaf (ruling 13), so it is always in scope.
+  const withLeaf = { denialSentence, ...environment };
+  return new Function(...Object.keys(withLeaf), code)(...Object.values(withLeaf)) as T;
 }
 
 function deferred<T>() {
@@ -102,7 +105,7 @@ describe("actual quote return read crossing detached Save settlement", () => {
     expect(f.binding.getSnapshot().canRestore).toBe(false);
     if (scenario === "first-failed") me.reject(new Error("old identity read failed"));
     else me.resolve({ id: "u1", permissions: [...catalogs.permissions] });
-    if (scenario === "fresh-denied") await expect(loading).rejects.toThrow("Requires quotes.view");
+    if (scenario === "fresh-denied") await expect(loading).rejects.toThrow("Requires the Quotes view permission.");
     else await loading;
     const after = f.binding.getSnapshot();
     // Either a qualified fresh continuation or a safely blocked view is acceptable.

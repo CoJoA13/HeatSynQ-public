@@ -50,7 +50,8 @@ describe("the receipt batch (R1, P6 step 5b)", () => {
   it("Add payment reports under its form, never the banner", () => {
     const { file, fn } = component(BATCH, "BatchDetail");
     expect(stateSlots(fn, file)).toContainEqual(["addPaymentMessage", "setAddPaymentMessage"]);
-    expect(panelMessages(fn, file)).toEqual(["addPaymentMessage"]);
+    // Void payment's row messages are drawn here too, pinned in tests/read-and-row-slots.test.ts.
+    expect(panelMessages(fn, file)).toContain("addPaymentMessage");
     const text = nestedFunction(fn, file, "addPayment");
     expect(text).toContain("setAddPaymentMessage(");
     expect(text).not.toContain("setError(");

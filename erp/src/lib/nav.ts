@@ -1,3 +1,4 @@
+import { heldKeys, type HeldPermissions } from "./permission-ui";
 // The Shell's nav model + gating, as a pure client-safe module (no server imports — the
 // permission-ui.ts precedent; a "use client" file pulling from src/server/** drags Prisma into
 // the browser bundle). Lifting the groups and the permission → visible-entries decision out of
@@ -143,23 +144,23 @@ export const NAV_ENTRIES: NavEntry[] = NAV_GROUPS.flatMap((g) => g.entries);
 
 /** True iff the permission set grants `<area>.view`. An absent array (permissions still loading)
  *  is treated as "no grants", so entries stay hidden until /api/auth/me resolves. */
-export function canViewArea(perms: string[] | undefined, area: string): boolean {
-  return (perms ?? []).includes(`${area}.view`);
+export function canViewArea(perms: HeldPermissions, area: string): boolean {
+  return heldKeys(perms).includes(`${area}.view`);
 }
 
 /** True iff the permission set grants the ONE gate this entry declares — `<area>.view` for an
  *  area entry, `action.<name>` for an action entry. An absent array (permissions still loading)
  *  is treated as "no grants", so entries stay hidden until /api/auth/me resolves. */
-export function canSeeEntry(perms: string[] | undefined, entry: NavEntry): boolean {
+export function canSeeEntry(perms: HeldPermissions, entry: NavEntry): boolean {
   return entry.action !== undefined
-    ? (perms ?? []).includes(`action.${entry.action}`)
+    ? heldKeys(perms).includes(`action.${entry.action}`)
     : canViewArea(perms, entry.area);
 }
 
 /** The groups this permission set can see, each reduced to its visible entries, with groups that
  *  have no visible entry dropped entirely — so a heading (or the Reports separator) is never
  *  rendered over nothing. While permissions load every entry fails its gate and this is `[]`. */
-export function visibleGroups(perms: string[] | undefined): NavGroup[] {
+export function visibleGroups(perms: HeldPermissions): NavGroup[] {
   return NAV_GROUPS
     .map((g) => ({ heading: g.heading, entries: g.entries.filter((n) => canSeeEntry(perms, n)) }))
     .filter((g) => g.entries.length > 0);

@@ -38,6 +38,9 @@ import {
 } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { invoicesEmptyWords, readyEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/invoices.ts's InvoiceCandidate/InvoiceRegisterRow — not imported from
 // src/server/** (CLAUDE.md "Constraints that will bite you": a client component pulling from
@@ -128,9 +131,6 @@ export function InvoicingList() {
   // Ready to invoice — candidates (order at SHIPPED, no live invoice), each row a checkbox.
   // ---------------------------------------------------------------------------------------
   const [candidates, setCandidates] = useState<InvoiceCandidate[]>([]);
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15 / Task 8's headline
-  // defect): a failed fetch must say so, never render as a genuinely empty, healthy list.
-  const [candidatesLoaded, setCandidatesLoaded] = useState(false);
   const [candidatesError, setCandidatesError] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
@@ -161,16 +161,12 @@ export function InvoicingList() {
     try {
       data = await api<InvoiceCandidate[]>(`/api/invoices?${readyQuery}`);
     } catch (e) {
-      if (candidatesLatest.isCurrent(t)) {
-        setCandidatesError((e as Error).message);
-        setCandidatesLoaded(true);
-      }
+      if (candidatesLatest.isCurrent(t)) setCandidatesError((e as Error).message);
       return null;
     }
     if (!candidatesLatest.isCurrent(t)) return null;
     setCandidates(data);
     setCandidatesError(null);
-    setCandidatesLoaded(true);
     appliedCandidates.current = data;
     setAppliedReadyQuery(readyQuery);
     const applied = new Set(data.map((c) => c.orderId));
@@ -213,7 +209,6 @@ export function InvoicingList() {
   // Invoices — the filtered list + its two exports.
   // ---------------------------------------------------------------------------------------
   const [invoices, setInvoices] = useState<InvoiceRegisterRow[]>([]);
-  const [invoicesLoaded, setInvoicesLoaded] = useState(false);
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
   // #592: the query of the list on screen, which both exports follow; null until a load has landed
   // (src/lib/report-export-state.ts's header says why never "").
@@ -276,17 +271,13 @@ export function InvoicingList() {
     try {
       data = await api<ListWindow<InvoiceRegisterRow>>(`/api/invoices?${query ? `${query}&` : ""}window=1${override !== null ? "&showAll=1" : ""}`);
     } catch (e) {
-      if (invoicesLatest.isCurrent(t)) {
-        setInvoicesError((e as Error).message);
-        setInvoicesLoaded(true);
-      }
+      if (invoicesLatest.isCurrent(t)) setInvoicesError((e as Error).message);
       return;
     }
     if (!invoicesLatest.isCurrent(t)) return;
     setInvoices(data.rows);
     setCut(data.cut);
     setInvoicesError(null);
-    setInvoicesLoaded(true);
     // #591 (591-7/8): a tick whose row this list draws no box for goes, so a filter that hides a
     // row drops its tick, and so does a row that has printed since. Only here, where the list on
     // screen is the one just applied: a failed or superseded load put nothing new on screen.
@@ -629,6 +620,11 @@ export function InvoicingList() {
         </div>
 
         <div className={`${CARD_FLUSH} overflow-x-auto`}>
+          {/* Ruling 7: the list's words from the filters its applied read was sent with. A failed
+              or pending read of new filters keeps the old rows listed (`appliedReadyQuery`). */}
+          <FilteredList state={filteredListState({ landedFor: appliedReadyQuery, key: readyQuery, failed: candidatesError !== null, count: candidates.length })}
+                        words={readyEmptyWords(ready, pickedLabel(customerOptions(customers), ready.customerId))}
+                        className="p-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
@@ -670,13 +666,9 @@ export function InvoicingList() {
                   <td className={TABLE_CELL}>{c.lastShipDate ? formatDate(c.lastShipDate) : ""}</td>
                 </tr>
               ))}
-              {candidates.length === 0 && candidatesLoaded && !candidatesError && (
-                <tr><td colSpan={5} className={`${TABLE_CELL} text-center text-ink-500`}>
-                  {readyQuery === candidatesQuery(READY_DEFAULTS) ? "No orders ready to invoice" : "No orders ready to invoice match these filters"}
-                </td></tr>
-              )}
             </tbody>
           </table>
+          </FilteredList>
         </div>
       </section>
       ) : (
@@ -778,6 +770,9 @@ export function InvoicingList() {
         )}
 
         <div className={`${CARD_FLUSH} overflow-x-auto`}>
+          <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: invoicesError !== null, count: invoices.length })}
+                        words={invoicesEmptyWords(filters, pickedLabel(customerOptions(customers), filters.customerId))}
+                        className="p-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
@@ -850,11 +845,9 @@ export function InvoicingList() {
                   <td className={TABLE_CELL}>{inv.printedAt ? formatDateTime(inv.printedAt) : ""}</td>
                 </tr>
               ))}
-              {invoices.length === 0 && invoicesLoaded && !invoicesError && (
-                <tr><td colSpan={10} className={`${TABLE_CELL} text-center text-ink-500`}>No invoices</td></tr>
-              )}
             </tbody>
           </table>
+          </FilteredList>
         </div>
       </section>
       )}

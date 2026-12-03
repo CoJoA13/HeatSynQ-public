@@ -76,13 +76,13 @@ describe("splitLoads", () => {
     expect(sumWeight(loads)).toBe(2700);
   });
 
-  it("multi-line order totals (mockup shape): 4,500 @ loadQty 336 → 14 loads, last takes the remainder", () => {
-    const loads = splitLoads({ totalQty: 4500, totalWeightCents: cents(9000), loadQty: 336, loadWeight: null });
-    expect(loads).toHaveLength(14); // ceil(4500 / 336)
-    expect(loads.slice(0, 13).every((l) => l.qty === 336)).toBe(true);
-    expect(loads[13].qty).toBe(4500 - 13 * 336);
-    expect(sumQty(loads)).toBe(4500);
-    expect(sumWeight(loads)).toBe(9000);
+  it("multi-line order totals (fixture shape): 4,300 @ loadQty 320 → 14 loads, last takes the remainder", () => {
+    const loads = splitLoads({ totalQty: 4300, totalWeightCents: cents(53750), loadQty: 320, loadWeight: null });
+    expect(loads).toHaveLength(14); // ceil(4300 / 320)
+    expect(loads.slice(0, 13).every((l) => l.qty === 320)).toBe(true);
+    expect(loads[13].qty).toBe(4300 - 13 * 320);
+    expect(sumQty(loads)).toBe(4300);
+    expect(sumWeight(loads)).toBe(53750);
   });
 
   it("weights sum exactly to the total in every case above — no floating-point drift", () => {
@@ -93,7 +93,7 @@ describe("splitLoads", () => {
       { totalQty: 1000, totalWeightCents: cents(2600), loadQty: 300, loadWeight: 700 },
       { totalQty: 3, totalWeightCents: cents(2700), loadQty: null, loadWeight: 700 },
       { totalQty: 900, totalWeightCents: cents(2700), loadQty: 300, loadWeight: null },
-      { totalQty: 4500, totalWeightCents: cents(9000), loadQty: 336, loadWeight: null },
+      { totalQty: 4300, totalWeightCents: cents(53750), loadQty: 320, loadWeight: null },
     ];
     for (const c of cases) {
       const loads = splitLoads(c);

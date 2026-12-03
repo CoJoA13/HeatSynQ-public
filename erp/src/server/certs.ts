@@ -28,6 +28,7 @@ import { billToAttn, pickDefaultAddress } from "./party-address";
 import { formatDateOnly, todayDateOnly } from "../lib/business-days";
 import { CERT_SCOPES, type CertScopeValue } from "../lib/cert-constants";
 import { INT4_MAX } from "../lib/order-constants";
+import { CERT_FREEFORM, CERT_INTERNAL_NOTES } from "../lib/part-boxes";
 
 // Either the top-level client or a `tx` — the `readDetail` precedent (orders.ts): callers pass a
 // `tx` when the resolution has to see this same transaction's own writes (createOrder, Task 5's
@@ -216,7 +217,7 @@ async function createCertInTx(tx: Db, data: CreateCertInput): Promise<CertDetail
     const shipper = await tx.shipper.findFirst({
       where: { id: shipperId, deletedAt: null }, select: { id: true, reversesShipperId: true },
     });
-    if (!shipper) throw new HttpError(400, "shipperId: that shipment does not exist or has been voided");
+    if (!shipper) throw new HttpError(400, "That shipment does not exist or has been voided.");
 
     // #165: and it must actually CARRY this order. Until the SHIPMENT-scope route existed, the
     // only callers were `saveNewShipper`/`addOrderToShipper`, which pass a pairing they wrote a
@@ -230,7 +231,7 @@ async function createCertInTx(tx: Db, data: CreateCertInput): Promise<CertDetail
     const pairing = await tx.shipperOrder.findFirst({
       where: { shipperId, orderId: data.orderId }, select: { id: true },
     });
-    if (!pairing) throw new HttpError(400, "orderId: that shipment does not carry this order");
+    if (!pairing) throw new HttpError(400, "That shipment does not carry this order.");
 
     // #183 (owner ruling 2026-08-23): and it must not be a REVERSAL. A reversing shipment is
     // machine-generated mirror paper whose `ShipperLine`s carry NEGATIVE quantities, and it DOES
@@ -240,7 +241,7 @@ async function createCertInTx(tx: Db, data: CreateCertInput): Promise<CertDetail
     // beside the pairing guard and for the same "printable record of nothing" reason. `reversesShipperId`
     // is frozen at reversal creation, so reading it off the row already fetched needs no extra lock.
     if (shipper.reversesShipperId !== null) {
-      throw new HttpError(400, "shipperId: a reversing shipment cannot be certified — a reversal un-ships its parts");
+      throw new HttpError(400, "A reversing shipment cannot be certified — a reversal un-ships its parts.");
     }
   }
 
@@ -254,7 +255,7 @@ async function createCertInTx(tx: Db, data: CreateCertInput): Promise<CertDetail
       where: { orderId: data.orderId, loadNumber: data.loadNumber! }, select: { id: true },
     });
     if (!load) {
-      throw new HttpError(400, `loadNumber: this order does not have a load ${data.loadNumber}`);
+      throw new HttpError(400, `This order does not have a load ${data.loadNumber}.`);
     }
   }
 
@@ -339,7 +340,7 @@ type RowShape = Prisma.CertGetPayload<{ select: typeof ROW_SELECT }>;
 
 /**
  * `Cert.shipperId` points at `Shipper`, not at the `ShipperOrder` pairing that actually carries
- * the per-order shipment sequence (spec §3.19's "-3" in "92036-3") — there is no direct relation
+ * the per-order shipment sequence (spec §3.19's "-3" in "58217-3") — there is no direct relation
  * to follow. Batched (one query for every SHIPMENT-scope row in the set) rather than one lookup
  * per row, so a list of certs never turns into an N+1 on this join.
  */
@@ -429,7 +430,7 @@ const CERT_COLUMNS = [
   { key: "customerName", header: "Customer name" },
   { key: "scope", header: "Scope" },
   { key: "loadNumber", header: "Load #" },
-  { key: "shipperNumber", header: "Shipper #" },
+  { key: "shipperNumber", header: "Packing List No" },
   { key: "printed", header: "Printed" },
   { key: "readingCount", header: "Readings" },
   // All three states, explicitly (CertRow's own rule): pending is a distinct state, and a row of
@@ -461,8 +462,8 @@ export async function getCert(id: string): Promise<CertDetail> {
 }
 
 const UPDATE_CERT = z.object({
-  freeform: z.string().max(4000).optional(),
-  internalNotes: z.string().max(4000).optional(),
+  freeform: z.string().max(CERT_FREEFORM.max).optional(),
+  internalNotes: z.string().max(CERT_INTERNAL_NOTES.max).optional(),
 }).strict();
 
 export async function updateCert(id: string, input: unknown): Promise<CertDetail> {
@@ -515,7 +516,7 @@ export async function certPrintSettings(): Promise<CertPrintSettings> {
  *  deliberately NOT users.ts's `getSignature` (that reads on the top-level client; borrowing a
  *  second pooled connection mid-transaction is the pool-starvation shape fix-wave R4 finding 8
  *  exists to prevent). `title` is Phase 6's `User.title` (ruling 14, closing Phase 4 ping #4) —
- *  the sample's "Production Manager" line, blank until an admin keys one. */
+ *  the signer's title line (e.g. "Quality Manager"), blank until an admin keys one. */
 export type CertSignerRow = {
   displayName: string; title: string;
   signatureImage: Uint8Array | null; signatureMimeType: string | null;

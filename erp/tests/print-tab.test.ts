@@ -21,6 +21,8 @@ import {
 import { openPendingTab, printWarningSentence } from "@/lib/print-tab";
 import { callback, runNode, source } from "./helpers/lift-callback";
 import { ApiError } from "@/lib/fetcher";
+import { makeHeldStore } from "@/lib/held-boxes";
+import { anyHeld, holding } from "@/lib/held-texts";
 import ts from "typescript";
 
 /** The page's sentence for a print no tab shows, typed out: a changed word fails this suite. */
@@ -186,6 +188,9 @@ function invoicePrint(blocked = false) {
   };
   const printInvoice = callback<() => Promise<void>>(PAGE, "InvoiceDetail", "printInvoice", {
     id: "invoice-1", window: w.win, openPendingTab, printWarningSentence, trackedFetch, ...setters,
+    // The click-time refusal over unsaved work (the review of ruling 17's PR 7a) answers first, and
+    // here it has nothing to refuse: its two answers are tests/invoice-held-boxes.test.ts.
+    unsavedAtClick: () => false,
   });
   return { printInvoice, answer, events, trackedFetch, tab: w.tab, ...setters };
 }
@@ -332,8 +337,12 @@ function hookCallback<T>(path: string, owner: string, name: string, environment:
 }
 
 /** The order hub's traveler `print`, closed over the real leaf, a fake window and spies (#692). */
-function travelerPrint(opts: { blocked?: boolean; allowed?: boolean } = {}) {
+function travelerPrint(opts: { blocked?: boolean; allowed?: boolean; held?: boolean; noHoldStore?: boolean } = {}) {
   const events: string[] = [];
+  // The hub's overlay of held header texts, which `print` asks at admission (the review of ruling
+  // 17's PR 7a): empty, or holding one text as a header box's blur leaves it.
+  const heldStore = makeHeldStore();
+  if (opts.held) heldStore.set(holding(heldStore.get(), "poNumber", "P".repeat(201)));
   const w = fakeWindow(events, opts.blocked);
   const answer = deferred<Response>();
   const trackedFetch = vi.fn((url: string, init?: RequestInit) => {
@@ -353,6 +362,7 @@ function travelerPrint(opts: { blocked?: boolean; allowed?: boolean } = {}) {
       pathname: "/orders/order-1", unsavedPresentExcluding: () => false, NOT_PRINTED_ON_A_TRAVELER: [],
       loads: [{ loadNumber: 1 }], orderId: "order-1", window: w.win, openPendingTab, trackedFetch, ApiError,
       onPrinted: () => { events.push("printed"); }, load, URL, setTimeout, ...setters,
+      heldStore: opts.noHoldStore ? undefined : heldStore, anyHeld,
     });
   return { print, answer, events, tab: w.tab, open: w.open, ...setters };
 }
@@ -396,6 +406,27 @@ describe("the order hub's traveler print (#692)", () => {
     await p.print(undefined, undefined, true);
     expect(p.open).not.toHaveBeenCalled();
     expect(p.events).toEqual([]);
+  });
+
+  it("a header box held at the click refuses the print in the admission sentence: no tab, no request, nothing marked printing", async () => {
+    // The render's gate still reads open: the box's registration, which closes it, comes from its
+    // mark's effect, a render after the blur's commit wrote the store. The click asks the store.
+    const p = travelerPrint({ held: true });
+    await p.print(1, undefined, true);
+    expect(p.open).not.toHaveBeenCalled();
+    expect(p.events).toEqual(["error Review the saved order before printing. Resolve its retained or unsaved changes first."]);
+    // An automatic print (no click) is refused the same way.
+    const auto = travelerPrint({ held: true });
+    await auto.print();
+    expect(auto.events).toEqual(["error Review the saved order before printing. Resolve its retained or unsaved changes first."]);
+  });
+
+  it("a mount that hands no hold store prints as before", async () => {
+    const p = travelerPrint({ noHoldStore: true });
+    const done = p.print(1, undefined, true);
+    expect(p.events.slice(0, 2)).toEqual(['open "" _blank', "printing true"]);
+    p.answer.resolve(printed({ "x-document-id": "doc-7" }));
+    await done;
   });
 
   it("an automatic print (no click) opens no blank tab: it opens the PDF itself after the answer", async () => {

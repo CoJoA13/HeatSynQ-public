@@ -5,10 +5,11 @@
 import assert from "node:assert/strict";
 
 /** The page-top red paragraph. The flows read it for page-level actions and reads only: the quote
- *  page's Save, New shipment's Save (a sticky banner, ruling R13), the part's Each weight (a header blur-save the owner kept on
- *  the banner, 2026-10-28) and the pick lists' own list read. A grid's, row's or section's refusal
- *  is a `panelMessage` beside its control (ruling R1, P6 step 5), and the flows check this line
- *  stays empty for one. */
+ *  page's Save and New shipment's Save (each a sticky banner that stays in the window: ruling R13,
+ *  and the quote page since 2026-11-28), the part's Each weight (a header blur-save the owner kept
+ *  on the banner, 2026-10-28) and the pick lists' own list read. A grid's, row's or section's
+ *  refusal is a `panelMessage` beside its control (ruling R1, P6 step 5), and the flows check this
+ *  line stays empty for one. */
 export function redLine(page) {
   return page.locator("p.whitespace-pre-line.bg-red-50");
 }

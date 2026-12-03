@@ -30,7 +30,7 @@ export const POST = handle(async (req, { params }) => {
   const { id } = await params;
 
   const printed = await (selected ? printSelectedInvoice(id) : printInvoice(id));
-  // The friendly filename (`Invoice-92026.pdf` / `Credit-1000.pdf`, `invoiceFileName`'s) needs the
+  // The friendly filename (`Invoice-58104.pdf` / `Credit-1000.pdf`, `invoiceFileName`'s) needs the
   // invoice's order / credit number, which this route does not carry — resolve it off the stored
   // row's METADATA (`getDocumentMeta`, never the bytes: the PDF is already in hand as
   // `printed.pdf`, and `getDocument` would pull the whole file back out of the database per print

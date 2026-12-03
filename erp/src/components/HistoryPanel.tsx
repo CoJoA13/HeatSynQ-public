@@ -12,6 +12,8 @@ import { historyAccess } from "@/lib/history-access";
 // here so a foreign row is LABELLED by the same source of truth that decided to include it, and
 // the panel can never render a row it cannot name.
 import { auditChildLabel } from "@/lib/audit-children";
+import { gate, type HeldPermissions } from "@/lib/permission-ui";
+import { PermissionNotice } from "./PermissionNotice";
 
 type Entry = {
   // `entity` matters now that the read is a union: it is what distinguishes the parent's own
@@ -80,10 +82,13 @@ export function invalidateHistory(): void {
  *  already holds it), REQUIRED so a mount that forgets them is a compile error rather than a panel
  *  that fetches ungated as before (#620). */
 export function HistoryPanel({ entity, entityId, perms, permsError }: {
-  entity: string; entityId: string; perms: string[] | undefined; permsError: string | null;
+  entity: string; entityId: string; perms: HeldPermissions; permsError: string | null;
 }) {
   const access = historyAccess(perms, permsError);
   const allowed = access.kind === "allowed";
+  // The one permission notice (ruling 13) draws the three states that are not allowed. A page that
+  // still hands a failed read as no array and an error is read as the failure.
+  const historyGate = gate(perms === undefined && permsError !== null ? { failedRead: permsError } : perms, "admin.view");
   const [entries, setEntries] = useState<Entry[]>([]);
   // Set from the SAME response as `entries`, in the same gated branch, so the two can never
   // disagree about which read they describe.
@@ -100,7 +105,7 @@ export function HistoryPanel({ entity, entityId, perms, permsError }: {
     return subscribeHistoryInvalidations(() => setRefreshNonce((n) => n + 1));
   }, [allowed]);
   // Which entity/entityId the currently rendered entries belong to — so an invalidation refetch
-  // (same key) keeps the list on screen instead of flashing "Loading history…" after every
+  // (same key) keeps the list on screen instead of flashing "Loading…" after every
   // section save, while a re-pointed panel (call sites re-point `entityId` into this unkeyed
   // subtree) still blanks to loading rather than showing row A's history under row B's heading.
   const loadedKeyRef = useRef<string | null>(null);
@@ -126,10 +131,8 @@ export function HistoryPanel({ entity, entityId, perms, permsError }: {
       .catch(() => { if (!stale) { loadedKeyRef.current = null; setStatus("error"); } });
     return () => { stale = true; };
   }, [entity, entityId, refreshNonce, allowed]);
-  if (access.kind === "pending") return <p className="text-sm text-ink-500">Loading history…</p>;
-  if (access.kind === "denied") return <p className="text-sm text-ink-500">{access.title}</p>;
-  if (access.kind === "failed") return <p className="text-sm text-ink-500">History could not be loaded.</p>;
-  if (status === "loading") return <p className="text-sm text-ink-500">Loading history…</p>;
+  if (!allowed) return <PermissionNotice gate={historyGate} />;
+  if (status === "loading") return <p className="text-sm text-ink-500">Loading…</p>;
   // Never render "No history" for a request that did not succeed — that's indistinguishable
   // from a record that genuinely has none, and actively misinforms whoever lacks admin.view.
   if (status === "error") {

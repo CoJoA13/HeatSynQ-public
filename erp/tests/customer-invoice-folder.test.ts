@@ -33,6 +33,8 @@ import {
 } from "@/lib/customer-folder-words";
 import { makeLatestGate } from "@/lib/use-latest";
 import { percentFromFraction } from "@/lib/rate-display";
+import { makeHeldStore, pruneHeldWhere } from "@/lib/held-boxes";
+import { ofSurvivingRows } from "@/lib/customer-row-holds";
 
 const ROOT = "Z:\\";
 const ACME = "Z:\\Customers\\Acme";
@@ -292,7 +294,9 @@ describe("the customer page's Invoice folder box", () => {
     const applyDetail = run<(data: [Record<string, unknown>, unknown[], unknown[]]) => void>(source, {
       useCallback: (fn: unknown) => fn,
       editGuard: { applyPayload: (payload: unknown) => payload, applyRows: (_collection: string, rows: unknown) => rows },
-      setC: vi.fn(), setAddresses: vi.fn(), setContacts: vi.fn(), setFolderFoundFor, percentFromFraction,
+      setC: vi.fn(), setAddresses: vi.fn(), setContacts: vi.fn(), setFolderFoundFor, percentFromFraction, setListsReadFor: vi.fn(), setListsFailed: vi.fn(),
+      // The landing also prunes the hold's row entries (ruling 17, PR 7b), over an empty overlay here.
+      holds: { store: makeHeldStore() }, pruneHeldWhere, ofSurvivingRows,
     });
     applyDetail([{ invoiceFolder: stored, salesTaxRate: null }, [], []]);
     expect(setFolderFoundFor).toHaveBeenCalledTimes(1);
@@ -309,20 +313,35 @@ describe("the customer page's Invoice folder box", () => {
     expect(reload(ACME)(null)).toBeNull();
   });
 
+  // Since ruling 17's hold (PR 7b, fix round 1) it is also not drawn while the box holds a text
+  // marked Not saved, which tests/customer-header-held-boxes.test.ts runs through the page's handlers.
   it("the notice is a status line, shown while it speaks for a folder (a source pin: no test renders the page)", () => {
     expect(renderedFrom(`src/${PAGE}`, "span").filter((text) => text.includes("FOLDER_FOUND"))).toEqual([
-      'folderFoundFor !== null && <span role="status" className="ml-2 text-xs text-ink-800">{FOLDER_FOUND}</span>',
+      'folderNoticeShows && <span role="status" className="ml-2 text-xs text-ink-800">{FOLDER_FOUND}</span>',
     ]);
+    expect(declared(`src/${PAGE}`, "folderNoticeShows")).toEqual(['savedUnlessHeld(holds.held, "invoiceFolder", folderFoundFor !== null)']);
   });
 
-  it("the box is the page's blur-save shape, read-only without customers.edit", () => {
-    const found = jsxTags(`src/${PAGE}`).filter((tag) => tag.name === "input" && tag.attr("onFocus") === 'noteFocusC("invoiceFolder")');
+  // Since ruling 17's hold (PR 7b, row T-71) the box commits through the hold, which keeps a paste
+  // past 1,000 characters once normalised and hands every other text to `commitInvoiceFolder`,
+  // unedited (tests/customer-header-held-boxes.test.ts runs both halves through the page's
+  // handlers). Before it, the box called `onBlurSave(e, {}, commitInvoiceFolder)` itself.
+  it("the box is the page's held blur-save shape, read-only without customers.edit, and its commit is still commitInvoiceFolder", () => {
+    const found = jsxTags(`src/${PAGE}`).filter((tag) => tag.name === "input" && tag.attr("onFocus") === 'noteFocus("invoiceFolder")');
     expect(found.map((tag) => tag.text)).toHaveLength(1);
     const [input] = found;
-    expect(input.attr("value")).toBe("c.invoiceFolder");
+    expect(input.attr("value")).toBe('boxShows("invoiceFolder")');
     expect(input.attr("readOnly")).toBe("!canEdit.allowed");
     expect(input.attr("title")).toBe("canEdit.title");
-    expect(input.attr("onChange")).toBe("(e) => patchDraft({ invoiceFolder: e.target.value })");
-    expect(input.attr("onBlur")).toBe("(e) => onBlurSave(e, {}, commitInvoiceFolder)");
+    expect(input.attr("onChange")).toBe('(e) => { if (!typeHeld(holds.store, "invoiceFolder", e.target.value)) patchDraft({ invoiceFolder: e.target.value }); }');
+    expect(input.attr("onBlur")).toBe('(e) => onBlurHeld(e, "invoiceFolder")');
+    expect(input.attr("onKeyDown")).toBe('(e) => onEnterHeld(e, "invoiceFolder")');
+    // The hold hands a text that fits to the page's one adapter, which hands this box's to its commit.
+    const reached = vi.fn(() => "answer");
+    const commitHeaderText = callback<(key: string, text: string, atFocus: string) => unknown>(PAGE, "CustomerDetail", "commitHeaderText", {
+      commitInvoiceFolder: reached, commitCustomerCode: vi.fn(), commitCustomerName: vi.fn(), save: vi.fn(),
+    });
+    expect(commitHeaderText("invoiceFolder", '"Z:/Customers/Acme/"', ACME)).toBe("answer");
+    expect(reached.mock.calls).toEqual([['"Z:/Customers/Acme/"', ACME]]);
   });
 });

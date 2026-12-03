@@ -39,10 +39,22 @@ describe("the part page's tabs", () => {
     expect(tabForLocation(partTabs(), "", "#custom-fields")).toBe("files");
   });
 
-  it("badges a tab by the two sections that register unsaved work, and only those", () => {
+  it("badges a tab by the two sections that register unsaved work, and Identity & defaults by a held text of its four boxes, and only those", () => {
     expect(tabsWithUnsaved(partTabs(), ["Process steps"])).toEqual(new Set(["process"]));
     expect(tabsWithUnsaved(partTabs(), ["Custom fields"])).toEqual(new Set(["files"]));
-    expect(partTabs().filter((t) => t.sections.length > 0).map((t) => t.key)).toEqual(["process", "files"]);
+    // The Part identity card's four texts each register under their own label while they hold a
+    // text that is too long (ruling 17, PR 7b; tests/part-identity-held-boxes.test.ts).
+    for (const label of ["Part number", "Name", "Description", "Process name"]) {
+      expect(tabsWithUnsaved(partTabs(), [label]), label).toEqual(new Set(["identity"]));
+    }
+    expect(partTabs().find((t) => t.key === "identity")?.sections).toEqual(["Part number", "Name", "Description", "Process name"]);
+    expect(partTabs().filter((t) => t.sections.length > 0).map((t) => t.key)).toEqual(["identity", "process", "files"]);
+    // A held inspection cell registers under a name that carries its row, which no leaf lists: the
+    // page badges Specifications & inspections itself (tests/inspection-held-boxes.test.ts). The
+    // card's other boxes, which go back to what they held at focus, register nothing.
+    for (const label of ["Hardness: Location", "Sample qty", "Location", "Each weight (lb)", "Load quantity"]) {
+      expect(tabsWithUnsaved(partTabs(), [label]), label).toEqual(new Set());
+    }
   });
 
   it("sends a retained draft to the tab that holds its notice", () => {
@@ -100,7 +112,7 @@ describe("the step-code page's leaf", () => {
 
   it("closes the header's Add parameter suggestion until a code is picked, the permission's reason winning", () => {
     const open = { disabled: false, title: undefined };
-    const denied = { disabled: true, title: "Requires admin.edit" };
+    const denied = { disabled: true, title: "Requires the Admin edit permission." };
     expect(ADD_SUGGESTION_NO_CODE).toBe("Select a process step code first.");
     expect(addSuggestionGate(open, false)).toEqual({ disabled: true, title: ADD_SUGGESTION_NO_CODE });
     expect(addSuggestionGate(denied, false)).toEqual(denied);

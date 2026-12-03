@@ -29,8 +29,8 @@ const FREIGHT_FROZEN =
 const CLOSED_FIRST = [
   "Shipment is voided",
   "This is a reversal of Packing List 5000 — a reversal is machine-generated mirror paper; void it and re-reverse instead of editing it",
-  "Requires shipping.edit",
-  "ACME · Acme Heat is on credit hold — adding orders or changing lines requires the override_credit_hold action",
+  "Requires the Shipping edit permission.",
+  "ACME · Acme Heat is on credit hold — adding orders or changing lines requires the \"override credit hold\" special action.",
 ];
 
 describe("shipmentLinesGate: the Lines grid, the Add order list and its button", () => {

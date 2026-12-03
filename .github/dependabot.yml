@@ -5,9 +5,10 @@ version: 2
 # - no major upgrades: each needs a deliberate migration;
 # - next and eslint-config-next move together, only after the development server's memory probe passes;
 # - pdfmake stays on the version the PDF renderer's layout hooks are written against.
-# Prisma's packages move in lockstep, security updates included. Every change here arrives from the
-# maintained source tree, so a Dependabot PR is a signal to make the same move there; the next export
-# replaces this tree. erp/tests/public-dependabot.test.ts holds this policy.
+# Prisma's packages move in lockstep, security updates included, and every other security update comes as
+# one PR. Every change here arrives from the maintained source tree, so a Dependabot PR is a signal to make
+# the same move there; the next export replaces this tree. erp/tests/public-dependabot.test.ts holds this
+# policy.
 
 updates:
   - package-ecosystem: npm
@@ -42,6 +43,14 @@ updates:
       prisma-security:
         applies-to: security-updates
         patterns:
+          - "prisma"
+          - "@prisma/*"
+      # Every other security update, together in one PR.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        exclude-patterns:
           - "prisma"
           - "@prisma/*"
       npm-minor-and-patch:

@@ -10,7 +10,9 @@ import { withDbErrors } from "./db-errors";
 import { auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
-import { LINE_NET_WEIGHT } from "@/lib/order-boxes";
+import {
+  LINE_NET_WEIGHT, ORDER_CUSTOMER_JOB, ORDER_NOTES, ORDER_PO_NUMBER, ORDER_VS_REFERENCE, SERIALS_PER_LINE,
+} from "@/lib/order-boxes";
 import { getRevisionContentUnchecked, type RevisionDetail } from "./part-process-steps";
 import { createCert } from "./certs";
 import { seedLineIntoLiveCerts } from "./cert-results";
@@ -70,13 +72,13 @@ export async function getOrder(id: string): Promise<OrderRead> {
 // -------------------------------------------------------------------------------------------
 
 const UPDATE_ORDER = z.object({
-  poNumber: z.string().max(200).optional(),
-  vsOrderNumber: z.string().max(60).optional(),
-  customerJobNo: z.string().max(60).optional(),
+  poNumber: z.string().max(ORDER_PO_NUMBER.max).optional(),
+  vsOrderNumber: z.string().max(ORDER_VS_REFERENCE.max).optional(),
+  customerJobNo: z.string().max(ORDER_CUSTOMER_JOB.max).optional(),
   receivedDate: z.string().optional(),
   requestDate: z.string().optional(),
   targetDate: z.string().nullable().optional(),
-  notes: z.string().max(4000).optional(),
+  notes: z.string().max(ORDER_NOTES.max).optional(),
   // Overridable at entry and afterwards (spec §6.1) — resolveCertSettings only ever runs at
   // createOrder's own save. An edit here is a plain scalar patch like every other field in this
   // schema (still audited by auditedUpdate below), never a re-derivation of the part/customer
@@ -105,7 +107,7 @@ const UPDATE_LINE = z.object({
 // schema's alone: `CONTAINER_ITEM` is shared with order creation, where a row has no id yet, and it
 // stays strict there.
 const REPLACE_CONTAINERS = z.array(CONTAINER_ITEM.extend({ id: z.string().min(1).optional() }).strict());
-const REPLACE_SERIALS = z.array(SERIAL_ITEM).max(10_000);
+const REPLACE_SERIALS = z.array(SERIAL_ITEM).max(SERIALS_PER_LINE);
 const REPLACE_CHARGES = z.array(CHARGE_ITEM);
 
 /** PATCH of poNumber/vsOrderNumber/dates/notes — nothing else (spec §5a: customer and the lead

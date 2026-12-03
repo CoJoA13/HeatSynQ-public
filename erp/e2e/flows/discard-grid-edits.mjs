@@ -475,7 +475,7 @@ export async function run(page, shot, ctx) {
   // #472 (owner ruling R-Q3): a refused save reports in its own order panel, under that grid's Save
   // row, and not in the banner at the top of the page. The page's own check refuses this one, so
   // nothing is sent. The sentence is `shipmentLinesPayload`'s (src/lib/shipment-line-save.ts).
-  const refusedSave = "Line 1: ship-now quantity must be a whole number of at least 0.";
+  const refusedSave = "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.";
   const beforeRefusedSave = writes.length;
   await panelB.getByLabel("Line 1 ship-now quantity", { exact: true }).fill("4.5");
   await panelB.getByRole("button", { name: "Save lines", exact: true }).click();

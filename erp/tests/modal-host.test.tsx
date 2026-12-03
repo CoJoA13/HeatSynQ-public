@@ -43,6 +43,28 @@ describe("ModalHost", () => {
     expect(blank).toContain(`<div role="alert" class="${NOTICE.refusal} mt-2">A reason is required to void an order.</div>`);
   });
 
+  // Ruling 17 (T30): the caller's own check of a typed reason. Its sentence shows where the blank
+  // sentence shows, in the dialog, which is still open.
+  it("a reason the caller's check refuses: the dialog stays, the box is marked and the check's sentence shows; the blank sentence takes its place for a blank", () => {
+    const TOO_LONG = "Reason for reversing must be at most 1,000 characters.";
+    void askReason({ question: "Reverse shipment (Packing list #42)?", verb: "reversing", blankRefusal: "A reason is required to reverse a shipment.",
+      refusal: (reason) => (reason.length > 1000 ? TOO_LONG : null) });
+    const fresh = renderToStaticMarkup(<ModalHost />);
+    expect(fresh).toContain('aria-invalid="false"');
+    expect(fresh).not.toContain('role="alert"');
+    answerModal(currentModal()!.id, "r".repeat(1001));
+    const refused = renderToStaticMarkup(<ModalHost />);
+    expect(refused).toContain("Reverse shipment (Packing list #42)?");
+    expect(refused).toContain("Reason for reversing (recorded in the audit history):");
+    expect(refused).toContain('aria-invalid="true"');
+    expect(refused).toContain(`<div role="alert" class="${NOTICE.refusal} mt-2">${TOO_LONG}</div>`);
+    expect(refused).not.toContain("A reason is required");
+    answerModal(currentModal()!.id, " ");
+    const blank = renderToStaticMarkup(<ModalHost />);
+    expect(blank).toContain(`<div role="alert" class="${NOTICE.refusal} mt-2">A reason is required to reverse a shipment.</div>`);
+    expect(blank).not.toContain(TOO_LONG);
+  });
+
   it("a password request: a password box, the caller's button, and the refusal under the box", async () => {
     void askPassword({ title: "Set password for pat", label: "New password", confirm: "Set password", submit: async () => "Too short" });
     const fresh = renderToStaticMarkup(<ModalHost />);

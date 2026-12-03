@@ -77,7 +77,7 @@ describe("BackupBanner (Phase 8C §6.4)", () => {
 
   // Case 3: a 403 (a caller without manage_backups) renders nothing and does not throw.
   it("a 403 clears health, renders nothing, latches forbidden, and does not throw", async () => {
-    stubFetch(403, { error: "You do not have permission for that" });
+    stubFetch(403, { error: 'Requires the "manage backups" special action.' });
 
     // If fetchHealth's catch let the ApiError escape, this await would reject and fail the test —
     // the assertion IS that this line resolves.
@@ -281,7 +281,7 @@ describe("BackupBanner (Phase 8C §6.4)", () => {
   // The other half of C2: a 403 (no manage_backups) must still render nothing, not the error bar —
   // that is a legitimate "not your concern", the one case §6.2's rule does not apply to.
   it("a 403 does NOT render the error bar", async () => {
-    stubFetch(403, { error: "You do not have permission for that" });
+    stubFetch(403, { error: 'Requires the "manage backups" special action.' });
     const next = await advanceBannerState("/customers", INITIAL_BANNER_STATE, NOW);
     expect(next.error).toBe(false);
     expect(

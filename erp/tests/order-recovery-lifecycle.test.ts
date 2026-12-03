@@ -9,6 +9,10 @@ import { projectLoads, projectSerials, orderAckSnapshot, createOrderBulkSource }
 import { ApiError } from "../src/lib/fetcher";
 import { gate } from "../src/lib/permission-ui";
 import { newId } from "../src/lib/client-id";
+import { SERIAL_DESCRIPTION, SERIAL_TEXT, SERIALS_PER_LINE } from "../src/lib/order-boxes";
+import { countText } from "../src/lib/text-entry";
+import { boundText } from "../src/lib/whole-number-entry";
+import { denialSentence } from "@/lib/permission-words";
 
 function source(path: string) {
   const filename = fileURLToPath(new URL(`../src/${path}`, import.meta.url));
@@ -23,7 +27,9 @@ function evaluateCallback<T>(callback: ts.Node, file: ts.SourceFile, environment
   const javascript = ts.transpileModule(`return (${callback.getText(file)});`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText;
-  return new Function(...Object.keys(environment), javascript)(...Object.values(environment)) as T;
+  // The lifted source words a denial through the leaf (ruling 13), so it is always in scope.
+  const withLeaf = { denialSentence, ...environment };
+  return new Function(...Object.keys(withLeaf), javascript)(...Object.values(withLeaf)) as T;
 }
 
 describe("production order recovery lifecycle callbacks", () => {
@@ -101,6 +107,7 @@ describe("production order recovery lifecycle callbacks", () => {
     const save = evaluateCallback<() => Promise<void>>(callback, file, {
       grid: { binding, canEdit: true }, editGate: { allowed: true }, orderId: "order-1", projectSerials, orderAckSnapshot, onError: vi.fn(), ApiError, newId,
       dupes: new Set(), line: original.order.lines[0], lineLabel: () => "Lead", rows: [{ serial: " R2 ", description: " raw description " }], api,
+      SERIAL_TEXT, SERIAL_DESCRIPTION, SERIALS_PER_LINE, countText, boundText,
       applyMutation: async (run: () => Promise<unknown>) => { await run(); throw new Error("stale UI"); },
     });
     await save();
@@ -181,7 +188,7 @@ describe("production order recovery lifecycle callbacks", () => {
       releaseIdentity({ id: "u1", permissions: ["orders.edit"] });
       const settled = await result;
       expect(settled).toHaveProperty("error");
-      if ("error" in settled) expect(settled.error.message).toBe("Requires orders.view");
+      if ("error" in settled) expect(settled.error.message).toBe("Requires the Orders view permission.");
     } else {
       const read = coordinator.begin();
       const result = read.accept(saved);

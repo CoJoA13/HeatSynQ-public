@@ -70,8 +70,8 @@ function noAdds(html: string) {
   // that was read and is all on the shipment is pinned in shipment-grid-titles.test.tsx.
   // C7a (#239) still holds: the reason is TEXT beside the picker, never the empty <option> doing
   // double duty as a status sentence.
-  expect(html.split('<span class="text-sm text-ink-500">Requires orders.view</span>')).toHaveLength(4);
-  expect(html).not.toContain(">Requires orders.view</option>");
+  expect(html.split('<span class="text-sm text-ink-500">Requires the Orders view permission.</span>')).toHaveLength(4);
+  expect(html).not.toContain(">Requires the Orders view permission.</option>");
   expect(html).not.toContain("Every order");
 }
 describe("ordinary shipment access stays independent of catalog recovery", () => {

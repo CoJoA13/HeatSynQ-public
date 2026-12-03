@@ -215,7 +215,7 @@ export function OrderLineCard({
   const customerTitle = customerChosen ? undefined : "Pick a customer first";
 
   return (
-    <div className="mb-4 rounded border p-3">
+    <div data-row-first={line.id} className="mb-4 rounded border p-3">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-sm font-medium">
           {isLead

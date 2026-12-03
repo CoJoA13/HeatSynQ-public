@@ -12,6 +12,17 @@
 //     own red line, keeps `1.234` in the box and sends nothing. Credit limit `1.234` on blur names
 //     the box in the page's banner, puts back the figure the box held and sends no PUT.
 //
+//   - The hold, on the same invoice draft (ruling 17, PR 7a, T54). This flow already owns a draft
+//     that stays a draft, opens it, and leaves it with nothing unsaved, which is why the step lives
+//     here. Terms are saved first, so there is a stored value to come back to. Terms of 201
+//     characters are then not sent and not put back: the text stays in the box, marked Not saved,
+//     with `Terms must be at most 200 characters.` under it, the Header tab is badged, and Finalize
+//     invoice, Print invoice and the Recalculate lines menu item each wait under their own title.
+//     Restore puts the stored Terms back, takes the mark and the badge away and opens all three,
+//     and sends nothing. Then the same Terms are typed and Finalize invoice is pressed straight
+//     from the box, with no Tab: nothing is finalized, the invoice is still a draft, and the box
+//     is held as before. The step then puts the Terms back as it found them.
+//
 // Its records belong to the money fixture customer (`moneyCustomer` in e2e/lib/db-fixtures.ts), whose
 // teardown reaps them: three orders and their shipments, one draft invoice (the charge-line one), two
 // finalized invoices, one finalized credit memo against the first of those, and one receipt batch
@@ -24,8 +35,9 @@
 // back through a GET. It ends with nothing unsaved.
 import assert from "node:assert/strict";
 import { mutate, readJson } from "../lib/order-entry-workspace.mjs";
-import { assertNeverVisible, pickComboboxValue, waitForValue } from "../lib/ui.mjs";
+import { assertNeverVisible, pickComboboxValue, waitForClosedUnder, waitForEnabled, waitForState, waitForTitle, waitForValue } from "../lib/ui.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
+import { menuItem } from "../lib/invoicing.mjs";
 import { panelMessage, redLine, waitForRedLines, watchRequests } from "../lib/refusal-lines.mjs";
 
 const sectionByHeading = (page, name) =>
@@ -79,6 +91,7 @@ export async function run(page, shot, ctx) {
   let failed = true;
   try {
     await invoiceDraft(page, shot, ctx, draft);
+    await heldTerms(page, shot, ctx, draft.id);
     await receiptBatch(page, shot, ctx, batch.id, reference, [first, second]);
     await customerPage(page, shot, ctx, customerId);
     failed = false;
@@ -142,6 +155,128 @@ async function invoiceDraft(page, shot, ctx, draft) {
   assert.equal(invoice.lines.find((line) => line.kind === "PART").weight, 50, "the PART line's weight must be stored as typed back");
   await lines.getByRole("button", { name: "Save lines", exact: true }).waitFor({ state: "visible" });
   await shot("invoice-draft-saved");
+}
+
+// The titles Finalize, Recalculate lines and Print carry while the invoice page holds unsaved work:
+// the page's own sentences (`INVOICE_UNSAVED_TITLES`, src/lib/invoice-tabs.ts), spelled out here.
+const FINALIZE_WAITS =
+  "Save the changes first, or restore a value marked Not saved — finalize freezes what the server holds";
+const RECALCULATE_WAITS =
+  "Save the changes first, or restore a value marked Not saved — a recalculate replaces every line";
+const PRINT_WAITS =
+  "Save the changes first, or restore a value marked Not saved — a print archives what the server holds";
+
+/** The hold on an invoice draft (ruling 17, PR 7a, T54). It comes in on this flow's own draft, open
+ *  on its Lines tab with nothing unsaved, and leaves it on its Header tab with the Terms as it
+ *  found them and nothing held. What is stored is read through the API once the screen has
+ *  settled. */
+async function heldTerms(page, shot, ctx, invoiceId) {
+  const path = `/api/invoices/${invoiceId}`;
+  const storedTerms = async () => (await readJson(page, ctx, path)).invoice.termsName;
+  const termsSaved = () => page.waitForResponse((res) =>
+    new URL(res.url()).pathname === path && res.request().method() === "PATCH" && res.ok());
+  const before = await storedTerms();
+
+  await openRecordTab(page, "Header");
+  const terms = page.getByRole("textbox", { name: "Terms", exact: true });
+  const notSaved = page.getByRole("alert", { name: "Terms not saved", exact: true });
+  const sentence = page.locator('[id="held-termsName"]');
+  const badge = page.getByRole("tab", { name: /^Header/ }).getByText("Unsaved changes", { exact: true });
+  // Recalculate lines is an item of the More actions menu, which stays closed here: its title and
+  // its disabled state are read where it is (`menuItem` finds it while the menu is closed).
+  const finalize = page.getByRole("button", { name: "Finalize invoice", exact: true });
+  const controls = [
+    [finalize, FINALIZE_WAITS, "Finalize invoice"],
+    [page.getByRole("button", { name: "Print invoice", exact: true }), PRINT_WAITS, "Print invoice"],
+    [menuItem(page, "Recalculate lines"), RECALCULATE_WAITS, "the Recalculate lines menu item"],
+  ];
+  const longTerms = "T".repeat(201);
+
+  const patches = watchRequests(page, "PATCH", path, { exact: true });
+
+  // --- Terms that fit are saved, so Restore has a stored value to come back to. ---
+  await terms.waitFor({ state: "visible" });
+  await waitForValue(terms, before);
+  await terms.fill("E2E-HOLD-TERMS");
+  await Promise.all([termsSaved(), terms.press("Tab")]);
+  await page.getByRole("status", { name: "Terms saved" }).waitFor({ state: "visible" });
+  assert.equal(await storedTerms(), "E2E-HOLD-TERMS", "the Terms that fit must be stored");
+  assert.equal(patches.count(), 1, "Terms that fit are one PATCH");
+  for (const [control, , what] of controls) {
+    await waitForEnabled(control, `${what}, before anything is held`);
+    await waitForTitle(control, null, `${what}, before anything is held`);
+  }
+  await assertNeverVisible(badge, "the Header tab must not be badged before anything is held", 500);
+
+  // --- 201 characters, and the box left: held, nothing sent, all three controls closed. ---
+  await terms.fill(longTerms);
+  await terms.press("Tab");
+  await notSaved.waitFor({ state: "visible" });
+  assert.equal((await sentence.innerText()).trim(), "Terms must be at most 200 characters.");
+  assert.equal(await terms.getAttribute("aria-invalid"), "true", "a held box must be marked invalid");
+  assert.equal(await terms.getAttribute("aria-describedby"), "held-termsName", "a held box must name its sentence");
+  await waitForValue(terms, longTerms);
+  for (const [control, title, what] of controls) {
+    await waitForClosedUnder(control, title, `${what}, while the Terms are marked Not saved`);
+  }
+  await waitForState(badge, "visible", "the Header tab must badge Terms marked Not saved");
+  await assertNeverVisible(page.getByRole("status", { name: "Terms saved" }), "a held box must not read Saved", 500);
+  assert.equal(await storedTerms(), "E2E-HOLD-TERMS", "held Terms must not change what is stored");
+  assert.equal(patches.count(), 1, "Terms that are too long must send nothing");
+  await shot("invoice-draft-terms-held-not-saved");
+
+  // --- Restore: the stored Terms back in the box, the mark and the badge gone, the three open. ---
+  await page.getByRole("button", { name: "Restore Terms", exact: true }).click();
+  await waitForValue(terms, "E2E-HOLD-TERMS");
+  await assertNeverVisible(notSaved, "Restore must clear the Not saved mark", 500);
+  await assertNeverVisible(sentence, "Restore must clear the sentence under the box", 500);
+  assert.equal(await terms.getAttribute("aria-invalid"), null, "a restored box is no longer marked invalid");
+  for (const [control, , what] of controls) {
+    await waitForEnabled(control, `${what}, once the Terms are restored`);
+    await waitForTitle(control, null, `${what}, once the Terms are restored`);
+  }
+  await assertNeverVisible(badge, "Restore must take the Header tab's badge away", 500);
+  assert.equal(await storedTerms(), "E2E-HOLD-TERMS", "Restore must not change what is stored");
+  assert.equal(patches.count(), 1, "Restore must send nothing");
+
+  // --- No Tab: 201 characters typed, and Finalize pressed straight from the box. ---
+  // The press takes the cursor out of the box before the click is delivered, so the box's own
+  // commit holds the text first. What stops Finalize after that is one of two things, and this
+  // step does not say which: the button is already drawn closed by the time the press is let go,
+  // or the click reaches the handler and the handler, which asks the page's hold store itself,
+  // refuses it. Either way nothing may be sent. The step is safe for the flow's draft while that
+  // holds: no finalize request goes out, so the invoice stays the draft the flow's header says it
+  // must stay. Were both guards to go, this press would finalize the invoice, and the count just
+  // below would fail the flow here, loudly; the step stays green while either stands, so it does
+  // not by itself prove the handler's refusal ran. Requests are counted by a listener, so no wait is
+  // armed that a request never sent could leave rejecting.
+  const finalizes = watchRequests(page, "POST", `${path}/finalize`, { exact: true });
+  await waitForEnabled(finalize, "Finalize invoice, before the Terms are typed over");
+  await terms.fill(longTerms);
+  await finalize.click();
+  await notSaved.waitFor({ state: "visible" });
+  assert.equal((await sentence.innerText()).trim(), "Terms must be at most 200 characters.");
+  await waitForValue(terms, longTerms);
+  await waitForClosedUnder(finalize, FINALIZE_WAITS, "Finalize invoice, pressed straight from Terms that are too long");
+  const afterPress = (await readJson(page, ctx, path)).invoice;
+  assert.equal(finalizes.count(), 0, "Finalize pressed straight from Terms that are too long must send no finalize request");
+  assert.equal(afterPress.status, "DRAFT", "the invoice must still be a draft after that press");
+  assert.equal(afterPress.termsName, "E2E-HOLD-TERMS", "the press must not change the stored Terms");
+  assert.equal(patches.count(), 1, "the press must send no PATCH either");
+  await page.getByRole("button", { name: "Restore Terms", exact: true }).click();
+  await waitForValue(terms, "E2E-HOLD-TERMS");
+  await assertNeverVisible(notSaved, "Restore must clear the Not saved mark after the press", 500);
+  await waitForEnabled(finalize, "Finalize invoice, once the Terms are restored after the press");
+  await waitForTitle(finalize, null, "Finalize invoice, once the Terms are restored after the press");
+  assert.equal(finalizes.count(), 0, "Restore must send no finalize request");
+  finalizes.stop();
+
+  // --- Put the Terms back as the step found them. ---
+  await terms.fill(before);
+  await Promise.all([termsSaved(), terms.press("Tab")]);
+  assert.equal(await storedTerms(), before, "the hold step must leave the Terms as it found them");
+  assert.equal(patches.count(), 2, "putting the Terms back is one more PATCH and no more");
+  patches.stop();
 }
 
 /** The receipt batch: Add a payment with no amount, then two refused boxes on the apply grid. */

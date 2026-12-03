@@ -137,16 +137,16 @@ describe("buildContainerTagCanvas: R7, a value cut at its box's edge", () => {
 
 describe("buildContainerTagCanvas: R10, Order # never cut", () => {
   it("prints an order number wider than its box whole from the box's left, and the measure says past", async () => {
-    const { lines, measure } = await print([ORDER({ x: 14, y: 14, w: 40, h: 24 })], [tag({ orderNumber: "92036" })]);
-    const l = lineOn(lines[0], "Order #92036");
+    const { lines, measure } = await print([ORDER({ x: 14, y: 14, w: 40, h: 24 })], [tag({ orderNumber: "58217" })]);
+    const l = lineOn(lines[0], "Order #58217");
     expect(l.x).toBeCloseTo(14, 1);
     expect(measure.items.find((i) => i.id === "o")).toMatchObject({ past: true });
     expect(measure.items.find((i) => i.id === "o")).not.toHaveProperty("cut");
   });
   it("moves a too-wide order number left so it ends at the label's right margin, never past it", async () => {
-    // Started at the box's left (234), "Order #92036" (123.77 pt at 20 bold) would end at 357.77.
-    const { lines } = await print([ORDER({ x: 234, y: 14, w: 40, h: 24 })], [tag({ orderNumber: "92036" })]);
-    const l = lineOn(lines[0], "Order #92036");
+    // Started at the box's left (234), "Order #58217" (123.77 pt at 20 bold) would end at 357.77.
+    const { lines } = await print([ORDER({ x: 234, y: 14, w: 40, h: 24 })], [tag({ orderNumber: "58217" })]);
+    const l = lineOn(lines[0], "Order #58217");
     expect(l.x).toBeCloseTo(150.23, 1);
     expect(l.x + 123.77).toBeLessThanOrEqual(274.01);
   });

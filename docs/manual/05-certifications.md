@@ -35,7 +35,7 @@ certifications**. Each is a setting of the **Printed** box under it, so choosing
 there by hand lights neither. Filter with **Search**, **Customer**, **Scope** and **Printed**, each
 named above its box, and tick **Show voided** to include withdrawn ones; **Export to Excel** in the title row takes the same filters.
 The **Order** column is the link into the cert; **Scope** names what the cert covers — *By order*,
-*Load 3*, *Shipper #1042* — and **Printed** reads *Yes* or *No*.
+*Load 3*, *Packing List 1042* — and **Printed** reads *Yes* or *No*.
 
 ## Where certifications come from
 
@@ -82,7 +82,7 @@ have it, the picker says so rather than quietly listing fewer choices.
 the moment of writing, under a lock — so the screen deliberately does not guess. Press the button
 and if one is already there you are told, and told *which*:
 
-> A live certification already covers this order. · Load 3. · Shipper #1042.
+> A live certification already covers this order. · Load 3. · Packing List 1042.
 
 with a link straight to it. The point is that "already done" and "cannot be done" look different.
 
@@ -154,13 +154,18 @@ cannot stay pending"* are the two override refusals you will meet, and they name
 ## Wording & signature
 
 Two boxes, and the difference matters: **Certification text** *(prints on the certification)*,
-and **Internal notes** *(never print)*. Both save when you leave the box.
+and **Internal notes** *(never print)*. Both save when you leave the box. Each takes at most 4,000
+characters: a longer text is not sent and stays in the box, marked **Not saved**, with the reason
+in red under it and a **Restore** button that puts the saved text back. Shorten it and leave the
+box and it saves.
 
 ## Printing
 
 **Print certificate** renders it, archives it under **Documents & history**, and — on the first
-print only — stamps the printed date. While a block has unsaved readings the button is refused,
-and its tooltip says why: a print archives what the server holds, not what is on screen.
+print only — stamps the printed date. While a block has unsaved readings, or either wording box is marked **Not saved** (Internal notes
+included, though it never prints), the button is refused, and its tooltip says why: *"Save the
+changes first, or restore a value marked Not saved — a print archives what the server holds, not
+what is on screen"*.
 
 **The signature is yours.** There is no signer to choose: the certificate prints the signature
 of whoever pressed the button, above their name, title and company. If you have no signature
@@ -181,7 +186,7 @@ an **Open PDF** link — and opening one there hands you that stored page, byte 
 Once a cert has printed, the readings grid locks. Reopening it takes a **named permission**, not
 just the usual edit right, and the tooltip says which:
 
-> This certification has been printed — editing results requires edit_cert_results_after_print
+> This certification has been printed — editing results requires the "edit cert results after print" special action.
 
 Without it you get *"This certification has already been printed"* and nothing changes. The
 shop should be deliberate about who holds that action: it is the ability to alter a measurement

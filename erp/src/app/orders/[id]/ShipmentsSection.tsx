@@ -8,6 +8,7 @@ import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { listStatus } from "@/lib/list-status";
 import { ListStatus } from "@/components/PageStatus";
 import { CARD, LINK, NOTICE } from "@/lib/ui-classes";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 /** Local mirror of src/server/shippers.ts's `ShipperRow`, narrowed to what this section renders
  *  — not imported from src/server/** (CLAUDE.md). `orders` is Task 17's per-order breakdown:
@@ -109,7 +110,7 @@ export function ShipmentsSection({
     return (
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Shipments</h2>
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view shipments."}</p>
+        <PermissionNotice gate={viewGate} />
       </section>
     );
   }
@@ -143,7 +144,7 @@ export function ShipmentsSection({
           </thead>
           <tbody>
             {rows.map((row) => {
-              // THIS order's own slice of the shipment — the `92036-3` label and per-order
+              // THIS order's own slice of the shipment — the `58217-3` label and per-order
               // quantities come from it, never from the shipment-wide totals.
               const mine = row.orders.find((o) => o.orderId === orderId);
               return (

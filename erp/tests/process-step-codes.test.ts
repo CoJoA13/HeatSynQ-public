@@ -16,6 +16,7 @@ import { GET as stepCodeBlockersRoute } from "@/app/api/admin/step-codes/[id]/bl
 import { GET as stepCodeBlockersExportRoute } from "@/app/api/admin/step-codes/[id]/blockers/export/route";
 import { signInWith } from "./helpers/auth";
 import { readXlsx } from "./helpers/xlsx";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 // Shared by the guard-matrix and route-blocker describes below. `part.create` needs
 // `eachWeight: 1` (a required non-default column); a "historical" revision is one with
@@ -432,6 +433,104 @@ type CodeSnapshot = { fields: { id: string; label: string; type: string; unit: s
 // one soft-deletes it, so the process-document save can still verify a copied key against it
 // (spec 2026-09-26 §3.2: removing a suggestion never changes a draft). The exact-message type and
 // unit refusals, with and without a captured revision, are in recipe-snapshots.test.ts.
+// Owner ruling 17 of the 2026-11-26 screen review, rows T-142 to T-145, T-147 and T-148. The page's
+// two Add rows refuse a text past its limit before they send, and each figure is the one these
+// schemas read from src/lib/step-code-boxes.ts. Spelled out here, never read from the leaf.
+//
+// Owner ruling 3 of 2026-11-27 changed Add code: its Code and Name are trimmed before they are
+// measured, so the trimmed text is stored and a box of spaces alone is refused. (The case here that
+// pinned "a Code or a Name of spaces alone is taken" is reversed by that ruling.) Only Add trims:
+// the edit paths take the two fields as sent, as before, and a stored code is never rewritten. A
+// suggestion's name and unit are measured as sent, as before.
+describe("step codes: the text limits the Add rows state are the schemas' (ruling 17)", () => {
+  beforeEach(async () => await truncateAll());
+
+  const stored = (id: string) => prisma.processStepCode.findUniqueOrThrow({ where: { id }, select: { code: true, name: true } });
+  const DUPLICATE = { status: 400, message: "A process step code with that code already exists" };
+
+  it("Code is stored at 30 characters and Name at 100, trimmed, and one more is refused (T-144, T-145)", async () => {
+    const { id } = await createStepCode({ code: ` ${"C".repeat(30)}  `, name: `  ${"n".repeat(100)} ` });
+    expect(await stored(id)).toEqual({ code: "C".repeat(30), name: "n".repeat(100) });
+    await refusedTooBig(() => createStepCode({ code: ` ${"D".repeat(31)} `, name: "Delta" }), ["code"], 30);
+    await refusedTooBig(() => createStepCode({ code: "DELTA", name: `${"n".repeat(101)} ` }), ["name"], 100);
+    expect(await prisma.processStepCode.count()).toBe(1);
+    // The create's audit entry holds what was stored, never the text as sent.
+    const [entry] = await readAudit("processStepCode", id);
+    expect((entry.after as { code: string; name: string }).code).toBe("C".repeat(30));
+    expect((entry.after as { code: string; name: string }).name).toBe("n".repeat(100));
+  });
+
+  it("a Code or a Name that is empty or spaces alone is refused, and nothing is stored (T-142, T-143; ruling 3)", async () => {
+    for (const code of ["", " ", "   "]) {
+      await expect(createStepCode({ code, name: "Blank code" })).rejects.toMatchObject({ issues: [{ code: "too_small", path: ["code"] }] });
+    }
+    for (const name of ["", " ", "   "]) {
+      await expect(createStepCode({ code: "HT-02", name })).rejects.toMatchObject({ issues: [{ code: "too_small", path: ["name"] }] });
+    }
+    expect(await prisma.processStepCode.count()).toBe(0);
+  });
+
+  // An install can hold a code with outer spaces: nothing trimmed before this ruling. Such a row is
+  // put here by prisma, since Add can no longer create it. The duplicate check looks for the code
+  // trimmed and as it was sent, so every input refused before is still refused.
+  it("a code typed as a stored one with outer spaces reads is still refused as a duplicate, and the stored code is not rewritten", async () => {
+    const old = await prisma.processStepCode.create({ data: { code: " HT-01", name: "Stored with a space" } });
+    await expect(createStepCode({ code: " HT-01", name: "Typed the same" })).rejects.toMatchObject(DUPLICATE);
+    expect(await stored(old.id)).toEqual({ code: " HT-01", name: "Stored with a space" });
+    expect(await prisma.processStepCode.count()).toBe(1);
+  });
+
+  it("a code typed with outer spaces around a stored code is refused as a duplicate", async () => {
+    await createStepCode({ code: "HT-02", name: "Temper" });
+    await expect(createStepCode({ code: " HT-02 ", name: "Typed with spaces" })).rejects.toMatchObject(DUPLICATE);
+    await expect(createStepCode({ code: "HT-02", name: "Typed the same" })).rejects.toMatchObject(DUPLICATE);
+    // By the lookup, ahead of the write: the unique index would answer the same sentence for the
+    // trimmed code, but only after the GL account had been asked for, and this one does not exist.
+    await expect(createStepCode({ code: " HT-02 ", name: "Typed with spaces", glAccountId: "no-such-account" })).rejects.toMatchObject(DUPLICATE);
+    expect(await prisma.processStepCode.count()).toBe(1);
+  });
+
+  // Not changed by the ruling, and pinned so that it is not taken for something this fixed: a
+  // stored code with outer spaces and the same code typed without them are two different texts,
+  // as they were before, and the second is created beside the first.
+  it("a stored code with outer spaces does not stop the same code typed without them, as before", async () => {
+    const old = await prisma.processStepCode.create({ data: { code: " HT-01", name: "Stored with a space" } });
+    const { id } = await createStepCode({ code: "HT-01", name: "Typed without" });
+    expect(await stored(id)).toEqual({ code: "HT-01", name: "Typed without" });
+    expect(await stored(old.id)).toEqual({ code: " HT-01", name: "Stored with a space" });
+  });
+
+  it("a code that is no text is refused by the schema, as before, and stores nothing", async () => {
+    await expect(createStepCode({ code: 5 as unknown as string, name: "Number" })).rejects.toMatchObject({ issues: [{ code: "invalid_type", path: ["code"] }] });
+    await expect(createStepCode(null as unknown as { code: string; name: string })).rejects.toMatchObject({ issues: [{ code: "invalid_type", path: [] }] });
+    expect(await prisma.processStepCode.count()).toBe(0);
+  });
+
+  it("the edit paths take a Code and a Name as sent, as before: nothing is trimmed, and the limits are the same", async () => {
+    const { id } = await createStepCode({ code: "HT-03", name: "Quench" });
+    await updateStepCode(id, { name: "  Quench in oil " });
+    expect(await stored(id)).toEqual({ code: "HT-03", name: "  Quench in oil " });
+    await updateStepCodeWithFields(id, { code: " HT-03 ", name: " " });
+    expect(await stored(id)).toEqual({ code: " HT-03 ", name: " " });
+    await refusedTooBig(() => updateStepCode(id, { code: ` ${"D".repeat(30)}` }), ["code"], 30);
+    await refusedTooBig(() => updateStepCodeWithFields(id, { name: `${"n".repeat(100)} ` }), ["name"], 100);
+    expect(await stored(id)).toEqual({ code: " HT-03 ", name: " " });
+  });
+
+  it("a suggested parameter's name is stored at 60 characters and its unit at 20, and one more is refused (T-147, T-148)", async () => {
+    const { id } = await createStepCode({ code: "HT-01", name: "Austenitize" });
+    await setStepFields(id, [{ label: "p".repeat(60), type: "NUMBER", unit: "u".repeat(20), sort: 0 }]);
+    expect((await listStepCodes()).find((c) => c.id === id)?.fields.map((f) => [f.label, f.unit]))
+      .toEqual([["p".repeat(60), "u".repeat(20)]]);
+    // `setStepFields` answers a schema refusal as a 400 in the schema's own words (`parseFields`).
+    await expect(setStepFields(id, [{ label: "q".repeat(61), type: "NUMBER", unit: "F", sort: 0 }]))
+      .rejects.toMatchObject({ status: 400, message: "0.label: Too big: expected string to have <=60 characters" });
+    await expect(setStepFields(id, [{ label: "Soak", type: "NUMBER", unit: ` ${"u".repeat(20)}`, sort: 0 }]))
+      .rejects.toMatchObject({ status: 400, message: "0.unit: Too big: expected string to have <=20 characters" });
+    expect((await listStepCodes()).find((c) => c.id === id)?.fields.map((f) => f.label)).toEqual(["p".repeat(60)]);
+  });
+});
+
 describe("suggested parameters (spec 2026-09-26 §3.2–§3.3)", () => {
   beforeEach(async () => await truncateAll());
   const suggestionsOf = async (codeId: string) => (await listStepCodes()).find((c) => c.id === codeId)!.fields;

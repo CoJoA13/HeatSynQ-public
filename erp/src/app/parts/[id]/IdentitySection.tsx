@@ -9,24 +9,32 @@ import type { EditGuard } from "@/lib/use-edit-guard";
 import { decimalRefusal } from "@/lib/decimal-entry";
 import { readWholeNumber, wholeNumberRefusal } from "@/lib/whole-number-entry";
 import { LOAD_QTY, REQUEST_DAYS_OVERRIDE } from "@/lib/whole-number-boxes";
-import { EACH_WEIGHT, LOAD_WEIGHT } from "@/lib/part-boxes";
+import { EACH_WEIGHT, LOAD_WEIGHT, PART_IDENTITY_TEXTS, blankPartNumberRefusal, type PartIdentityText } from "@/lib/part-boxes";
+import { heldBoxAttributes, heldBoxes, heldFocus, heldSentenceId, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import type { HeldTextsState } from "@/lib/use-held-texts";
+import { HeldLine } from "@/components/HeldMark";
 import { EACH_WEIGHT_LB } from "@/lib/weight-terms";
 import type { Part } from "./page";
 import { SavedMark } from "@/components/SavedMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { CARD, INPUT_COMPACT, LINK } from "@/lib/ui-classes";
 import { inMenuOrder } from "@/lib/menu-order";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 type MaterialOption = { id: string; name: string; active: boolean };
 
 export function IdentitySection({
-  part, perms, save: saveField, patchDraft, editGuard, onError, onOptionsError,
+  part, perms, save: saveField, patchDraft, editGuard, holds, onError, onOptionsError,
 }: {
   part: Part;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
   save: (patch: Record<string, unknown>) => Promise<boolean>;
   patchDraft: (patch: Partial<Part>) => void;
   editGuard: EditGuard;
+  /** The page's overlay of held texts (ruling 17, PR 7b): the four texts of the Part identity card
+   *  keep a text that is too long in it, under the field each PATCHes. */
+  holds: HeldTextsState;
   onError: (message: string | null) => void;
   onOptionsError: (message: string) => void;
 }) {
@@ -90,6 +98,78 @@ export function IdentitySection({
     return ok;
   }
 
+  // Part number's blur commit (ruling 17, row T-110). A blank, spaces alone included (the guard
+  // hands the text trimmed, as the schema trims it), is refused BEFORE a request in the box's own
+  // sentence (`part-boxes.ts`): the page's banner says it, the box goes back to what it held at
+  // focus (`atFocus`, Each weight's shape below) and nothing is sent. Any other text is save()'s. A
+  // part number past the box's limit reaches neither: the hold keeps it in its box before this is
+  // called (`identityHold`, below).
+  function commitPartNumber(v: string, atFocus: string) {
+    const refused = blankPartNumberRefusal(v);
+    if (refused) {
+      patchDraft({ partNumber: atFocus });
+      onError(refused);
+      return false; // the box is back on a value it was given (the guard's Enter contract)
+    }
+    void save({ partNumber: v });
+  }
+  // The card's four texts commit through the hold (ruling 17, PR 7b, rows T-111 to T-114;
+  // src/lib/held-boxes.ts says how a held box sits over the guard; the customer page's
+  // `headerHold` is the same wiring). A text that fits goes to the commit the box always had,
+  // unedited (`commitIdentityText`), so every refusal of such a text is that commit's or save()'s
+  // own: the page's banner, and save()'s rollback read. A text past its box's limit is refused
+  // here, before anything is sent: it is kept in `holds`, `part` is written back to the stored
+  // value through `patchDraft`, and the box reads Not saved with its sentence under it until the
+  // text is shortened and saved, typed back to the stored value, or restored. Each limit is the
+  // box's (`PART_IDENTITY_TEXTS`, whose `max` the server's schema reads), measured as that schema
+  // measures what this page sends: trimmed for Part number, Name and Process name, as typed for
+  // Description.
+  //
+  // The page's own check answers ahead of the hold (`pageRefuses`): a blank Part number is
+  // `commitPartNumber`'s to refuse and put back. That states the order and changes no outcome,
+  // since a blank is never too long: what sends a blank to its commit is `commitIdentityText`.
+  //
+  // `identityHold` is the two commits, a blur and Enter, and is asked for by each as it runs, never
+  // built in the render: what it closes over, the part as this render holds it and this render's
+  // commits, is what a handler of this render should see. `noteHeld` is the one piece a render
+  // builds (`onFocus={noteHeld("name")}`), from the half of the same wiring that reaches no save.
+  // Typing (`typeHeld`) and Restore (`restoreHeld`) are handed the store alone: neither can send.
+  // The section's other boxes (the weights, Load quantity, Request days override) are not texts
+  // with a limit: they keep `noteFocus`, `onBlurSave` and `onEnterSave` above.
+  function commitIdentityText(key: PartIdentityText, text: string, atFocus: string): void | false | string {
+    if (key === "partNumber") return commitPartNumber(text, atFocus);
+    void save({ [key]: text });
+  }
+  const heldIdentity = {
+    store: holds.store,
+    stored: (key: PartIdentityText) => part[key],
+    focus: (key: PartIdentityText) => editGuard.onFocusField(key),
+  };
+  const identityHold = () => heldBoxes<PartIdentityText>({
+    ...heldIdentity,
+    guard: editGuard,
+    box: (key) => PART_IDENTITY_TEXTS[key],
+    putBack: (key, stored) => patchDraft({ [key]: stored }),
+    save: commitIdentityText,
+    pageRefuses: (key, text) => key === "partNumber" && blankPartNumberRefusal(text) !== null,
+  });
+  const noteHeld = heldFocus<PartIdentityText>(heldIdentity);
+  function onBlurHeld(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>, key: PartIdentityText) {
+    identityHold().onBlur(e, key);
+  }
+  // Enter commits a single-line box as its blur does, the cursor kept in it (owner ruling R7). An
+  // Enter the hold refuses keeps the cursor in the box too, over the held text.
+  function onEnterHeld(e: React.KeyboardEvent<HTMLInputElement>, key: PartIdentityText) {
+    identityHold().onEnter(e, key);
+  }
+  // What each of the four shows: its held text over the part's stored value. And the one line
+  // under it while it is held: its sentence, Not saved and Restore. It goes after the box's
+  // <label>, never inside it (HeldLine says why), so each box below sits in a <div> with its line.
+  const boxShows = (key: PartIdentityText) => shownText(holds.held, key, part[key]);
+  const heldLine = (key: PartIdentityText) => (
+    <HeldLine id={heldSentenceId(key)} label={PART_IDENTITY_TEXTS[key].label}
+              sentence={heldSentence(holds.held, key, PART_IDENTITY_TEXTS[key])} onRestore={() => restoreHeld(holds.store, key)} />
+  );
   // Each weight's and Load weight's blur commits. Each is read by the box's own rule
   // (`part-boxes.ts`) BEFORE a request; a refused figure is named, nothing is sent, and the box goes
   // back to what it held at focus (`atFocus`, the Load quantity revert's shape below). Each weight is
@@ -162,48 +242,67 @@ export function IdentitySection({
         </Link>
       </p>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm">
-          Part number
-          <input aria-label="Part number" value={part.partNumber} onFocus={noteFocus("partNumber")} readOnly={!canEdit.allowed} title={canEdit.title}
-                 onChange={(e) => patchDraft({ partNumber: e.target.value })}
-                 onBlur={(e) => onBlurSave(e, { trim: true }, (partNumber) => void save({ partNumber }))}
-                 onKeyDown={(e) => onEnterSave(e, { trim: true }, (partNumber) => void save({ partNumber }))}
-                 className={`${INPUT_COMPACT} mt-1 w-full font-mono read-only:bg-surface-50`} />
-          <SavedMark label="Part number" show={savedMarks.shows("partNumber", part.partNumber)} />
-        </label>
-        <label className="block text-sm">
-          Name
-          <input aria-label="Name" value={part.name} onFocus={noteFocus("name")} readOnly={!canEdit.allowed} title={canEdit.title}
-                 onChange={(e) => patchDraft({ name: e.target.value })}
-                 onBlur={(e) => onBlurSave(e, { trim: true }, (name) => void save({ name }))}
-                 onKeyDown={(e) => onEnterSave(e, { trim: true }, (name) => void save({ name }))}
-                 className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          <SavedMark label="Name" show={savedMarks.shows("name", part.name)} />
-        </label>
-        <label className="col-span-2 block text-sm">
-          Description
-          <textarea value={part.description} rows={2} onFocus={noteFocus("description")} readOnly={!canEdit.allowed}
-                    title={canEdit.title}
-                    onChange={(e) => patchDraft({ description: e.target.value })}
-                    onBlur={(e) => onBlurSave(e, {}, (description) => void save({ description }))}
-                    className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-        </label>
+        {/* Part number, Name, Description and Process name keep a text that is too long: it
+            stays in its box, marked Not saved (the hold: `identityHold`). Each Saved mark reads the
+            text the box shows and never stands beside Not saved. */}
+        <div>
+          <label className="block text-sm">
+            Part number
+            <input aria-label="Part number" value={boxShows("partNumber")} onFocus={noteHeld("partNumber")} readOnly={!canEdit.allowed} title={canEdit.title}
+                   onChange={(e) => { if (!typeHeld(holds.store, "partNumber", e.target.value)) patchDraft({ partNumber: e.target.value }); }}
+                   onBlur={(e) => onBlurHeld(e, "partNumber")}
+                   onKeyDown={(e) => onEnterHeld(e, "partNumber")}
+                   {...heldBoxAttributes(holds.held, "partNumber")}
+                   className={`${INPUT_COMPACT} mt-1 w-full font-mono read-only:bg-surface-50`} />
+            <SavedMark label="Part number" show={savedUnlessHeld(holds.held, "partNumber", savedMarks.shows("partNumber", boxShows("partNumber")))} />
+          </label>
+          {heldLine("partNumber")}
+        </div>
+        <div>
+          <label className="block text-sm">
+            Name
+            <input aria-label="Name" value={boxShows("name")} onFocus={noteHeld("name")} readOnly={!canEdit.allowed} title={canEdit.title}
+                   onChange={(e) => { if (!typeHeld(holds.store, "name", e.target.value)) patchDraft({ name: e.target.value }); }}
+                   onBlur={(e) => onBlurHeld(e, "name")}
+                   onKeyDown={(e) => onEnterHeld(e, "name")}
+                   {...heldBoxAttributes(holds.held, "name")}
+                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            <SavedMark label="Name" show={savedUnlessHeld(holds.held, "name", savedMarks.shows("name", boxShows("name")))} />
+          </label>
+          {heldLine("name")}
+        </div>
+        <div className="col-span-2">
+          <label className="block text-sm">
+            Description
+            <textarea value={boxShows("description")} rows={2} onFocus={noteHeld("description")} readOnly={!canEdit.allowed}
+                      title={canEdit.title}
+                      onChange={(e) => { if (!typeHeld(holds.store, "description", e.target.value)) patchDraft({ description: e.target.value }); }}
+                      onBlur={(e) => onBlurHeld(e, "description")}
+                      {...heldBoxAttributes(holds.held, "description")}
+                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+          </label>
+          {heldLine("description")}
+        </div>
         {/* Phase 7 Task 15: presentation vocabulary (spec §5.7 ruling 4) — names the part's process
             for the traveler's Process: slot, bound live at print, blank prints nothing. A plain
             optional text field; controlled off `part.processName` (which the id-keyed PartDetail
             reloads fresh per record, §5.12), read-only without parts.edit (§5.16). */}
-        <label className="col-span-2 block text-sm">
-          Process name
-          <input aria-label="Process name" value={part.processName} onFocus={noteFocus("processName")} readOnly={!canEdit.allowed} title={canEdit.title}
-                 onChange={(e) => patchDraft({ processName: e.target.value })}
-                 onBlur={(e) => onBlurSave(e, { trim: true }, (processName) => void save({ processName }))}
-                 onKeyDown={(e) => onEnterSave(e, { trim: true }, (processName) => void save({ processName }))}
-                 className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          <SavedMark label="Process name" show={savedMarks.shows("processName", part.processName)} />
-          <span className="mt-1 block text-xs text-ink-500">
-            Prints on the traveler&apos;s Process: line (e.g. Austemper). Blank prints nothing.
-          </span>
-        </label>
+        <div className="col-span-2">
+          <label className="block text-sm">
+            Process name
+            <input aria-label="Process name" value={boxShows("processName")} onFocus={noteHeld("processName")} readOnly={!canEdit.allowed} title={canEdit.title}
+                   onChange={(e) => { if (!typeHeld(holds.store, "processName", e.target.value)) patchDraft({ processName: e.target.value }); }}
+                   onBlur={(e) => onBlurHeld(e, "processName")}
+                   onKeyDown={(e) => onEnterHeld(e, "processName")}
+                   {...heldBoxAttributes(holds.held, "processName")}
+                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            <SavedMark label="Process name" show={savedUnlessHeld(holds.held, "processName", savedMarks.shows("processName", boxShows("processName")))} />
+            <span className="mt-1 block text-xs text-ink-500">
+              Prints on the traveler&apos;s Process: line (e.g. Austemper). Blank prints nothing.
+            </span>
+          </label>
+          {heldLine("processName")}
+        </div>
         <label className="block text-sm">
           Material
           <select value={part.materialId ?? ""} disabled={!canEdit.allowed || materialsRead !== "ready"}

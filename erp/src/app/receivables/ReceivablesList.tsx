@@ -23,6 +23,10 @@ import { ReceivablesNav } from "./ReceivablesNav";
 import { PageHeader } from "@/components/PageHeader";
 import { ListTabs } from "@/components/ListTabs";
 import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState } from "@/lib/list-filters";
+import { batchesEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirror of src/server/receipts.ts's `BatchListRow` — not imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -47,9 +51,10 @@ export function ReceivablesList() {
   // ---------------------------------------------------------------------------------------
   const [status, setStatus] = useState<StatusFilter>("OPEN");
   const [batches, setBatches] = useState<BatchListRow[]>([]);
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15) — a failed fetch must say
-  // so, never render as a genuinely empty, healthy worklist.
-  const [loaded, setLoaded] = useState(false);
+  // The tab the shown rows were read for, distinct from "the array is empty" (HANDOFF §5.15): a
+  // failed fetch must say so, never render as a genuinely empty, healthy worklist, and a tab's
+  // sentence waits for its own read (ruling 7, `filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useLatest();
 
@@ -59,13 +64,13 @@ export function ReceivablesList() {
     try {
       data = await api<BatchListRow[]>(`/api/receivables/batches${status ? `?status=${status}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setBatches(data);
     setError(null);
-    setLoaded(true);
+    setLandedFor(status);
   }, [status, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -136,13 +141,13 @@ export function ReceivablesList() {
           <label className="block">
             Deposit date
             <input ref={depositDateRef} type="date" value={depositDate} disabled={!createGate.allowed} title={createGate.title}
-                   onChange={(e) => setDepositDate(e.target.value)}
+                   onChange={(e) => setDepositDate(e.target.value)} onKeyDown={(e) => addRowEnter(e, createTitle !== undefined, () => void createBatch())}
                    className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`} />
           </label>
           <label className="block">
             Control total (optional)
             <input value={controlTotal} inputMode="decimal" disabled={!createGate.allowed} title={createGate.title}
-                   onChange={(e) => setControlTotal(e.target.value)} placeholder="e.g. 1250.00"
+                   onChange={(e) => setControlTotal(e.target.value)} placeholder="e.g. 1250.00" onKeyDown={(e) => addRowEnter(e, createTitle !== undefined, () => void createBatch())}
                    className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`} />
           </label>
           <button onClick={() => void createBatch()} disabled={createTitle !== undefined} title={createTitle}
@@ -161,6 +166,8 @@ export function ReceivablesList() {
                   onSelect={(key) => setStatus(applyPreset({ status }, key as ReceivablesPresetKey).status)} />
 
         <div className={`${CARD_FLUSH} overflow-x-auto`}>
+          <FilteredList state={filteredListState({ landedFor, key: status, failed: error !== null, count: batches.length })}
+                        words={batchesEmptyWords(presetFor({ status }))} className="p-4">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
@@ -196,11 +203,9 @@ export function ReceivablesList() {
                   <td className={`${TABLE_CELL} tabular-nums text-right`}>{b.balance === null ? "Not proved" : formatMoney(b.balance)}</td>
                 </tr>
               ))}
-              {batches.length === 0 && loaded && !error && (
-                <tr><td colSpan={6} className="p-4 text-center text-ink-500">No batches</td></tr>
-              )}
             </tbody>
           </table>
+          </FilteredList>
         </div>
       </section>
     </div>

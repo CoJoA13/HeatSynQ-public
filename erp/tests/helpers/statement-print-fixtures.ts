@@ -77,7 +77,7 @@ export async function finalizedCredit(customerId: string, opts: { total: number 
       data: {
         kind: "CREDIT", status: "FINALIZED", orderId: order.id, customerId,
         invoiceDate: parseDateOnly(daysBack(20)), total: opts.total,
-        finalizedAt: parseDateOnly(daysBack(20)), creditNumber: 920000 + seq,
+        finalizedAt: parseDateOnly(daysBack(20)), creditNumber: 840000 + seq,
       },
     });
     return { id: credit.id };

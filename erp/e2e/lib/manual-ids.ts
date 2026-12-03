@@ -89,7 +89,7 @@ async function discover() {
   // ---- Order for the container tag's canvas (Preview's record) --------------------------------
   // A tag's seed refuses an order with no container row, so the capture is handed one that has at
   // least one, chosen by the number of its rows and lines. `data.orderNumber` is what the Preview
-  // picker's option begins with ("#92036 — ..."). Null when no live order holds a container row.
+  // picker's option begins with ("#58217 — ..."). Null when no live order holds a container row.
   const tagOrder = pick(
     orders.filter((o) => o._count.containers > 0),
     (o) => o._count.containers * 10 + o._count.lines,

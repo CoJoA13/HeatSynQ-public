@@ -72,7 +72,7 @@ async function savedOrder(qty: number): Promise<{ order: OrderDetail; part: Part
   const part = await makePart(customer.id);
   await giveSteps(part.id);
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "", lines: [{ partId: part.id, qty, weight: "3024.00" }],
+    customerId: customer.id, poNumber: "", lines: [{ partId: part.id, qty, weight: "3192.00" }],
   }));
   return { order, part, customer };
 }
@@ -95,7 +95,7 @@ function oneOrderInput(order: OrderDetail) {
 
 /** An order whose one line ships its full ordered quantity -> status SHIPPED. No pricing, so its
  *  invoice carries the tier-3 Needs price line, which has no step code. */
-async function shippedOrder(qty = 144) {
+async function shippedOrder(qty = 168) {
   const { order, part, customer } = await savedOrder(qty);
   await createShipper(oneOrderInput(order), { canOverrideCreditHold: false });
   return { order: await getOrder(order.id), part, customer };
@@ -122,7 +122,7 @@ let paySeq = 0;
 async function applyAPayment(customerId: string, invoiceId: string, amount: number): Promise<string> {
   paySeq += 1;
   const batch = await prisma.receiptBatch.create({
-    data: { batchNumber: 720000 + paySeq, depositDate: parseDateOnly("2026-08-08") },
+    data: { batchNumber: 830000 + paySeq, depositDate: parseDateOnly("2026-08-08") },
   });
   const paymentType = await prisma.paymentType.create({ data: { name: `PT-listing-${paySeq}` } });
   const payment = await prisma.payment.create({
@@ -458,15 +458,15 @@ describe("scripts/surcharge-differs.sql on the test database", () => {
     await stale(lineOf(inv, id), "5.00");
     const line = `| draft | typed price | no money applied | Typed draft | stored 5.00 | re-figured 7.50`;
 
-    await setSetting("invoice_number_prefix", "7");
-    expect(await answer()).toEqual([{ listing: `1 ${FIRST_LINE}\n7 - ${fixture.order.orderNumber} ${line}` }]);
+    await setSetting("invoice_number_prefix", "3");
+    expect(await answer()).toEqual([{ listing: `1 ${FIRST_LINE}\n3 - ${fixture.order.orderNumber} ${line}` }]);
     await setSetting("invoice_number_prefix", "");
     expect(await answer()).toEqual([{ listing: `1 ${FIRST_LINE}\n${fixture.order.orderNumber} ${line}` }]);
   });
 
   it("changes no row, run outside any read-only transaction", async () => {
     await anInstall();
-    await setSetting("invoice_number_prefix", "7");
+    await setSetting("invoice_number_prefix", "3");
     const before = await snapshot();
     await prisma.$queryRawUnsafe(sql);
     expect(await snapshot()).toEqual(before);

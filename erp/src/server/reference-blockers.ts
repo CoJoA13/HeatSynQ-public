@@ -34,7 +34,7 @@ type Db = Prisma.TransactionClient;
 /** Every LIVE row, across every registered link, whose foreign key holds this reference row's id.
  *
  *  Why this exists rather than just refusing: refusing is only a third of it. This is a live
- *  Visual Shop dead end the owner is escaping — there, a furnace group cannot be deleted because
+ *  legacy-system dead end the owner is escaping — there, a furnace group cannot be deleted because
  *  a process master points at it, and that master cannot be deleted because parts point at it,
  *  with no way to find those parts: "it would take me a year to find them all and point it
  *  elsewhere." A block without discoverability looks like data integrity while actually being a

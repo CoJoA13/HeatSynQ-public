@@ -156,7 +156,7 @@ describe("emptyLine", () => {
     expect(emptyLine({ ...ok, permsLoaded: false, permsFailed: true })).toBeNull();
   });
   it("tells no access, no information and nothing waiting apart", () => {
-    expect(emptyLine({ ...ok, canView: false })).toBe("Update details need admin.view access.");
+    expect(emptyLine({ ...ok, canView: false })).toBe("Update details require the Admin view permission.");
     expect(emptyLine({ ...ok, running: null })).toBe("No update information on this install.");
     expect(emptyLine(ok)).toBe("No update is waiting to install.");
   });

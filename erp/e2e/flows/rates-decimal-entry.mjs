@@ -210,7 +210,7 @@ async function containerTypes(page, shot, ctx) {
   await addTare.fill("1.234");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const addRow = page.getByRole("row").filter({ has: addTare });
-  await waitForRedLines(panelMessage(addRow), ["Tare each (lb): use at most 2 digits after the point."]);
+  await waitForRedLines(panelMessage(addRow), ["Name is required.", "Tare each (lb): use at most 2 digits after the point."]);
   await assertNeverVisible(redLine(page), "a refused Add row must not write the page's line");
   await waitForValue(addTare, "1.234");
   await shot("add-tare-each-refused");

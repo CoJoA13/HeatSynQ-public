@@ -6,7 +6,7 @@ describe("compareMenuText", () => {
   const sorted = (xs: string[]) => [...xs].sort(compareMenuText);
 
   it("orders a run of digits by its value, not as text", () => {
-    expect(sorted(["10", "9", "100001", "92036", "2"])).toEqual(["2", "9", "10", "92036", "100001"]);
+    expect(sorted(["10", "9", "100001", "58217", "2"])).toEqual(["2", "9", "10", "58217", "100001"]);
     expect(sorted(["A10", "A2", "A1"])).toEqual(["A1", "A2", "A10"]);
     expect(sorted(["WIDGET-100", "WIDGET-20", "WIDGET-3"])).toEqual(["WIDGET-3", "WIDGET-20", "WIDGET-100"]);
   });

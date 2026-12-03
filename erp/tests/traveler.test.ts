@@ -94,21 +94,21 @@ function pageCount(pdf: Buffer): number {
 }
 
 /**
- * The mockup-shaped sibling order (docs/samples/2025-aht-orderform-mockup.pdf, spec §12.2), built
+ * The mockup-shaped sibling order (the owner's private order-form mockup, spec §12.2), built
  * with raw prisma for the reference/part/step rows the same way orders.test.ts builds its own —
  * the traveler service under test must not depend on the parts or process-steps services to
  * construct its fixtures — and through `createOrder` for the order itself, since locking the
  * lead's revision is exactly the behaviour these tests are about.
  */
 async function fixture() {
-  const customer = await prisma.customer.create({ data: { code: "RMG", name: "Demo Castings Group" } });
+  const customer = await prisma.customer.create({ data: { code: "DFG", name: "Demo Castings Group" } });
   await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "RECEIVED_FROM", name: "Anniston plant",
-      street: "200 Demo Drive", city: "Anniston", state: "AL", zip: "36206", isDefault: true,
+      customerId: customer.id, kind: "RECEIVED_FROM", name: "Exampleton plant",
+      street: "200 Demo Drive", city: "Exampleton", state: "ZZ", zip: "00132", isDefault: true,
     },
   });
-  const material = await prisma.material.create({ data: { name: "Ductile Iron" } });
+  const material = await prisma.material.create({ data: { name: "4140 Steel" } });
   const code = await prisma.processStepCode.create({ data: { code: "AUS", name: "Austemper" } });
   const tempDef = await prisma.processStepFieldDef.create({
     data: { codeId: code.id, label: "Furnace Temp", type: "NUMBER", unit: "°F", sort: 0 },
@@ -119,20 +119,20 @@ async function fixture() {
 
   const lead = await prisma.part.create({
     data: {
-      customerId: customer.id, partNumber: "DEMO-PL-2001", name: "U Bolt Rear Spr Plate",
-      description: "Machined", materialId: material.id, eachWeight: "13.5000", loadQty: 336,
+      customerId: customer.id, partNumber: "DEMO-PL-2001", name: "Pivot Arm Rear Bracket",
+      description: "Forged", materialId: material.id, eachWeight: "12.5000", loadQty: 320,
     },
   });
   const rider = await prisma.part.create({
     data: {
-      customerId: customer.id, partNumber: "DEMO-RG-1001", name: "U Bolt Front Spr Plate",
-      description: "Machined", eachWeight: "13.5000",
+      customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Pivot Arm Front Bracket",
+      description: "Forged", eachWeight: "12.5000",
     },
   });
 
   const rev = await prisma.partProcessRevision.create({ data: { partId: lead.id, revisionNumber: 1 } });
   const step = await prisma.partProcessStep.create({
-    data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Pre-heat to 1100F for 1 hour minimum." },
+    data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Preheat to 1000F for 30 minutes." },
   });
   // The step's own rows (spec 2026-09-26 §3.1), keyed by the suggestions they were copied from.
   await prisma.partProcessStepParameter.create({
@@ -146,8 +146,8 @@ async function fixture() {
   const scale = await prisma.inspectionScale.create({ data: { name: "HBW" } });
   const magCode = await prisma.inspectionCode.create({ data: { name: "Mag-Particle" } });
   await asSystem(() => addPartInspection(lead.id, {
-    inspectionCodeId: inspectionCode.id, scaleId: scale.id, min: "269", max: "341",
-    sampleQty: "8", location: "flange OD", sort: 0,
+    inspectionCodeId: inspectionCode.id, scaleId: scale.id, min: "255", max: "321",
+    sampleQty: "6", location: "flange OD", sort: 0,
   }));
   await asSystem(() => addPartInspection(lead.id, {
     inspectionCodeId: magCode.id, sampleQty: "100%", sort: 1,
@@ -157,17 +157,17 @@ async function fixture() {
   return { customer, material, code, tempDef, timeDef, lead, rider, rev, step, containerType };
 }
 
-/** The mockup order itself: 4,500 pcs over two sibling lines, lead cap 336 -> 14 loads. */
+/** The fixture order: 4,300 pcs over two sibling lines, lead cap 320 -> 14 loads. */
 async function orderFixture() {
   const built = await fixture();
   const { order } = await asSystem(() => createOrder({
-    customerId: built.customer.id, poNumber: "PO-91246",
+    customerId: built.customer.id, poNumber: "PO-63508",
     lines: [
-      { partId: built.lead.id, qty: 2500, weight: "33750.00" },
-      { partId: built.rider.id, qty: 2000, weight: "27000.00" },
+      { partId: built.lead.id, qty: 2600, weight: "32500.00" },
+      { partId: built.rider.id, qty: 1700, weight: "21250.00" },
     ],
-    // The mockup's 8 drop pans: 320 pieces in the row, 367 lb each empty (8 × 367 = 2,936).
-    containers: [{ typeId: built.containerType.id, count: 8, pieces: 320, tareEach: "367.00" }],
+    // The fixture's 8 drop pans: 480 pieces in the row, 351 lb each empty (8 × 351 = 2,808).
+    containers: [{ typeId: built.containerType.id, count: 8, pieces: 480, tareEach: "351.00" }],
   }));
   return { ...built, order };
 }
@@ -181,7 +181,7 @@ describe("pdf plumbing", () => {
   });
 
   it("barcodePng encodes code 128 as a PNG", async () => {
-    const png = await barcodePng("91246");
+    const png = await barcodePng("63508");
     expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
     expect(png.byteLength).toBeGreaterThan(100);
   });
@@ -192,9 +192,9 @@ describe("buildTravelerDefinition", () => {
 
   it("#318 prints five distinct order-load barcodes, including each continuation header and individual reprints", async () => {
     const { order } = await orderFixture();
-    await prisma.order.update({ where: { id: order.id }, data: { orderNumber: 91246 } });
+    await prisma.order.update({ where: { id: order.id }, data: { orderNumber: 63508 } });
     await asSystem(() => replaceLoads(order.id, [1, 2, 3, 4, 5].map(loadNumber => ({
-      loadNumber, qty: 900, weight: "12150.00",
+      loadNumber, qty: 860, weight: "10750.00",
     }))));
     const data = await asSystem(() => collectTravelerData(order.id));
     const defs = buildTravelerDefinitions(data);
@@ -202,14 +202,14 @@ describe("buildTravelerDefinition", () => {
     const artifactDir = process.env.TRAVELER_BARCODE_ARTIFACT_DIR;
     if (artifactDir) {
       mkdirSync(artifactDir, { recursive: true });
-      writeFileSync(path.join(artifactDir, "91246-five-loads.pdf"), (await asSystem(() => printTraveler(order.id))).pdf);
+      writeFileSync(path.join(artifactDir, "63508-five-loads.pdf"), (await asSystem(() => printTraveler(order.id))).pdf);
       const overflow = { ...data, sheets: data.sheets.slice(0, 2), steps: Array.from({ length: 25 }, (_, i) => ({
         ...data.steps[0], position: i + 1,
         instruction: "Hold at the specified temperature until the load equalizes. Record actual readings and transfer time before proceeding. ".repeat(3),
       })) };
-      writeFileSync(path.join(artifactDir, "91246-continuations.pdf"), await renderSheetGroups(buildTravelerDefinitions(overflow)));
+      writeFileSync(path.join(artifactDir, "63508-continuations.pdf"), await renderSheetGroups(buildTravelerDefinitions(overflow)));
     }
-    const payloads = ["91246-1", "91246-2", "91246-3", "91246-4", "91246-5"];
+    const payloads = ["63508-1", "63508-2", "63508-3", "63508-4", "63508-5"];
     for (const [index, payload] of payloads.entries()) {
       const expectedImage = `data:image/png;base64,${(await barcodePng(payload)).toString("base64")}`;
       expect(JSON.stringify(defs[index].content)).toContain(expectedImage);
@@ -245,22 +245,22 @@ describe("buildTravelerDefinition", () => {
   });
 
   it("mirrors the mockup's sections for the mockup-shaped order", async () => {
-    await asSystem(() => setSetting("company_name", "Example Heat Treating Alabama"));
-    await asSystem(() => setSetting("company_address", "1 Furnace Rd, Anniston, AL"));
-    await asSystem(() => setSetting("company_phone", "256-555-0101"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating Midland"));
+    await asSystem(() => setSetting("company_address", "1 Furnace Rd, Exampleton, ZZ"));
+    await asSystem(() => setSetting("company_phone", "202-555-0101"));
     const { order, customer } = await orderFixture();
-    await prisma.customer.update({ where: { id: customer.id }, data: { phone: "256-555-0142" } });
+    await prisma.customer.update({ where: { id: customer.id }, data: { phone: "202-555-0142" } });
     const def = buildTravelerDefinition(await asSystem(() => collectTravelerData(order.id)));
     const text = allText(def).join("\n");
 
     // Header: customer + received-from address, company block, order number, load, barcode.
     expect(text).toContain("Demo Castings Group");
     expect(text).toContain("200 Demo Drive");
-    expect(text).toContain("Anniston, AL 36206");
-    expect(text).toContain("Ph: 256-555-0142");
-    expect(text).toContain("PO: PO-91246");
-    expect(text).toContain("Example Heat Treating Alabama");
-    expect(text).toContain("256-555-0101");
+    expect(text).toContain("Exampleton, ZZ 00132");
+    expect(text).toContain("Ph: 202-555-0142");
+    expect(text).toContain("PO: PO-63508");
+    expect(text).toContain("Example Heat Treating Midland");
+    expect(text).toContain("202-555-0101");
     expect(text).toContain("Order Number");
     expect(text).toContain(String(order.orderNumber));
     expect(text).toContain("Load");
@@ -268,17 +268,17 @@ describe("buildTravelerDefinition", () => {
 
     // Part lines, order/load quantities, containers.
     expect(text).toContain("Part Quantity");
-    expect(text).toContain("DEMO-PL-2001 / U Bolt Rear Spr Plate / Machined");
-    expect(text).toContain("DEMO-RG-1001 / U Bolt Front Spr Plate / Machined");
+    expect(text).toContain("DEMO-PL-2001 / Pivot Arm Rear Bracket / Forged");
+    expect(text).toContain("DEMO-RG-1001 / Pivot Arm Front Bracket / Forged");
     expect(text).toContain("Order Quantity");
-    expect(text).toContain("4,500");
+    expect(text).toContain("4,300");
     expect(text).toContain("Drop Pan");
 
     // Process / Material / Process ID. The Process label prints; its VALUE is deliberately blank
     // in Phase 3 (owner ruling 2026-08-03, spec §3.9) — Phase 7's template designer owns the slot.
     expect(text).toContain("Process:");
     expect(text).toContain("Material:");
-    expect(text).toContain("Ductile Iron");
+    expect(text).toContain("4140 Steel");
     expect(text).toContain("Process ID:");
     expect(text).toContain("DEMO-PL-2001");
 
@@ -286,8 +286,8 @@ describe("buildTravelerDefinition", () => {
     expect(text).toContain("Key Characteristic Inspection(s):");
     expect(text).toContain("Hardness");
     expect(text).toContain("HBW");
-    expect(text).toContain("269");
-    expect(text).toContain("341");
+    expect(text).toContain("255");
+    expect(text).toContain("321");
     expect(text).toContain("Mag-Particle");
     expect(text).toContain("100%");
     expect(text).toContain("flange OD");
@@ -295,7 +295,7 @@ describe("buildTravelerDefinition", () => {
     // Process steps with the step's own parameter rows, units included, in row order.
     expect(text).toContain("PROCESS STEPS:");
     expect(text).toContain("Austemper");
-    expect(text).toContain("Pre-heat to 1100F for 1 hour minimum.");
+    expect(text).toContain("Preheat to 1000F for 30 minutes.");
     expect(text).toContain("Furnace Temp: 1650 °F");
     expect(text).toContain("Furnace Time: 2 hours");
     expect(text.indexOf("Furnace Temp")).toBeLessThan(text.indexOf("Furnace Time"));
@@ -318,18 +318,18 @@ describe("buildTravelerDefinition", () => {
     const { order } = await orderFixture();
     const data = await asSystem(() => collectTravelerData(order.id, 1));
     // Type, count, pieces and tare each, and nothing else: no scale gross, because nothing prints it.
-    expect(data.containers).toEqual([{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }]);
+    expect(data.containers).toEqual([{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }]);
     // No order weight rides on the payload: the builder adds the lines' weights up itself.
     expect(data).not.toHaveProperty("orderWeight");
 
     const rows = quantityRows(buildTravelerDefinition(data));
     expect(rows).toHaveLength(1);
     // The default column order: order_qty, load_qty, container, container_qty, tare_weight, gross_weight.
-    expect(cellTexts(rows[0][2])).toEqual(["Drop Pan", "320 pcs"]);
+    expect(cellTexts(rows[0][2])).toEqual(["Drop Pan", "480 pcs"]);
     expect(cellTexts(rows[0][3])).toEqual(["8"]);
-    expect(cellTexts(rows[0][4])).toEqual(["2,936 lb", "367 lb each"]); // 8 × 367
-    // 33,750 + 27,000, 8 × 367, and the two together
-    expect(cellTexts(rows[0][5])).toEqual(["Net 60,750 lb", "Tare 2,936 lb", "Gross 63,686 lb"]);
+    expect(cellTexts(rows[0][4])).toEqual(["2,808 lb", "351 lb each"]); // 8 × 351
+    // 32,500 + 21,250, 8 × 351, and the two together
+    expect(cellTexts(rows[0][5])).toEqual(["Net 53,750 lb", "Tare 2,808 lb", "Gross 56,558 lb"]);
   });
 
   // TR17 of the weights design's §13.3. The sheet's data carries no scale gross, so only an order
@@ -339,19 +339,19 @@ describe("buildTravelerDefinition", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: built.customer.id,
       lines: [
-        { partId: built.lead.id, qty: 2500, weight: "33750.00" },
-        { partId: built.rider.id, qty: 2000, weight: "27000.00" },
+        { partId: built.lead.id, qty: 2600, weight: "32500.00" },
+        { partId: built.rider.id, qty: 1700, weight: "21250.00" },
       ],
-      // Weighed at 65,000 lb. Calculated, the gross is 33,750 + 27,000 + 8 × 367 = 63,686.
-      containers: [{ typeId: built.containerType.id, count: 8, pieces: 320, tareEach: "367.00", scaleGross: "65000.00" }],
+      // Weighed at 58,000 lb. Calculated, the gross is 32,500 + 21,250 + 8 × 351 = 56,558.
+      containers: [{ typeId: built.containerType.id, count: 8, pieces: 480, tareEach: "351.00", scaleGross: "58000.00" }],
     }));
     const saved = await prisma.orderContainer.findFirstOrThrow({ where: { orderId: order.id } });
-    expect(saved.scaleGross?.toNumber()).toBe(65000);
+    expect(saved.scaleGross?.toNumber()).toBe(58000);
 
     const def = buildTravelerDefinition(await asSystem(() => collectTravelerData(order.id, 1)));
-    expect(cellTexts(quantityRows(def)[0][5])).toEqual(["Net 60,750 lb", "Tare 2,936 lb", "Gross 63,686 lb"]);
-    // Neither the scale gross nor the weighed net (65,000 less 2,936) is anywhere on the sheet.
-    expect(allText(def).filter((text) => /65,?000|62,?064/.test(text))).toEqual([]);
+    expect(cellTexts(quantityRows(def)[0][5])).toEqual(["Net 53,750 lb", "Tare 2,808 lb", "Gross 56,558 lb"]);
+    // Neither the scale gross nor the weighed net (58,000 less 2,808) is anywhere on the sheet.
+    expect(allText(def).filter((text) => /58,?000|55,?192/.test(text))).toEqual([]);
   });
 
   // Owner ruling 2026-08-03 (spec §3.9): the Process cell renders nothing in Phase 3. The locked
@@ -368,7 +368,7 @@ describe("buildTravelerDefinition", () => {
     expect(text).not.toContain("Rev ");
     // Nor the lead part's NAME as a stand-in — it belongs to the lines table, not to "Process:",
     // so it appears exactly once on the sheet.
-    expect(text.match(/U Bolt Rear Spr Plate/g)).toHaveLength(1);
+    expect(text.match(/Pivot Arm Rear Bracket/g)).toHaveLength(1);
   });
 
   // Owner ruling 2026-08-03 (spec §3.9c): the mockup's {Inspection Location.bmp} slot is Phase
@@ -384,15 +384,15 @@ describe("buildTravelerDefinition", () => {
   it("shows the LOCKED revision's steps even after the working revision changes", async () => {
     const { order, lead, step } = await orderFixture();
     const before = allText(buildTravelerDefinition(await asSystem(() => collectTravelerData(order.id)))).join("\n");
-    expect(before).toContain("Pre-heat to 1100F for 1 hour minimum.");
+    expect(before).toContain("Preheat to 1000F for 30 minutes.");
 
     // Cuts revision 2 off the locked revision 1; the order still quotes 1.
     const { revisionNumber } = await asSystem(() =>
-      saveProcessEdit(lead.id, setInstruction(step.id, "Pre-heat to 1400F — CHANGED.")));
+      saveProcessEdit(lead.id, setInstruction(step.id, "Preheat to 1300F — CHANGED.")));
     expect(revisionNumber).toBe(2);
 
     const after = allText(buildTravelerDefinition(await asSystem(() => collectTravelerData(order.id)))).join("\n");
-    expect(after).toContain("Pre-heat to 1100F for 1 hour minimum.");
+    expect(after).toContain("Preheat to 1000F for 30 minutes.");
     expect(after).not.toContain("CHANGED");
   });
 
@@ -400,16 +400,18 @@ describe("buildTravelerDefinition", () => {
     const { order } = await orderFixture();
     const all = await asSystem(() => collectTravelerData(order.id));
     expect(all.sheets).toHaveLength(14);
-    expect(all.sheets[0]).toMatchObject({ loadNumber: 1, loadQty: 336 });
-    expect(all.sheets[13]).toMatchObject({ loadNumber: 14, loadQty: 132 });
+    expect(all.sheets[0]).toMatchObject({ loadNumber: 1, loadQty: 320 });
+    expect(all.sheets[13]).toMatchObject({ loadNumber: 14, loadQty: 140 });
 
     const single = await asSystem(() => collectTravelerData(order.id, 14));
     expect(single.sheets).toHaveLength(1);
-    expect(single.sheets[0]).toMatchObject({ loadNumber: 14, loadQty: 132 });
+    expect(single.sheets[0]).toMatchObject({ loadNumber: 14, loadQty: 140 });
 
-    const text = allText(buildTravelerDefinition(single)).join("\n");
-    expect(text).toContain("132");
-    expect(text).not.toContain("336");
+    const texts = allText(buildTravelerDefinition(single));
+    const text = texts.join("\n");
+    // A whole cell: the material "4140 Steel" holds "140" too.
+    expect(texts).toContain("140");
+    expect(text).not.toContain("320");
     // The load's own weight rides under its piece count.
     expect(text).toContain(`${single.sheets[0].loadWeight!.toLocaleString("en-US")} lb`);
   });
@@ -633,7 +635,7 @@ describe("printTraveler", () => {
       // shape replaceLoads' own two-phase `applyLoads` rewrite produces (order-loads.ts) —
       // committed only when this transaction commits, right below.
       const loads = await tx.load.findMany({ where: { orderId: order.id }, orderBy: { loadNumber: "asc" } });
-      await tx.load.update({ where: { id: loads[0].id }, data: { qty: 4500, weight: "60750.00" } });
+      await tx.load.update({ where: { id: loads[0].id }, data: { qty: 4300, weight: "53750.00" } });
       await tx.load.deleteMany({ where: { id: { in: loads.slice(1).map((l) => l.id) } } });
     }, { timeout: 20000 });
 
@@ -668,7 +670,7 @@ describe("printTraveler", () => {
     // then be judged against figures no paper carries.
     const [stored] = await listDocuments(order.id);
     expect(parseTravelerPrintRecord(stored.travelerPrintRecord)?.loads)
-      .toStrictEqual([{ loadNumber: 1, qty: 4500, weightCents: 6075000 }]);
+      .toStrictEqual([{ loadNumber: 1, qty: 4300, weightCents: 5375000 }]);
   });
 
   // The opposite ordering: the (simulated) print's claim wins the race — it reaches the row
@@ -698,7 +700,7 @@ describe("printTraveler", () => {
     }, { timeout: 20000 });
 
     await claimed;
-    const replaceCall = asSystem(() => replaceLoads(order.id, [{ loadNumber: 1, qty: 4500, weight: "60750.00" }]));
+    const replaceCall = asSystem(() => replaceLoads(order.id, [{ loadNumber: 1, qty: 4300, weight: "53750.00" }]));
 
     const TIMED_OUT = Symbol("timed out");
     const raceResult = await Promise.race([
@@ -713,7 +715,7 @@ describe("printTraveler", () => {
 
     // The edit landed, but only after the print's own archive was already committed.
     expect(afterEdit.loads).toHaveLength(1);
-    expect(afterEdit.loads[0]).toMatchObject({ qty: 4500, weight: 60750 });
+    expect(afterEdit.loads[0]).toMatchObject({ qty: 4300, weight: 53750 });
 
     // ...and the archived traveler is untouched — still exactly the pre-edit snapshot.
     const docs = await listDocuments(order.id);
@@ -737,8 +739,8 @@ describe("printTraveler", () => {
 
     // Fourteen auto-split loads collapsed to two by hand — a legal post-print edit.
     await asSystem(() => replaceLoads(order.id, [
-      { loadNumber: 1, qty: 2500, weight: "33750.00" },
-      { loadNumber: 2, qty: 2000, weight: "27000.00" },
+      { loadNumber: 1, qty: 2600, weight: "32500.00" },
+      { loadNumber: 2, qty: 1700, weight: "21250.00" },
     ]));
 
     const second = await asSystem(() => printTraveler(order.id));
@@ -883,10 +885,10 @@ describe("collectTravelerData carries the order's PO (#518)", () => {
   beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
 
   it("reads Order.poNumber as the order holds it now, never the customer's default PO", async () => {
-    // The fixture's customer has no default PO, so only the order's own PO can answer "PO-91246".
+    // The fixture's customer has no default PO, so only the order's own PO can answer "PO-63508".
     // That an order with no PO does not fall back to its customer's is held by the edge case below.
     const { order } = await orderFixture();
-    expect((await asSystem(() => collectTravelerData(order.id))).poNumber).toBe("PO-91246");
+    expect((await asSystem(() => collectTravelerData(order.id))).poNumber).toBe("PO-63508");
 
     // A PO changed after the order was saved is what the next read carries.
     await prisma.order.update({ where: { id: order.id }, data: { poNumber: "ADSE-3335" } });

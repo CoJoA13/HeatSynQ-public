@@ -48,7 +48,7 @@ export async function makeBillTo(customerId: string, opts: { name?: string; stre
   await asSystem(() => prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: opts.name ?? "", street: opts.street ?? "700 Demo Drive",
-      city: "Chicago", state: "IL", zip: "12345", isDefault: true,
+      city: "Quoteville", state: "ZZ", zip: "00412", isDefault: true,
     },
   }));
 }
@@ -57,7 +57,7 @@ export async function makeBillTo(customerId: string, opts: { name?: string; stre
 export async function makeQuotedBy(): Promise<User> {
   seq += 1;
   return asSystem(() => prisma.user.create({
-    data: { username: `qcsales${seq}`, displayName: "Mr. Johnathen Smith", passwordHash: "x", title: "V.P. Sales" },
+    data: { username: `qcsales${seq}`, displayName: "Morgan Example", passwordHash: "x", title: "Sales Manager" },
   }));
 }
 
@@ -73,21 +73,21 @@ export async function quoteFor(
   customer: Customer, opts: { lines?: number; prices?: 1 | 2 } = {},
 ): Promise<{ id: string; quoteNumber: number }> {
   const quotedBy = await makeQuotedBy();
-  const each = await makeStepCode("Bake");
+  const each = await makeStepCode("Stress Relieve");
   const lb = opts.prices === 2 ? await makeStepCode("Temper") : null;
   const prices = [
-    { processStepCodeId: each.id, setupCharge: "2.00", unitPrice: "0.1500", minimumCharge: "100.00", pricePer: "EACH" },
+    { processStepCodeId: each.id, setupCharge: "5.00", unitPrice: "0.2000", minimumCharge: "120.00", pricePer: "EACH" },
     ...(lb === null ? [] : [{
       processStepCodeId: lb.id, unitPrice: "0.0800", pricePer: "LB",
       breaks: [{ threshold: "1000", price: "0.0700" }, { threshold: "5000", price: "0.0600" }],
     }]),
   ];
   const lines = Array.from({ length: opts.lines ?? 1 }, (_, i) => ({
-    partNumberText: `P-${String(i + 1).padStart(4, "0")}`, partNameText: "Customer part name",
-    materialText: "Customer Material", eachWeight: "10", quotedQty: 100, prices,
+    partNumberText: `P-${String(i + 1).padStart(4, "0")}`, partNameText: "Sample bracket",
+    materialText: "1018 Steel", eachWeight: "12", quotedQty: 80, prices,
   }));
   const quote = await asSystem(() => createQuote({
-    customerId: customer.id, quotedById: quotedBy.id, rfqNumber: "12345", notes: "Our terms are net 30", lines,
+    customerId: customer.id, quotedById: quotedBy.id, rfqNumber: "48213", notes: "Payment terms: net 30 days.", lines,
   }));
   return { id: quote.id, quoteNumber: quote.quoteNumber };
 }

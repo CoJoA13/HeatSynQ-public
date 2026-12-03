@@ -8,7 +8,8 @@ export const PRICE_PER_LABELS: Record<PricePerValue, string> = {
 export const PART_FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "CHECKBOX"] as const;
 export type PartFieldTypeValue = (typeof PART_FIELD_TYPES)[number];
 
-/** Column order for spreadsheet paste (Task 9), and the header hint above the paste box.
+/** Column order for spreadsheet paste (Task 9), as the schema keys them; the hint above the paste
+ *  box and the too-many-columns sentence name them by `PART_PASTE_LABELS` (`part-boxes.ts`).
  *  Pricing is deliberately absent: Phase 5A moved it off `Part` onto `PartPrice` rows keyed by
  *  process step code, edited on their own grid and NOT part of the parts paste contract
  *  (P5A design spec §4.1). `processName` (Phase 7 Task 15) sits right after `description`, the

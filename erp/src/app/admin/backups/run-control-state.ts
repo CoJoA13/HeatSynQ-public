@@ -49,7 +49,7 @@ export function runControlState(
 }
 
 /**
- * The line under the archive table's heading, when it shows one (#706): "Checking archives…" until
+ * The line under the archive table's heading, when it shows one (#706): "Loading…" until
  * the first view request SETTLES, and the empty-folder sentence once a view lists no archive.
  *
  * Opening the page verifies every archive whose cached verdict has expired (a full `gzip -t` each,
@@ -58,7 +58,7 @@ export function runControlState(
  * above: a refused or failed view leaves `view` null for good, and the line would read as loading
  * forever (#123). Settled with no view, the table says nothing; the refusal or error says why.
  */
-export const CHECKING_ARCHIVES = "Checking archives…";
+export const CHECKING_ARCHIVES = "Loading…"; // ruling 7: one word while a read is out
 export const NO_ARCHIVES = "No backup archives in this folder yet.";
 export function archiveTableNote(viewSettled: boolean, archiveCount: number | null): string | null {
   if (!viewSettled) return CHECKING_ARCHIVES;

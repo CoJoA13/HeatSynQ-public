@@ -171,7 +171,7 @@ describe("remaining bulk projections", () => {
     const b = shipmentLinesBaseline(s, "so-1");
     expect(shipmentContainersBaseline(s, "so-1").rows).toEqual([
       { id: "sc-1", fields: { orderContainerId: "oc-1", count: "2", tareEach: "42.5" } },
-      { id: "sc-2", fields: { orderContainerId: "oc-2", count: "1", tareEach: "310" } },
+      { id: "sc-2", fields: { orderContainerId: "oc-2", count: "1", tareEach: "295" } },
     ]);
     expect(shipmentSerialsBaseline(s, "so-1").rows).toEqual([
       { id: "ss-1", fields: { orderSerialId: "os-1", printOnShipper: "true" } },
@@ -252,7 +252,7 @@ describe("remaining bulk projections", () => {
       surchargeId: "sur-1", orderChargeId: "charge-1", glAccountId: "gl-1", partNumber: "P-10", partName: "Shaft", partDescription: "Turned shaft",
       description: "Hardening", glAccountName: "Sales", qty: "10", weight: "20", eachWeight: "2", pricePer: "POUND", unitPrice: "3.5",
       setupCharge: "4", minimumCharge: "25", breakThreshold: "8", minimumApplied: "false", rate: "0.05", priceSource: "QUOTE",
-      sourceQuoteNumber: "1006", needsPrice: "true", wordsChosen: "true", amount: "70",
+      sourceQuoteNumber: "2418", needsPrice: "true", wordsChosen: "true", amount: "70",
     } });
     // #587: the CHARGE row's mark reads "false", so the field is the line's own, never a constant.
     expect(b.rows[1].fields.wordsChosen).toBe("false");
@@ -366,7 +366,7 @@ describe("remaining bulk projections", () => {
     const values = inv.preview(emptyBulkDraft(), invoiceLinesBaseline(invoiceFixture()));
     expect(values).toContainEqual({ label: "Row 1 description", value: "Hardening" });
     expect(values.some(v => ["il-1", "il-parent", "ol-1", "step-1", "sur-1", "charge-1", "gl-1"].includes(v.value))).toBe(false);
-    expect(values).toContainEqual({ label: "Row 1 source quote number", value: "1006" });
+    expect(values).toContainEqual({ label: "Row 1 source quote number", value: "2418" });
     // #587: the mark is a hidden round-trip field, like the ids: a retained draft's preview names
     // what the operator typed (the words themselves, above), never a "words chosen" flag.
     expect(values.filter(v => v.label.endsWith(" words chosen"))).toEqual([]);
@@ -429,7 +429,7 @@ describe("a shipment's Containers grid: tare each in its recovery", () => {
     const draft = { ...emptyBulkDraft<Row>(), edits: new Map([["sc-1", { tareEach: " 40.25 " }]]) };
     expect(containers().preview(draft, baseline)).toEqual([
       { label: "Row 1 order container", value: "Box · B-10" }, { label: "Row 1 count", value: "2" }, { label: "Row 1 tare each", value: " 40.25 " },
-      { label: "Row 2 order container", value: "Drum · D-20" }, { label: "Row 2 count", value: "1" }, { label: "Row 2 tare each", value: "310" },
+      { label: "Row 2 order container", value: "Drum · D-20" }, { label: "Row 2 count", value: "1" }, { label: "Row 2 tare each", value: "295" },
     ]);
   });
 

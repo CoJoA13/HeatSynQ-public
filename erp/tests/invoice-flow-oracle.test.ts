@@ -36,8 +36,8 @@ const withLogo = (placement: LogoPlacement) => configWith((c) => { c.logo = { pl
 
 const credit = (): InvoicePdfData => sampleInvoice({
   title: "Credit", documentNumber: "1000",
-  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: -937.44, partIndex: 0 }],
-  subtotal: -937.44, surchargeRows: [{ description: "EnergySur", amount: -37.5 }], total: -974.94,
+  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: -955.92, partIndex: 0 }],
+  subtotal: -955.92, surchargeRows: [{ description: "EnergyFee", amount: -38.24 }], total: -994.16,
 });
 const PART_B = { qty: 50, partNumber: "DEMO-9002-000", partName: "SPRING SEAT", partDescription: "", eachWeight: 3.2, totalWeight: 160 };
 const op = (description: string, partIndex: number | null, unitPrice: number) =>
@@ -49,22 +49,22 @@ const grouped = (): InvoicePdfData => sampleInvoice({
   subtotal: 100, surchargeRows: [], total: 100,
 });
 const PROCESS = "Austemper, Stress Relieve, Neutral Harden, Temper, Gas Nitride, Carburize, Anneal, Normalize";
-const LONG_PO = "PO 24115 RELEASE ".repeat(12).slice(0, 200);
+const LONG_PO = "PO 60418 RELEASE ".repeat(12).slice(0, 200);
 /** Every price detail and every totals row: a quoted operation with its unit price, minimum and
  *  setup; a needs-price operation; two charges, a certification, freight and tax, over two parts. */
 const rich = (): InvoicePdfData => sampleInvoice({
   parts: [sampleInvoice().parts[0], PART_B],
   priceRows: [
-    { description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: 75, sourceQuoteNumber: 4108, amount: 1012.44, partIndex: 0 },
+    { description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: 75, sourceQuoteNumber: 6230, amount: 1030.92, partIndex: 0 },
     { description: "Temper", pricePerLabel: "Lb", unitPrice: null, minimumCharge: null, setupCharge: null, sourceQuoteNumber: null, amount: 0, partIndex: 1 },
   ],
-  subtotal: 1012.44,
-  surchargeRows: [{ description: "EnergySur", amount: 37.5 }],
+  subtotal: 1030.92,
+  surchargeRows: [{ description: "EnergyFee", amount: 38.24 }],
   chargeRows: [{ description: "Expedite", amount: 50 }, { description: "Packaging", amount: 25.25 }],
   certRow: { description: "Certification", amount: 15 },
   freightRow: { description: "Freight", amount: 120 },
   taxRow: { description: "Sales Tax", amount: 81.23 },
-  total: 1341.42,
+  total: 1360.64,
 });
 /** A typed label on every identity line and the Remit To box, the order strip's fields and its
  *  heading, the totals' two labelled rows and the footer's two labelled cells. */

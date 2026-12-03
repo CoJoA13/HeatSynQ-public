@@ -76,12 +76,12 @@ const assessed = (): StatementData => sampleStatement({ financeCharge: 12.34 });
  *  Total Due: negative money in the open items' Original and Open, the aging's buckets and the total. */
 const negatives = (): StatementData => sampleStatement({
   openItems: [
-    { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 100 },
+    { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 100 },
     { documentNumber: "1000", date: "2026-07-19", dueDate: null, kind: "CREDIT", original: -200, open: -200 },
-    { documentNumber: "CHK 4471", date: "2026-07-25", dueDate: null, kind: "PAYMENT", original: -1234.5, open: -1234.5 },
+    { documentNumber: "CHK 5502", date: "2026-07-25", dueDate: null, kind: "PAYMENT", original: -1234.5, open: -1234.5 },
   ],
   aging: {
-    customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Columbus LLC",
+    customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Eastside LLC",
     current: -50, d1_30: 0, d31_60: 100, d61_90: 0, d90_plus: 0, unapplied: 1434.5, net: -1384.5,
   },
   financeCharge: null,
@@ -234,11 +234,11 @@ const CASES: Record<string, () => Case> = {
   "an R14 bill-to": () => ({
     data: sampleStatement({ customer: { ...sampleStatement().customer, billTo: ["Accounts Payable", ...sampleStatement().customer.billTo] } }),
   }),
-  "a one-line bill-to": () => ({ data: sampleStatement({ customer: { ...sampleStatement().customer, billTo: ["Demo Foundry - Columbus LLC"] } }) }),
+  "a one-line bill-to": () => ({ data: sampleStatement({ customer: { ...sampleStatement().customer, billTo: ["Demo Foundry - Eastside LLC"] } }) }),
   "a four-line company address": () => ({
     data: sampleStatement({
-      company: { ...sampleStatement().company, address: "Building 4\n100 Example Way\nSuite 200\nAnniston AL 36207" },
-      remitTo: { ...sampleStatement().remitTo, lines: ["Building 4", "100 Example Way", "Suite 200", "Anniston AL 36207"] },
+      company: { ...sampleStatement().company, address: "Building 4\n100 Example Way\nSuite 200\nExampleton ZZ 00112" },
+      remitTo: { ...sampleStatement().remitTo, lines: ["Building 4", "100 Example Way", "Suite 200", "Exampleton ZZ 00112"] },
     }),
   }),
   ...Object.fromEntries(NEGATIVE.map((style) => [`a credit and an on-account payment under ${style}`, (): Case => ({
@@ -248,7 +248,7 @@ const CASES: Record<string, () => Case> = {
     data: sampleStatement({
       customer: {
         ...sampleStatement().customer,
-        name: "Demo Foundry and Precision Forging Holdings of Columbus Georgia - Eastern Division Receiving Dock LLC",
+        name: "Demo Foundry and Precision Forging Holdings of Eastside Example - Eastern Division Receiving Dock LLC",
       },
     }),
   }),

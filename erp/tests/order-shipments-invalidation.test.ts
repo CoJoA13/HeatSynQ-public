@@ -210,10 +210,10 @@ describe("ShipmentsSection: the two effects", () => {
   it("a failed read reports its message and replaces no rows", async () => {
     const { effect, requests, rows, errors, loadedFor } = reader();
     effect();
-    requests[0].answer.reject(new Error("Requires shipping.view"));
+    requests[0].answer.reject(new Error("Requires the Shipping view permission."));
     await settle();
     expect(rows).toEqual([]);
-    expect(errors).toEqual(["Requires shipping.view"]);
+    expect(errors).toEqual(["Requires the Shipping view permission."]);
     expect(loadedFor).toEqual([]);
   });
 

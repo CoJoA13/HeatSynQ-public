@@ -9,6 +9,14 @@ describe("New shipment's box ids", () => {
     expect(shipmentContainerBoxId("o1", 1, "tareEach")).toBe("shipment-o1-container-1-tareEach");
     expect(new Set(Object.values(SHIPMENT_BOX)).size).toBe(Object.values(SHIPMENT_BOX).length);
   });
+  // Ruling 17 (T31 to T37): the six header texts are refused by the form, so each has a box to
+  // jump to and mark. The ids are spelled out: the page's inputs and the tabs leaf read them.
+  it("names the six header text boxes", () => {
+    expect({ route: SHIPMENT_BOX.route, comments: SHIPMENT_BOX.comments, freightClass: SHIPMENT_BOX.freightClass,
+      freightDescription: SHIPMENT_BOX.freightDescription, proNumber: SHIPMENT_BOX.proNumber, scacCode: SHIPMENT_BOX.scacCode }).toEqual({
+      route: "shipment-route", comments: "shipment-comments", freightClass: "shipment-freight-class",
+      freightDescription: "shipment-freight-description", proNumber: "shipment-pro-number", scacCode: "shipment-scac" });
+  });
 });
 
 describe("shipmentServerRefusalBox", () => {
@@ -22,6 +30,14 @@ describe("shipmentServerRefusalBox", () => {
     expect(shipmentServerRefusalBox("freightAmount: cannot be negative.", orders)).toBe(SHIPMENT_BOX.freightAmount);
     expect(shipmentServerRefusalBox("packageCount: Too small", orders)).toBe(SHIPMENT_BOX.packageCount);
     expect(shipmentServerRefusalBox("shipDate: Invalid input", orders)).toBe(SHIPMENT_BOX.shipDate);
+    // A header text's path names its box too (ruling 17): the form refuses these first, so the
+    // server's sentence is reached only by a request the form did not check.
+    expect(shipmentServerRefusalBox("route: Too big: expected string to have <=200 characters", orders)).toBe(SHIPMENT_BOX.route);
+    expect(shipmentServerRefusalBox("comments: Too big: expected string to have <=4000 characters", orders)).toBe(SHIPMENT_BOX.comments);
+    expect(shipmentServerRefusalBox("freightClass: Too big: expected string to have <=30 characters", orders)).toBe(SHIPMENT_BOX.freightClass);
+    expect(shipmentServerRefusalBox("freightDescription: Too big: expected string to have <=200 characters", orders)).toBe(SHIPMENT_BOX.freightDescription);
+    expect(shipmentServerRefusalBox("proNumber: Too big: expected string to have <=30 characters", orders)).toBe(SHIPMENT_BOX.proNumber);
+    expect(shipmentServerRefusalBox("scacCode: Too big: expected string to have <=30 characters", orders)).toBe(SHIPMENT_BOX.scacCode);
   });
 
   it("routes the credit-hold reason's own sentence to the reason box", () => {
@@ -38,6 +54,9 @@ describe("shipmentServerRefusalBox", () => {
       "orders.0.serials.0.printOnShipper: Invalid input",
       "carrierId: Invalid input",
       "Line orders.0.lines.0.weight: cannot be negative.",
+      // T-43 (ruling 17): a numbering setting at its limit names no box, in its new words or its old.
+      "Next packing list has reached its maximum value (2,147,483,647). An administrator must reset it in Settings.",
+      '"shipper_number_next" has reached its maximum value (2147483647) — an administrator must reset it in Settings',
     ]) expect(shipmentServerRefusalBox(message, orders)).toBeNull();
   });
 });

@@ -105,13 +105,13 @@ describe("UserSignatureControl — the helper is actually wired into the render"
     });
 
     it("stays disabled-with-a-reason where the gate refuses — presence and permission are different questions", () => {
-      const blocked: Gate = { allowed: false, disabled: true, title: "Requires manage_users" };
+      const blocked: Gate = { allowed: false, disabled: true, title: "Requires the \"manage users\" special action." };
       const html = renderToStaticMarkup(
         <UserSignatureControl userId="u1" hasSignature signatureRev={42} gate={blocked}
           onSignatureChange={noop} />,
       );
       expect(html).toContain(">Clear<");
-      expect(html).toContain("Requires manage_users");
+      expect(html).toContain("Requires the &quot;manage users&quot; special action.");
       expect(html).toContain("disabled");
     });
   });

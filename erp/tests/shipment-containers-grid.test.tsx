@@ -83,9 +83,9 @@ describe("the Containers grid: what it draws", () => {
   });
 
   it("draws each row's type, its Cust Cont Id or a dash, its two boxes by name with their text, its tare total and Remove", () => {
-    expect(bodyRows(view([row(), row({ key: "new-1", isNew: true, orderContainerId: "oc-2", count: "14", tareEach: "310" })]))).toEqual([
+    expect(bodyRows(view([row(), row({ key: "new-1", isNew: true, orderContainerId: "oc-2", count: "14", tareEach: "295" })]))).toEqual([
       ["Steel Basket", "BIN-0007", "Container 1 count=3", "Container 1 tare each=42.5", "127.50", "Remove"],
-      ["Bin", "—", "Container 2 count=14", "Container 2 tare each=310", "4,340.00", "Remove"],
+      ["Bin", "—", "Container 2 count=14", "Container 2 tare each=295", "4,130.00", "Remove"],
     ]);
   });
 
@@ -156,19 +156,20 @@ describe("a row that is added takes the order row's tare each", () => {
   }
   const CANDIDATES: ContainerCandidate[] = [
     { id: "oc-1", typeName: "Steel Basket", customerContainerId: "BIN-0007", count: 3, tareEach: 42.5 },
-    { id: "oc-2", typeName: "Bin", customerContainerId: "", count: 14, tareEach: 310 },
+    { id: "oc-2", typeName: "Bin", customerContainerId: "", count: 14, tareEach: 295 },
     { id: "oc-3", typeName: "Skid", customerContainerId: "", count: 2, tareEach: null },
   ];
   /** What the view's Add functions read by name, with the rows they hand up collected. */
   function grid(pick: string) {
     const added: unknown[] = [];
-    return { added, names: { candidates: CANDIDATES, pick, prefillContainerRow, setPick: () => {}, onAddRows: (rows: unknown) => { added.push(rows); } } };
+    return { added, names: { candidates: CANDIDATES, pick, prefillContainerRow, setPick: () => {}, onAddRows: (rows: unknown) => { added.push(rows); },
+      rowsNow: { current: [] }, focusAddedRowOnceKnown: () => () => {}, newRowKey: () => null } };
   }
 
   it("Add puts the picked order row on the grid with its number of containers and its tare each", () => {
     const { added, names } = grid("oc-2");
     lifted("addPicked", names)();
-    expect(added).toEqual([[{ orderContainerId: "oc-2", count: "14", tareEach: "310" }]]);
+    expect(added).toEqual([[{ orderContainerId: "oc-2", count: "14", tareEach: "295" }]]);
   });
 
   it("Add all remaining puts every offered order row on the grid, one with no tare each as an empty box", () => {
@@ -176,7 +177,7 @@ describe("a row that is added takes the order row's tare each", () => {
     lifted("addAllRemaining", names)();
     expect(added).toEqual([[
       { orderContainerId: "oc-1", count: "3", tareEach: "42.5" },
-      { orderContainerId: "oc-2", count: "14", tareEach: "310" },
+      { orderContainerId: "oc-2", count: "14", tareEach: "295" },
       { orderContainerId: "oc-3", count: "2", tareEach: "" },
     ]]);
   });

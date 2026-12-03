@@ -11,7 +11,8 @@
 // state bailout and not a re-render.
 
 import { decimalRefusal, spelledDecimal } from "./decimal-entry";
-import { LINE_NET_WEIGHT } from "./order-boxes";
+import { LINE_NET_WEIGHT, LINE_QUANTITY } from "./order-boxes";
+import { wholeNumberSentence } from "./whole-number-entry";
 
 export type LineField = "qty" | "weight";
 
@@ -150,13 +151,19 @@ export function sameSentValue(sent: string, other: string): boolean {
   return x !== null && y !== null && x.value === y.value;
 }
 
-/** The client-side refusal for this text, or null. A quantity is a whole number of at least 1. A
- *  weight is the Line Net weight box's one rule (`LINE_NET_WEIGHT`, `decimalRefusal`): a blank box
- *  is refused as zero is, and the sentence names the box by its label, `<line>, Net weight (lb)`. */
+/** The client-side refusal for this text, or null. A quantity is a whole number within
+ *  `LINE_QUANTITY`'s bounds, the server's own (`LINE_QTY`, order-internals.ts): the floor as before
+ *  and, since ruling 17 (T7), the ceiling, which used to come back from the server as its schema
+ *  path. The reading is this box's own, as it was (`Number`, so `40.0` and `1e7` are whole numbers
+ *  here); the sentence is the box's existing one with both bounds, `<line>: quantity must be a
+ *  whole number from 1 to 10,000,000.` A weight is the Line Net weight box's one rule
+ *  (`LINE_NET_WEIGHT`, `decimalRefusal`): a blank box is refused as zero is, and the sentence names
+ *  the box by its label, `<line>, Net weight (lb)`. */
 export function checkLineField(field: LineField, text: string, label: string): string | null {
   const value = Number(text.trim());
   if (field === "qty") {
-    return Number.isInteger(value) && value >= 1 ? null : `${label}: quantity must be a whole number of at least 1.`;
+    return Number.isInteger(value) && value >= LINE_QUANTITY.min && value <= LINE_QUANTITY.max
+      ? null : wholeNumberSentence(LINE_QUANTITY, label);
   }
   return decimalRefusal(`${label}, ${LINE_NET_WEIGHT.label}`, text, LINE_NET_WEIGHT.box, { required: true });
 }

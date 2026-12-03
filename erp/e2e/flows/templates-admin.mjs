@@ -82,7 +82,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { login } from "../lib/auth.mjs";
 import { assertRailReachableOnShortWindow, railHeadings } from "../lib/rail.mjs";
-import { assertNeverVisible, pickCombobox, pickComboboxOption, waitForValue } from "../lib/ui.mjs";
+import { assertNeverVisible, pickCombobox, pickComboboxOption, waitForTitle, waitForValue } from "../lib/ui.mjs";
 import { printedImages, printedPages, printedRuns, storedPdf } from "../lib/printed-page.mjs";
 import { pageCount } from "../../tests/helpers/pdf.ts";
 import { openRecordTab } from "../lib/record-tabs.mjs";
@@ -334,6 +334,24 @@ export async function run(page, shot, ctx) {
   await page.getByRole("combobox", { name: "Logo placement" }).selectOption("header-left");
   await shot("editor-panels-exercised-logo-uploaded");
 
+  // --- Ruling 17 (T-166): a type size outside 4 to 72 closes Save draft at once, by the box's
+  // name, and is named under the box once the box is left. Back in bounds, the line goes. ---
+  const bodySize = page.getByLabel("Body (pt)", { exact: true });
+  const bodySizeWas = await bodySize.inputValue();
+  const bodySizeSentence = "Body (pt) must be a number from 4 to 72.";
+  const bodySizeLine = page.getByRole("alert").filter({ hasText: bodySizeSentence });
+  const saveDraftTitle = () => page.getByRole("button", { name: "Save draft", exact: true }).getAttribute("title");
+  await bodySize.fill("120");
+  assert.equal(await saveDraftTitle(), bodySizeSentence, "Save draft is closed by the size, at once");
+  assert.equal(await bodySizeLine.count(), 0, "the line under the box waits while the cursor is in it");
+  await bodySize.blur();
+  await bodySizeLine.waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).isDisabled(), true, "Save draft stays closed");
+  await shot("editor-size-out-of-bounds");
+  await bodySize.fill(bodySizeWas);
+  await bodySizeLine.waitFor({ state: "hidden" });
+  assert.notEqual(await saveDraftTitle(), bodySizeSentence, "a size back in bounds no longer closes Save draft");
+
   // --- #991: a table whose headings pass the page is warned about, never refused ---
   // Type 150pt into the quantities table's Order quantity column. Its columns and their padding then
   // take 530pt and the flexible Container column keeps 34pt, under the 34.8pt its heading needs: the
@@ -444,6 +462,18 @@ export async function run(page, shot, ctx) {
   await page.locator("span", { hasText: /^Saved$/ }).waitFor({ state: "visible" });
   await shot("editor-conflict-overwrite-saved");
   // The template — logo bytes and the now-saved config — is reaped by name in teardown.
+
+  // --- Discard beside Save draft (the 2026-11-26 review's "Three more answers", row 2): it shows
+  // only over unsaved work and puts the draft back as last saved, sending nothing. ---
+  const discardTemplate = page.getByRole("button", { name: "Discard changes to template", exact: true });
+  assert.equal(await discardTemplate.count(), 0, "no Discard over a saved draft");
+  await orderQtyWidth.fill("60");
+  await discardTemplate.waitFor({ state: "visible" });
+  await discardTemplate.click();
+  await discardTemplate.waitFor({ state: "hidden" });
+  assert.equal(await orderQtyWidth.inputValue(), "", "Discard put back the saved, empty Order quantity width");
+  assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).isDisabled(), true,
+    "after Discard there is nothing to save");
 
   // --- An order of the fixture customer (PR C of #926, ruling C3), entered through New order ---
   // The Preview picker and the canvas below need an order this run owns: a focused run has no other,
@@ -2230,10 +2260,8 @@ export async function run(page, shot, ctx) {
   // §5.16: every mutating control is disabled with a tooltip naming the missing permission.
   const createBtn = page.getByRole("button", { name: "Create template" });
   await assert.equal(await createBtn.isDisabled(), true, "Create is disabled for a view-only user");
-  await assert.equal(
-    await createBtn.getAttribute("title"), "Requires templates.create",
-    "the disabled Create names the missing permission",
-  );
+  // Ruling 13: the title reads Loading… until the page's permission read lands, then the denial.
+  await waitForTitle(createBtn, "Requires the Templates create permission.", "the disabled Create names the missing permission");
   // The list still renders fully for a viewer — this is the disabled-with-reason path, not denied.
   // Wait for the async list before counting (same reason as the admin section above).
   await page.locator('li [aria-label="default"]').first().waitFor({ state: "visible" });

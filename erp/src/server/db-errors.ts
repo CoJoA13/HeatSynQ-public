@@ -1,7 +1,14 @@
 import { Prisma } from "../../prisma/generated/prisma/client";
 import { HttpError } from "./errors";
 
-export type DbErrorOpts = { entity: string; conflictField?: string };
+/**
+ * `duplicate` is a record's own whole sentence for a unique violation, for a record whose approved
+ * sentence the generic form below cannot build (the eleven pick lists: an article, the list's own
+ * capitals, the column's label, a plural; owner ruling 17 of the 2026-11-26 screen review). It is
+ * read by the P2002 branch alone, and ahead of `conflictField`. A caller that passes none keeps the
+ * generic sentence byte for byte.
+ */
+export type DbErrorOpts = { entity: string; conflictField?: string; duplicate?: string };
 
 /** The driver-adapter meta shape (#40): every read below is `unknown`-typed and narrowed, the
  *  `isRawRetryableFailure` style, because the adapter omits `constraint` entirely when Postgres
@@ -270,10 +277,42 @@ function violatedCheckConstraint(err: Prisma.PrismaClientKnownRequestError): str
   return Object.keys(CHECK_MESSAGES).find((name) => text.includes(name)) ?? null;
 }
 
+/**
+ * The conflict sentence's word for a record whose service name is not the word its screens use
+ * (R6 of the 2026-11-26 screen review's wording; owner 2026-11-27, the first three), or loses its
+ * spacing or its capitals when lower-cased (the last four: the choice the owner delegated on
+ * 2026-11-28, WORDING.md). Keyed by the name a service passes as `entity`, lower-cased. A name
+ * with no word here keeps the form it always had, that name lower-cased, byte for byte (`that
+ * order` and `that invoice` are pinned by the pages' tests; `that terms` and `that billing
+ * settings` stay too, since a word would not mend them).
+ *
+ * The conflict sentence alone reads this. The duplicate and the not-found sentences below are
+ * built from the same name and are not this row's: they keep the service's own word.
+ *
+ * Adding a word is the owner's call, not a tidy-up: tests/db-errors.test.ts lists every name a
+ * service passes with the word it reads today.
+ */
+const CONFLICT_RECORD_WORDS: Record<string, string> = {
+  shipper: "shipment",
+  cert: "certification",
+  receiptbatch: "receipt batch",
+  updatehold: "update hold",
+  "gl export": "GL export",
+  "gl export readiness": "GL export readiness",
+  // The pick list's: `REFERENCE_LABELS.glAccount.singular` is the name `reference.ts` passes.
+  "gl account": "GL account",
+};
+
+function conflictRecordWord(entity: string): string {
+  const name = entity.toLowerCase();
+  return Object.hasOwn(CONFLICT_RECORD_WORDS, name) ? CONFLICT_RECORD_WORDS[name] : name;
+}
+
 /** Translate the Prisma failures that are expected business outcomes, not bugs. */
 export function translatePrisma(err: unknown, opts: DbErrorOpts): never {
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {
+      if (opts.duplicate !== undefined) throw new HttpError(400, opts.duplicate);
       const field = opts.conflictField ?? uniqueConflictFields(err)?.join(", ") ?? "value";
       throw new HttpError(400, `A ${opts.entity.toLowerCase()} with that ${field} already exists`);
     }
@@ -287,7 +326,7 @@ export function translatePrisma(err: unknown, opts: DbErrorOpts): never {
     // (40P01) is the same condition and gets the same 409 (#90).
     if (err.code === "P2034" || isRawRetryableFailure(err)) {
       throw new HttpError(409,
-        `Another change to that ${opts.entity.toLowerCase()} was saved at the same time — please try again`);
+        `Another change to that ${conflictRecordWord(opts.entity)} was saved at the same time — please try again`);
     }
     if (err.code === "P2003") {
       const field = readableFkField(err);

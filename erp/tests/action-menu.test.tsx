@@ -18,7 +18,7 @@ const ITEMS: MenuItem[] = [
 // An `<a>` cannot be disabled, so the href form carries no `disabled` and no refusal `title`: a
 // gated export is the button form (review of PR 8, Important 2). The compiler refuses the shape.
 // @ts-expect-error — `disabled` is not on the href arm
-const GATED_LINK: MenuItem = { label: "Export to Excel", href: "/api/x", disabled: true, title: "Requires customers.view" };
+const GATED_LINK: MenuItem = { label: "Export to Excel", href: "/api/x", disabled: true, title: "Requires the Customers view permission." };
 void GATED_LINK;
 
 describe("itemTitle", () => {

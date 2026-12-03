@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { callsBareIdentifier } from "./helpers/ts-parse";
-import { closeMonthFrom, closeTitle, closeYearFrom, messageFor, periodFigures, reversalWarning } from "@/lib/close-screen";
+import { closeMonthFrom, closeTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning } from "@/lib/close-screen";
 import ts from "typescript";
 import { vi } from "vitest";
 import { all, run } from "./helpers/source-lift";
@@ -71,15 +71,15 @@ describe("closeTitle: the Close button's reason, in order", () => {
   const open = { allowed: true, disabled: false, title: undefined };
   const shut = (title: string) => ({ allowed: false, disabled: true, title });
   const base = {
-    editGate: open, closeDoGate: open, closing: false, priorOk: true,
+    editGate: open, closeDoGate: open, closing: false, priorOk: true, periodsRead: "ready" as const,
     figures: periodFigures({ preliminary: prelim(period), readiness: gaps(period), readError: null }, period),
   };
   it("is undefined when everything allows a close", () => {
     expect(closeTitle(base)).toBeUndefined();
   });
   it("names a missing permission first", () => {
-    expect(closeTitle({ ...base, editGate: shut("Requires receivables.edit") })).toBe("Requires receivables.edit");
-    expect(closeTitle({ ...base, closeDoGate: shut("Requires close_ar_period") })).toBe("Requires close_ar_period");
+    expect(closeTitle({ ...base, editGate: shut("Requires the Receivables edit permission.") })).toBe("Requires the Receivables edit permission.");
+    expect(closeTitle({ ...base, closeDoGate: shut("Requires the \"close ar period\" special action.") })).toBe("Requires the \"close ar period\" special action.");
   });
   it("holds Close while the year is uncommitted, while the figures are loading, and after a failed read", () => {
     expect(closeTitle({ ...base, figures: periodFigures({ preliminary: null, readiness: null, readError: null }, null) }))
@@ -94,6 +94,26 @@ describe("closeTitle: the Close button's reason, in order", () => {
       .toBe("Variance must be zero to close (currently $12.50)");
     expect(closeTitle({ ...base, priorOk: false })).toBe("The prior month must be closed first");
     expect(closeTitle({ ...base, closing: true })).toBe("Closing…");
+  });
+  // The prior-month check reads the closed-periods list. A list that has not answered, or whose read
+  // failed, is empty, and an empty list reads as "nothing closed yet": a first close, any month.
+  it("holds Close while the closed-periods read is out and after it fails, ahead of the prior-month check", () => {
+    expect(closeTitle({ ...base, periodsRead: "loading" })).toBe("Loading…");
+    expect(closeTitle({ ...base, periodsRead: "error" })).toBe("The closed periods could not be loaded");
+    expect(closeTitle({ ...base, periodsRead: "error", priorOk: false })).toBe("The closed periods could not be loaded");
+    expect(closeTitle({ ...base, periodsRead: "loading", closing: true })).toBe("Loading…");
+  });
+  it("names the variance ahead of the closed-periods read, as every earlier reason keeps its place", () => {
+    expect(closeTitle({ ...base, periodsRead: "error",
+      figures: periodFigures({ preliminary: prelim(period, 12.5), readiness: gaps(period), readError: null }, period) }))
+      .toBe("Variance must be zero to close (currently $12.50)");
+    expect(closeTitle({ ...base, periodsRead: "error", editGate: shut("Requires the Receivables edit permission.") })).toBe("Requires the Receivables edit permission.");
+  });
+  it("periodsRead: a failed read is an error whether or not an earlier one landed", () => {
+    expect(periodsRead(false, null)).toBe("loading");
+    expect(periodsRead(true, null)).toBe("ready");
+    expect(periodsRead(true, "Request failed (503)")).toBe("error");
+    expect(periodsRead(false, "Request failed (503)")).toBe("error");
   });
 });
 

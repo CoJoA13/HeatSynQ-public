@@ -993,11 +993,11 @@ describe("the designer's words", () => {
   });
   it("names the certification by its printed label, and says nothing is required on it", () => {
     expect(DESIGNER_WORDS.pickRecordFirst("CERT")).toBe("Pick a certification in Preview first");
-    expect(DESIGNER_WORDS.designConfirm("CERT", "92036-3")).toBe(
+    expect(DESIGNER_WORDS.designConfirm("CERT", "58217-3")).toBe(
       "The sections layout stops printing for this template. The canvas starts from today's paper for certification " +
-      "92036-3; Save keeps it, Discard undoes it.");
-    expect(DESIGNER_WORDS.designConfirm("CERT", "92036, load 2"))
-      .toMatch(/for certification 92036, load 2; Save keeps it, Discard undoes it\.$/);
+      "58217-3; Save keeps it, Discard undoes it.");
+    expect(DESIGNER_WORDS.designConfirm("CERT", "58217, load 2"))
+      .toMatch(/for certification 58217, load 2; Save keeps it, Discard undoes it\.$/);
     expect(DESIGNER_WORDS.printsOnPage(2, "CERT")).toBe("Prints on page 2 for this certification");
     expect(DESIGNER_WORDS.cannotRemove(CERT_CONTRACT)).toBeNull();
     expect(DESIGNER_WORDS.clearPageConfirm(CERT_CONTRACT))
@@ -1005,9 +1005,9 @@ describe("the designer's words", () => {
   });
   it("names the invoice or credit by its kind and number, and says nothing is required on it", () => {
     expect(DESIGNER_WORDS.pickRecordFirst("INVOICE")).toBe("Pick an invoice or credit in Preview first");
-    expect(DESIGNER_WORDS.designConfirm("INVOICE", "invoice 7 - 92026")).toBe(
+    expect(DESIGNER_WORDS.designConfirm("INVOICE", "invoice 3 - 58104")).toBe(
       "The sections layout stops printing for this template. The canvas starts from today's paper for invoice " +
-      "7 - 92026; Save keeps it, Discard undoes it.");
+      "3 - 58104; Save keeps it, Discard undoes it.");
     expect(DESIGNER_WORDS.designConfirm("INVOICE", "credit 512"))
       .toMatch(/for credit 512; Save keeps it, Discard undoes it\.$/);
     expect(DESIGNER_WORDS.printsOnPage(2, "INVOICE")).toBe("Prints on page 2 for this invoice or credit");
@@ -1845,8 +1845,8 @@ describe("Design on a canvas's gate", () => {
     expect(designOnCanvasGate({ ...open, picked: false }, "SHIPPER"))
       .toEqual({ disabled: true, title: "Pick a single-order shipment in Preview first" });
     expect(designOnCanvasGate({ ...open, busy: true }, "TRAVELER")).toEqual({ disabled: true, title: undefined });
-    expect(designOnCanvasGate({ ...open, blocked: true, editTitle: "Requires templates.edit", picked: false }, "SHIPPER"))
-      .toEqual({ disabled: true, title: "Requires templates.edit" });
+    expect(designOnCanvasGate({ ...open, blocked: true, editTitle: "Requires the Templates edit permission.", picked: false }, "SHIPPER"))
+      .toEqual({ disabled: true, title: "Requires the Templates edit permission." });
   });
 });
 

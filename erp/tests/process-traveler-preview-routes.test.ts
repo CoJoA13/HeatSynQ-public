@@ -49,7 +49,7 @@ it("parts.view and processes.view alone preview a SAMPLE but not an order, and c
   // The service's own refusal, not a route gate's: the route never requires orders.view outright.
   const refused = await f.post(partsOnly, f.orderContext);
   expect(refused.status).toBe(403);
-  expect(await refused.json()).toEqual({ error: "Previewing an order needs orders.view access" });
+  expect(await refused.json()).toEqual({ error: "Previewing an order requires the Orders view permission." });
   const withCustomers = await signInWith(["parts.view", "processes.view", "customers.view"], "sample-contact");
   const contact = drawnText(Buffer.from(await (await f.post(withCustomers, null)).arrayBuffer()));
   expect(contact).toContain("61 Route Street"); expect(contact).toContain("555-0161");
@@ -94,4 +94,36 @@ it("returns no-store PDF with integer generation and page-count headers for one 
   const resolved = await prisma.documentTemplate.findFirstOrThrow({ where: { id: response.headers.get("X-Preview-Template-Id")! } });
   expect(decodeURIComponent(response.headers.get("X-Preview-Template-Name")!)).toBe(resolved.name);
   expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review, WORDING-TABLE.md row T-2: the preview dialog
+// posts the draft as typed and shows the server's answer, so the sentence is the server's here.
+it("answers an unnamed parameter in the owner's sentences, one line each, with no schema path in front", async () => {
+  const f = await routeFixture();
+  const cookie = await signInWith(["parts.view", "processes.view", "orders.view"]);
+  const code = await prisma.processStepCode.create({ data: { code: "HT", name: "Heat" } });
+  const baseline = await readProcessDocument(f.part.id);
+  const parameter = (label: string) => ({ key: `new:${crypto.randomUUID()}`, label, type: "TEXT", unit: null, value: "" });
+  const step = (parameters: unknown[]) => ({ clientId: `new:${crypto.randomUUID()}`, stepId: null, codeId: code.id, codeSeen: { code: "HT", name: "Heat" }, instruction: "", parameters });
+  const post = (steps: unknown[], context: unknown) => POST(new Request("http://t", { method: "POST", headers: { cookie },
+    body: JSON.stringify({ expectedBaselineToken: baseline.baselineToken, steps, generation: 1, context }) }), f.parameters);
+  for (const context of [null, f.orderContext]) {
+    const refused = await post([step([parameter("Soak")]), step([parameter(""), parameter("Quench"), parameter(" ")])], context);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "Step 2, parameter 1 needs a name.\nStep 2, parameter 3 needs a name." });
+  }
+  expect((await post([step([parameter("Soak")]), step([parameter("Rinse"), parameter("Quench")])], null)).status).toBe(200);
+});
+// The request reader's own limit, in its own words, for a request that goes round the page. The
+// dialog refuses such a draft before it posts, in the preview's sentence (`previewRequestBody`,
+// tests/process-preview-plan.test.ts), so no screen shows this text.
+it("a draft over 1 MiB is refused by the request's own limit before the document is read", async () => {
+  const f = await routeFixture();
+  const cookie = await signInWith(["parts.view", "processes.view", "orders.view"]);
+  const baseline = await readProcessDocument(f.part.id);
+  const steps = Array.from({ length: 270 }, () => ({ clientId: `new:${crypto.randomUUID()}`, stepId: null, codeId: "code", instruction: "x".repeat(4000), parameters: [] }));
+  const refused = await POST(new Request("http://t", { method: "POST", headers: { cookie },
+    body: JSON.stringify({ expectedBaselineToken: baseline.baselineToken, steps, generation: 1, context: null }) }), f.parameters);
+  expect(refused.status).toBe(413);
+  expect(await refused.json()).toEqual({ error: "Request exceeds the 1 MiB UTF-8 limit" });
 });

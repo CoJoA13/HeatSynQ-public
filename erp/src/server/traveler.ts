@@ -22,7 +22,7 @@
  * `buildTravelerDefinition` still performs no I/O, reads no clock, and returns nothing that
  * would not survive `JSON.parse(JSON.stringify(...))` — asserted in tests, not merely intended.
  *
- * Layout mirrors the owner's `docs/samples/2025-aht-orderform-mockup.pdf`, which the owner ruled
+ * Layout mirrors the owner's order-form mockup (private material kept outside Git), which the owner ruled
  * on 2026-08-03 to BE the build target (spec §3.9 amendment). Deviations from it are individually
  * commented below; there are no silent ones.
  */
@@ -147,7 +147,7 @@ export type TravelerData = {
 
 /** At most 2 decimals, trailing zeros dropped, thousands grouped per the config's ONE format
  *  knob (the traveler's contract declares only `thousandsSeparator` — it prints no date and no
- *  price). Default true reproduces the mockup's own style ("4,500", "33,750", "13.5"). Locale
+ *  price). Default true reproduces the paper's style ("4,300", "32,500", "12.5"). Locale
  *  pinned so the output never tracks the server's. */
 function makeNum(formats: FormatsConfig): (value: number | null | undefined) => string {
   const useGrouping = formats.thousandsSeparator !== false;
@@ -483,11 +483,11 @@ function linesTable(ctx: Ctx): Content | null {
 /**
  * Order Quantity · Load Quantity · Containers · Order totals.
  *
- * `Containers` is the number of CONTAINERS (`OrderContainer.count`), the mockup's own meaning:
- * 8 drop pans + 12 bins against a 4,500-piece order. A row's `pieces` is the row's total (the
- * weights design §9.4), not the pieces in one container. It has no column of its own on the
- * mockup, so it rides as a second line inside the Container cell ("252 pcs"). A row that
- * states none prints its type alone.
+ * `Containers` is the number of CONTAINERS (`OrderContainer.count`), the mockup's own meaning
+ * (for example, 8 drop pans + 12 bins against a 4,300-piece order). A row's `pieces` is the
+ * row's total (the weights design §9.4), not the pieces in one container. It has no column of
+ * its own on the mockup, so it rides as a second line inside the Container cell ("252 pcs"). A
+ * row that states none prints its type alone.
  *
  * `Tare` prints the row's tare total, which is tare each × containers, with the tare each
  * beneath it in the small type ("127.5 lb" over "42.5 lb each"). A row with no tare each prints
@@ -495,7 +495,7 @@ function linesTable(ctx: Ctx): Content | null {
  * tare each.
  *
  * `Order totals` is one cell for the whole order, where the mockup prints one gross figure
- * (60,750 + 6,764 = 67,514 there). It holds three lines, "Net", "Tare" and "Gross", each with
+ * (for example, 53,750 + 6,492 = 60,242). It holds three lines, "Net", "Tare" and "Gross", each with
  * its figure: the line weights added up, every row's tare total added up, and the two together
  * (the weights design §13, owner answer 4 of 2026-10-11). The three words are this builder's,
  * not template labels. A word always prints. Its figure follows when `weightTotals` gives one,
@@ -1594,7 +1594,7 @@ export async function printSelectedTraveler(
  *  already depend on it. */
 export const listDocuments = listDocumentsForOrder;
 
-/** `traveler-91246.pdf` / `traveler-91246-load-3.pdf` — what the browser tab and any save-as
+/** `traveler-63508.pdf` / `traveler-63508-load-3.pdf` — what the browser tab and any save-as
  *  dialog show. Delegates to documents.ts's shared `documentFilename` (Phase 4 Task 3) rather
  *  than keeping its own copy of the naming rule; the adapter object below carries only what a
  *  TRAVELER filename needs (`kind`, `loadNumber`, and `orderId: null` since the real order

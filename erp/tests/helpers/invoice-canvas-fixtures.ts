@@ -107,20 +107,20 @@ export function standardInvoiceLayout(): CanvasLayout {
  *  minimum, one surcharge. `overrides` replace whole keys. */
 export function sampleInvoice(overrides: Partial<InvoicePdfData> = {}): InvoicePdfData {
   return {
-    company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100" },
-    remitTo: { name: "Example Heat Treating - Alabama, LLC", lines: ["100 Example Way", "Anniston AL 36207"] },
-    billTo: ["Demo Foundry - Columbus LLC", "PO Box 100", "500 Example Street", "Columbus  GA  31902-0096"],
-    shipTo: ["Demo Foundry - Columbus LLC", "PO Box 100", "500 Example Street", "Columbus  GA  31902-0096"],
+    company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100" },
+    remitTo: { name: "Example Heat Treating - Midland, LLC", lines: ["100 Example Way", "Exampleton ZZ 00112"] },
+    billTo: ["Demo Foundry - Eastside LLC", "PO Box 100", "500 Example Street", "Eastside  ZZ  00211-0042"],
+    shipTo: ["Demo Foundry - Eastside LLC", "PO Box 100", "500 Example Street", "Eastside  ZZ  00211-0042"],
     title: "Invoice",
-    documentNumber: "7 - 92026", invoiceDate: "2026-07-29", termsName: "Net 30",
-    orderNumber: 92026, poNumber: "89499",
-    materialName: "Ductile Iron", processNames: "Austemper",
-    parts: [{ qty: 144, partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "", eachWeight: 21, totalWeight: 3024 }],
-    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: 937.44, partIndex: 0 }],
-    subtotal: 937.44,
-    surchargeRows: [{ description: "EnergySur", amount: 37.5 }],
+    documentNumber: "3 - 58104", invoiceDate: "2026-07-23", termsName: "Net 30",
+    orderNumber: 58104, poNumber: "61372",
+    materialName: "4140 Steel", processNames: "Austemper",
+    parts: [{ qty: 168, partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 19, totalWeight: 3192 }],
+    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: 955.92, partIndex: 0 }],
+    subtotal: 955.92,
+    surchargeRows: [{ description: "EnergyFee", amount: 38.24 }],
     chargeRows: [], certRow: null, freightRow: null, taxRow: null,
-    total: 974.94,
+    total: 994.16,
     ...overrides,
   };
 }

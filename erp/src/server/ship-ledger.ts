@@ -260,7 +260,7 @@ export async function recomputeOrderStatus(
 
 /**
  * `max(sequence) + 1` over EVERY `ShipperOrder` row for this order (spec §3.19/§5.3) — deliberately
- * NO live filter. `ShipperOrder.sequence` is the "-3" in "92036-3", allocated once and never
+ * NO live filter. `ShipperOrder.sequence` is the "-3" in "58217-3", allocated once and never
  * reused: `Shipper` carries `deletedAt` but `ShipperOrder` does not (spec §4.2), so a voided
  * shipment's rows are still counted here, exactly as the brief requires — a number already
  * printed on a customer's paperwork must never be handed out twice. The caller is expected to

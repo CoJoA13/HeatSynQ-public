@@ -45,7 +45,7 @@ export const REPORTS: ReportEntry[] = [
   },
   {
     key: "scoreboard", label: "Comparison scoreboard", href: "/reports/scoreboard", area: "reports",
-    description: "Weekly parallel-run comparison vs Visual Shop.",
+    description: "Weekly parallel-run comparison vs the legacy system.",
   },
   // Task 6 (§4.1 / §12 item 7) homes two already-built reports under /reports by LINK, not relocate:
   // the entry points at the existing page and carries that page's OWN area, so GET /api/reports gates

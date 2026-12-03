@@ -15,6 +15,7 @@ import { getBrowserDraftSession, peekBrowserDraftSession } from "@/lib/draft-ses
 import { DraftRecoveryNotice } from "@/components/DraftRecoveryNotice";
 import { PageStatus } from "@/components/PageStatus";
 import { PanelMessage } from "@/components/PanelMessage";
+import { RefusalText } from "@/components/RefusalText";
 import { CHECK_AGAIN } from "@/lib/draft-recovery-words";
 import { addOrderRefusalSentence } from "@/lib/add-order-refusal";
 import { addOrderOptionLabel, addOrderSelect, type AddableState } from "@/lib/shipment-gates";
@@ -35,11 +36,14 @@ import { focusWhenShown } from "@/lib/focus-when-shown";
 import { markRefused, refusedBox } from "@/lib/refused-boxes";
 import { SHIPMENT_BOX, shipmentContainerBoxId, shipmentLineBoxId, shipmentServerRefusalBox } from "@/lib/shipment-box-ids";
 import { newShipmentTotalsInput, shipmentTotals } from "@/lib/shipment-totals";
-import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE, REFUSAL_BANNER } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
 import { labelledOptions } from "@/lib/menu-options";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow } from "@/lib/focus-new-row";
+import { permissionPhrase } from "@/lib/permission-words";
 
 type CustomerOption = { id: string; code: string; name: string; creditHold: boolean; shippingNotes: string };
 type OrderOption = { id: string; orderNumber: number; poNumber: string };
@@ -52,10 +56,6 @@ function initialize(seed?: ShipmentSeed) {
   return newShipmentDraftFrom(seed ?? { clientRequestId: newId(), defaultShipDate: formatDateOnly(todayDateOnly()), defaultFreightTerms: "PREPAID" });
 }
 function newRows<F extends Record<string, string>>(fields: F[]): (GridRowHandle & F)[] { return fields.map(f => ({ key: newId(), isNew: true, ...f })); }
-function ErrorText({ message }: { message: string }) {
-  const m = message.match(/^(.*) — see (\/customers\/\S+) to lift it$/);
-  return m ? <>{m[1]} — <Link href={m[2]} className="underline">see their record</Link> to lift it.</> : <>{message}</>;
-}
 export function NewShipment() {
   const router = useRouter();
   const { permissions: loadedPerms, error: permsError } = usePermissions();
@@ -148,7 +148,7 @@ export function NewShipment() {
   const noCustomer = !customerId;
   const saveDisabledTitle = createGate.disabled ? createGate.title : noCustomer ? "Pick a customer first"
     : holdBlocked && selectedCustomer
-    ? `${selectedCustomer.code} · ${selectedCustomer.name} is on credit hold — saving requires the override_credit_hold action` : undefined;
+    ? `${selectedCustomer.code} · ${selectedCustomer.name} is on credit hold — saving requires ${permissionPhrase(["action.override_credit_hold"])}.` : undefined;
   const savedShipment = view.completed ?? null;
   const selected = data.selected.flatMap(raw => {
     const o = formBaseline?.source.orders.find(o => o.id === raw.orderId); if (!o) return [];
@@ -208,9 +208,11 @@ export function NewShipment() {
     if (!binding || !addChoice || addingOrder) return;
     const session = getBrowserDraftSession(); const ticket = session?.readAuthorizationTicket(); if (!session || !ticket) return;
     setAddingOrder(true); setAddRefusal(null);
+    const picked = addChoice;
     try { const outcome = await runNewShipmentAddOrder({ binding, orderId: addChoice, read: readContext, accepted: id => { readIdRef.current = id; }, newKey: () => newId(), authorized: () => mounted.current && session.isReadAuthorized(ticket) });
       if (!mounted.current) return;
-      if (outcome === "added") { setAddChoice(""); setError(null); }
+      // Ruling 3: an added order's section takes the cursor, its first box.
+      if (outcome === "added") { setAddChoice(""); setError(null); focusAddedRow(picked); }
       setAddRefusal(addOrderRefusalSentence(outcome)); }
     finally { if (mounted.current) setAddingOrder(false); }
   }
@@ -309,9 +311,10 @@ export function NewShipment() {
 
       {/* The page-top banner holds Save's refusals (ruling R13), so it stays on screen while the
           cursor's box is centred: it sticks to the top of the window, and a long list scrolls
-          inside it (owner answers 2026-10-29). */}
+          inside it (owner answers 2026-10-29). The classes are `REFUSAL_BANNER`, which the quote
+          page's banner reads too. */}
       {(error ?? permsError) && (
-        <p role="alert" className={`${NOTICE.refusal} sticky top-0 z-20 mb-3 max-h-[33vh] overflow-y-auto whitespace-pre-line`}><ErrorText message={error ?? permsError ?? ""} /></p>
+        <p role="alert" className={REFUSAL_BANNER}><RefusalText message={error ?? permsError ?? ""} /></p>
       )}
       {loadError && <p className={`${NOTICE.warning} mb-3`}>{loadError}</p>}
 
@@ -367,7 +370,7 @@ export function NewShipment() {
                            className="mt-1 w-full rounded border border-red-300 px-2 py-1" />
                   </label>
                 ) : (
-                  <p className="mt-1">Saving a shipment for them requires the <span className="font-mono">override_credit_hold</span> action.</p>
+                  <p className="mt-1">Saving a shipment for them requires {permissionPhrase(["action.override_credit_hold"])}.</p>
                 )}
               </div>
             )}
@@ -404,12 +407,12 @@ export function NewShipment() {
               </label>
               <label className="block">
                 Route
-                <input value={route} onChange={(e) => changeField("route", e.target.value)}
+                <input id={SHIPMENT_BOX.route} value={route} onChange={(e) => changeField("route", e.target.value)}
                        className={`${INPUT_COMPACT} mt-1 w-full`} />
               </label>
               <label className="col-span-2 block md:col-span-3">
                 Comments
-                <textarea value={comments} rows={2} onChange={(e) => changeField("comments", e.target.value)}
+                <textarea id={SHIPMENT_BOX.comments} value={comments} rows={2} onChange={(e) => changeField("comments", e.target.value)}
                           className={`${INPUT_COMPACT} mt-1 w-full`} />
               </label>
             </div>
@@ -444,12 +447,12 @@ export function NewShipment() {
                 </label>
                 <label className="block">
                   Freight class
-                  <input value={freightClass} onChange={(e) => changeField("freightClass", e.target.value)}
+                  <input id={SHIPMENT_BOX.freightClass} value={freightClass} onChange={(e) => changeField("freightClass", e.target.value)}
                          className={`${INPUT_COMPACT} mt-1 w-full`} />
                 </label>
                 <label className="col-span-2 block">
                   Freight description
-                  <input value={freightDescription} onChange={(e) => changeField("freightDescription", e.target.value)}
+                  <input id={SHIPMENT_BOX.freightDescription} value={freightDescription} onChange={(e) => changeField("freightDescription", e.target.value)}
                          className={`${INPUT_COMPACT} mt-1 w-full`} />
                 </label>
                 <label className="block">
@@ -465,12 +468,12 @@ export function NewShipment() {
                 </label>
                 <label className="block">
                   Pro number
-                  <input value={proNumber} onChange={(e) => changeField("proNumber", e.target.value)}
+                  <input id={SHIPMENT_BOX.proNumber} value={proNumber} onChange={(e) => changeField("proNumber", e.target.value)}
                          className={`${INPUT_COMPACT} mt-1 w-full`} />
                 </label>
                 <label className="block">
                   SCAC
-                  <input value={scacCode} onChange={(e) => changeField("scacCode", e.target.value)}
+                  <input id={SHIPMENT_BOX.scacCode} value={scacCode} onChange={(e) => changeField("scacCode", e.target.value)}
                          className={`${INPUT_COMPACT} mt-1 w-full`} />
                 </label>
               </div>
@@ -487,7 +490,8 @@ export function NewShipment() {
                         options={addable.map((o) => ({ value: o.id, label: addOrderOptionLabel(o) }))}
                         placeholder={!customerId ? "Pick a customer first" : addSelect.placeholder}
                         disabled={addListClosed}
-                        title={addSelect.title} ariaLabel="Add order" id={SHIPMENT_BOX.addOrder} className="w-64" />
+                        title={addSelect.title} ariaLabel="Add order" id={SHIPMENT_BOX.addOrder} className="w-64"
+                        onEnter={(e) => addRowEnter(e, !addChoice || addingOrder, () => void addOrder())} />
               <button onClick={() => void addOrder()} disabled={!addChoice || addingOrder}
                       title={addOrderButtonTitle({ listOffers: !addListClosed, choice: addChoice })}
                       className={BUTTON_PRIMARY_COMPACT}>
@@ -500,7 +504,7 @@ export function NewShipment() {
 
           {/* ---- One panel per selected order — the shared sibling-group grids ---- */}
           {selected.map((o, i) => (
-            <section key={o.orderId} className={`${CARD} mb-6`}>
+            <section key={o.orderId} data-row-first={o.orderId} className={`${CARD} mb-6`}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-lg font-semibold">
                   <Link href={`/orders/${o.orderId}`} className={LINK}>#{o.orderNumber}</Link>

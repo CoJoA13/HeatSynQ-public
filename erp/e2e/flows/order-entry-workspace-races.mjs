@@ -95,7 +95,7 @@ export async function run(page, shot, ctx) {
     await entryTab(page, "Process & loads");
     const body = await (await plan).json();
     assert.equal(Object.hasOwn(body, "process"), false, "Preview must omit restricted process content entirely");
-    await page.getByText(/Process content unavailable: requires processes.view/).waitFor();
+    await page.getByText(/Process content unavailable: it requires the Processes view permission/).waitFor();
     await assertNeverVisible(page.getByText(`Fictional ${part.partNumber}: verify this part's traveler settings.`, { exact: true }));
     await waitPlan(page, 2);
     const saved = await saveEntry(page, ctx);

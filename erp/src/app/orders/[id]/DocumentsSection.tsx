@@ -14,6 +14,8 @@ import type { OrderLoad } from "./page";
 import { useUnsavedPresent } from "@/lib/use-unsaved-section";
 import { useDraftIdentity } from "@/lib/use-recoverable-draft";
 import { unsavedPresentExcluding } from "@/lib/unsaved-guard";
+import { anyHeld } from "@/lib/held-texts";
+import type { HeldStore } from "@/lib/held-boxes";
 import type { NoticeOrder } from "@/lib/traveler-notice";
 import { TravelerNoticeView } from "./TravelerNoticeView";
 import { listStatus } from "@/lib/list-status";
@@ -25,8 +27,11 @@ import { CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
  * print. `readTravelerData` (src/server/traveler.ts) builds the sheet from the order's lines, its
  * containers, its loads and its PO — serials and charges appear nowhere in that payload, and the
  * page-wide predicate was disabling both print actions over them (Codex P2 on !272). The PO box is
- * an Overview blur-save that registers no section, so this list and the print gate never see it;
- * the owner's answer on a print that races that save (#518) is recorded at the print gate below.
+ * an Overview blur-save that registers no section while its text is typed or its save is out, so
+ * this list and the print gate do not see that; the owner's answer on a print that races that save
+ * (#518) is recorded at the print gate below. An Overview or Notes box that HOLDS a text too long
+ * to save does register, under its own label (ruling 17, PR 7a), and no such label is on this
+ * list: a held box closes the print (the owner's answer 10 of 2026-11-27).
  *
  * Module-level so the hook's snapshot closure has a stable operand, and a DENY list so a section
  * that is renamed or newly added still blocks until someone decides otherwise — see
@@ -87,7 +92,7 @@ const KIND_LABELS: Record<string, string> = {
  * finding 6): the blocked line's link reads the stored bytes, never this blob.
  */
 export function TravelerProvider({
-  orderId, loads, voided, viewGate, autoPrint, printIntentKey = null, permissionsReady = true, onPrinted, children,
+  orderId, loads, voided, viewGate, autoPrint, printIntentKey = null, permissionsReady = true, onPrinted, heldStore, children,
 }: {
   children: ReactNode;
   orderId: string;
@@ -106,6 +111,10 @@ export function TravelerProvider({
    *  loads-editor warning waits for a reload or an unrelated mutation to appear. Optional: the
    *  section is self-contained everywhere a parent doesn't carry that state. */
   onPrinted?: () => void;
+  /** The page's overlay of held header texts (ruling 17, PR 7a; src/lib/held-boxes.ts), which
+   *  `print` asks at admission: see there. The hub hands its own; a mount with no held boxes
+   *  beside it hands none. One store for the mount, so `print` keeps its identity. */
+  heldStore?: HeldStore;
 }) {
   const [docs, setDocs] = useState<StoredDocument[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -163,7 +172,11 @@ export function TravelerProvider({
   // It reads the order's PO too (#518), but the PO box is an Overview blur-save that registers no
   // section, and nothing here waits for the page's in-flight Overview saves: a print clicked while
   // a PO save is still out can archive the old PO. The owner accepted that and had it recorded
-  // (2026-10-17, on #518); the manual says to let the PO save before printing.
+  // (2026-10-17, on #518); the manual says to let the PO save before printing. A PO number, VS
+  // reference, Customer job or Order notes box that holds a text too long to save is a different
+  // case: it registers under its own label while it is marked Not saved (ruling 17, PR 7a), and
+  // the print waits for it, under the title below, whose "restore a value marked Not saved" is its
+  // way out too.
   // The Lines section registers too, under "Lines", while a Qty or Weight box holds a value marked
   // Not saved (owner ruling 2026-10-07), or while a line whose Remove got no answer is marked
   // Removal not confirmed (#475, owner ruling 2026-10-15): the screen may show a figure or a line
@@ -192,9 +205,18 @@ export function TravelerProvider({
     if (!printGate.allowed || printInFlight.current) return;
     // Re-read at admission, not just render: retained/legacy edits or identity invalidation
     // may have changed after this callback was rendered. Never initialize a new store here.
+    //
+    // The page's hold store is asked too (the review of PR 7a). A header box that holds a text too
+    // long registers as unsaved work from its mark's effect, a render after the blur's commit wrote
+    // the store; a press on a traveler print straight from such a box (no Tab first) has run that
+    // commit, at pointer-down, before the click is delivered, and nothing here promises the effect
+    // has run too. The store is written in the commit's own run and read here as it stands. Every
+    // held box of the hub closes a traveler print (none is in `NOT_PRINTED_ON_A_TRAVELER`), so
+    // any entry refuses, in this admission check's own sentence.
     if (!draftStore?.getSnapshot().identityReady ||
         draftStore.labelsForPath(pathname, NOT_PRINTED_ON_A_TRAVELER).length > 0 ||
-        unsavedPresentExcluding(NOT_PRINTED_ON_A_TRAVELER)) {
+        unsavedPresentExcluding(NOT_PRINTED_ON_A_TRAVELER) ||
+        (heldStore !== undefined && anyHeld(heldStore.get()))) {
       setError("Review the saved order before printing. Resolve its retained or unsaved changes first.");
       return;
     }
@@ -263,7 +285,7 @@ export function TravelerProvider({
       printInFlight.current = false;
       setPrinting(false);
     }
-  }, [orderId, load, onPrinted, loads, printGate.allowed, draftStore, pathname]);
+  }, [orderId, load, onPrinted, loads, printGate.allowed, draftStore, pathname, heldStore]);
   /** The print buttons' entry point: a click, so it opens its tab in the click (#692). */
   const printFromClick = useCallback((loadNumber?: number) => print(loadNumber, undefined, true), [print]);
 

@@ -42,6 +42,21 @@
   --color-danger-600: #a53732;
 }
 
+/* One border grey (owner ruling 3 of 2026-10-30). Tailwind 4 draws a border utility that names
+ * no colour in the element's text colour, so a bare border, a table row rule and a divider were
+ * near-black beside the line-coloured cards. This makes the line colour the default. It sits in
+ * the base layer on purpose: a utility that names a border colour still wins there, where an
+ * unlayered universal rule would beat every one of them. tests/globals-css.test.ts pins it. */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-line);
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

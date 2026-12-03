@@ -79,9 +79,10 @@ describe("the hub's scope picker (#165)", () => {
   });
 
   it("says WHY shipment targets are missing rather than looking like nothing shipped", () => {
-    const html = render({ shipmentsGate: gate(false, "Requires shipping.view") });
+    const html = render({ shipmentsGate: gate(false, "Requires the Shipping view permission.") });
     expect(html).toContain("Shipment-scope targets are not listed");
-    expect(html).toContain("Requires shipping.view");
+    // The sentence approved on 2026-11-30 (ruling 13), which names the permission itself.
+    expect(html).toContain("Shipment-scope targets are not listed — they require the Shipping view permission.");
     expect(render()).not.toContain("Shipment-scope targets are not listed");
   });
 });
@@ -120,7 +121,7 @@ describe("coveringCert — the §5.14 identification behind a collision", () => 
     expect(coverageNotice(row({ scope: "LOAD", loadNumber: 3 })))
       .toBe("A live certification already covers Load 3.");
     expect(coverageNotice(row({ scope: "SHIPMENT", shipperId: "s", shipperNumber: 1042 })))
-      .toBe("A live certification already covers Shipper #1042.");
+      .toBe("A live certification already covers Packing List 1042.");
   });
 });
 

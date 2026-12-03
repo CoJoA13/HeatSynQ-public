@@ -2,6 +2,8 @@
 import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/fetcher";
 import type { Gate } from "@/lib/permission-ui";
+import { anyHeld } from "@/lib/held-texts";
+import type { HeldStore } from "@/lib/held-boxes";
 import { useBulkGrid, type ComposedRow } from "@/lib/bulk-grid";
 import { DraftRecoveryNotice } from "@/components/DraftRecoveryNotice";
 import {
@@ -10,7 +12,9 @@ import {
 import { tareEachAfterTypeChange, typeDefaultTare } from "@/lib/container-tare-prefill";
 import { decimalRefusal } from "@/lib/decimal-entry";
 import { formatNumber } from "@/lib/format";
-import { SCALE_GROSS, TARE_EACH } from "@/lib/order-boxes";
+import { CONTAINER_COUNT, CONTAINER_PIECES, CUSTOMER_CONTAINER_ID, SCALE_GROSS, TARE_EACH } from "@/lib/order-boxes";
+import { textRefusal } from "@/lib/text-entry";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 import { tareTotal } from "@/lib/net-weight";
 import { TARE_EACH_LB, TARE_TOTAL_LB } from "@/lib/weight-terms";
 import { orderTotals, savedOrderTotalsInput, type SavedTotalsLine } from "@/lib/order-totals";
@@ -26,6 +30,7 @@ import { useDraftIdentity } from "@/lib/use-recoverable-draft";
 import { containerTagsGate, containerTagsHref, NOT_PRINTED_ON_A_TAG } from "@/lib/container-tags-gate";
 import { CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
 import { inMenuOrder } from "@/lib/menu-order";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 type Row = ComposedRow<ContainerFields>;
 
@@ -74,7 +79,7 @@ function blankRow(): ContainerFields {
  * (orders.view, the route's gate), never `editGate`: a viewer who cannot edit can print tags.
  */
 export function ContainersSection({
-  recoverySource, orderId, containers, lines, containerTypes, editGate, viewGate, voided, applyMutation,
+  recoverySource, orderId, containers, lines, containerTypes, editGate, viewGate, voided, applyMutation, heldStore,
 }: {
   recoverySource: OrderBulkSource;
   orderId: string;
@@ -85,6 +90,9 @@ export function ContainersSection({
   viewGate: Gate;
   voided: boolean;
   applyMutation: ApplyMutation;
+  /** The page's overlay of held header texts (ruling 17, PR 7a), which Print tags asks at the
+   *  click: see `PrintTagsLink`. */
+  heldStore?: HeldStore;
 }) {
   const grid = useBulkGrid(containers, containerFields, orderBulkOptions(recoverySource, orderId, "order-containers", "Containers", projectContainers));
   const rows = grid.rows;
@@ -162,17 +170,24 @@ export function ContainersSection({
       tareEach: string | null; scaleGross: string | null; customerContainerId: string;
     }[] = [];
     // Every row's refusals are collected, each row's checks in field order, and listed together in
-    // the page's red line; a request goes only when there is none.
+    // the page's red line; a request goes only when there is none. Containers, Pieces and Cust Cont
+    // Id are held to the server's own limits, stated once in order-boxes.ts (ruling 17, T9 to T11):
+    // each sentence is the box's own with its ceiling, and the Cust Cont Id is measured as typed,
+    // as its schema measures it.
     const refused: string[] = [];
     for (const [i, row] of rows.entries()) {
       const label = `Container ${i + 1}`;
       if (!row.typeId) refused.push(`${label}: pick a type.`);
       const count = Number(row.count);
-      if (!Number.isInteger(count) || count < 1) refused.push(`${label}: Containers must be a whole number of at least 1.`);
+      if (!Number.isInteger(count) || count < CONTAINER_COUNT.min || count > CONTAINER_COUNT.max) {
+        refused.push(wholeNumberSentence(CONTAINER_COUNT, label));
+      }
       let pieces: number | null = null;
       if (row.pieces.trim() !== "") {
         pieces = Number(row.pieces);
-        if (!Number.isInteger(pieces) || pieces < 1) refused.push(`${label}: Pieces must be a whole number of at least 1.`);
+        if (!Number.isInteger(pieces) || pieces < CONTAINER_PIECES.min || pieces > CONTAINER_PIECES.max) {
+          refused.push(wholeNumberSentence(CONTAINER_PIECES, label));
+        }
       }
       const tareEach = row.tareEach.trim();
       const tareRefusal = decimalRefusal(`${label}, ${TARE_EACH.label}`, tareEach, TARE_EACH.box);
@@ -180,6 +195,8 @@ export function ContainersSection({
       const scaleGross = row.scaleGross.trim();
       const scaleRefusal = decimalRefusal(`${label}, ${SCALE_GROSS.label}`, scaleGross, SCALE_GROSS.box);
       if (scaleRefusal) refused.push(scaleRefusal);
+      const idRefusal = textRefusal(row.customerContainerId, CUSTOMER_CONTAINER_ID, { place: label });
+      if (idRefusal) refused.push(idRefusal);
       // A kept row names itself by its server id (`row.key`, which `composeRows` sets to the saved
       // row's id) so the server updates it in place; an added row sends none and is created (#493).
       payload.push({
@@ -227,7 +244,7 @@ export function ContainersSection({
       )}
       {rows.length === 0 && <p className="mb-2 text-sm text-ink-500">None.</p>}
       {rows.map((row, i) => (
-        <div key={row.key} className="mb-4 grid grid-cols-4 items-end gap-2 text-sm xl:mb-2 xl:grid-cols-8">
+        <div key={row.key} data-row-first={row.key} className="mb-4 grid grid-cols-4 items-end gap-2 text-sm xl:mb-2 xl:grid-cols-8">
           <label className="block">
             Type
             <select value={row.typeId} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
@@ -282,13 +299,13 @@ export function ContainersSection({
         </div>
       ))}
       <div className="mt-2 flex items-center gap-3">
-        <button onClick={() => grid.addRow(blankRow())} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
+        <button onClick={() => { focusAddedRow(grid.addRow(blankRow())); }} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
                 className={`${LINK} text-sm`}>
           Add container
         </button>
         <SaveButton label="Save containers" section="Containers" gate={gridGate(editGate, grid.mode)}
                     dirty={grid.dirty} onSave={save} onDiscard={() => { grid.discard(); onError(null); }} />
-        <PrintTagsLink orderId={orderId} rows={containers.length} viewGate={viewGate} voided={voided} />
+        <PrintTagsLink orderId={orderId} rows={containers.length} viewGate={viewGate} voided={voided} heldStore={heldStore} />
       </div>
       <PanelMessage message={saveMessage} />
     </section>
@@ -297,8 +314,19 @@ export function ContainersSection({
 
 /** Print tags (#743): see `ContainersSection`'s docblock. `rows` is the page's SAVED rows, which are
  *  what the route prints; the grid's own unsaved rows close the link through the unsaved rung. The
- *  browser-store hook binds in a passive effect, so its first null snapshot is unknown, not clean. */
-function PrintTagsLink({ orderId, rows, viewGate, voided }: { orderId: string; rows: number; viewGate: Gate; voided: boolean }) {
+ *  browser-store hook binds in a passive effect, so its first null snapshot is unknown, not clean.
+ *
+ *  The open link asks the page's hold store at the click (the review of PR 7a). A header box that
+ *  holds a text too long closes this link through the unsaved rung, but only once its mark's
+ *  effect has registered it, a render after the blur's commit wrote the store. A press on the link
+ *  straight from such a box has run that commit, at pointer-down, before the click is delivered,
+ *  and nothing here promises the effect has run too; so the click reads the store as it stands and
+ *  a held text stops the link being followed. Nothing is said here: the link is a plain anchor with
+ *  no message of its own, and the render the store's write asked for draws it closed, with the
+ *  unsaved title, in its place. */
+function PrintTagsLink({ orderId, rows, viewGate, voided, heldStore }: {
+  orderId: string; rows: number; viewGate: Gate; voided: boolean; heldStore?: HeldStore;
+}) {
   const unsaved = useUnsavedPresent(NOT_PRINTED_ON_A_TAG);
   const { store, ...drafts } = useDraftIdentity();
   const tagsGate = containerTagsGate({
@@ -312,7 +340,8 @@ function PrintTagsLink({ orderId, rows, viewGate, voided }: { orderId: string; r
     );
   }
   return (
-    <a href={containerTagsHref(orderId)} className={`${LINK} text-sm`}>
+    <a href={containerTagsHref(orderId)} className={`${LINK} text-sm`}
+       onClick={(e) => { if (heldStore !== undefined && anyHeld(heldStore.get())) e.preventDefault(); }}>
       Print tags
     </a>
   );

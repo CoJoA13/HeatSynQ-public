@@ -2,7 +2,11 @@
 // §4.3–§4.4; the UX redesign PR 9, owner 2026-11-01 on #824): the file's six tabs over the page's
 // mounted sections. Two sections register unsaved work, and their labels are those tabs' `sections`,
 // so a retained draft on a tab that is not open still badges it; the ids are the sections a hash
-// may target. A retained draft's Return to editor link rides the tab in the query (`partDraftHref`),
+// may target. The Part identity card's four texts each register under their own label while they
+// hold a text that is too long (the hold, ruling 17, PR 7b; `PART_IDENTITY_TEXTS`, part-boxes.ts),
+// and those labels are the Identity tab's `sections`. A saved inspection row's held cell registers
+// under a name that carries its row (`Hardness: Location`), which no leaf can list: the page tells
+// `RecordTabs` to badge Specifications & inspections itself (`alsoUnsaved`). A retained draft's Return to editor link rides the tab in the query (`partDraftHref`),
 // never a hash, which a soft navigation's effects can read before the address bar holds it.
 // Client-safe; the E2E helpers read the tabs under plain node.
 import type { RecordTab } from "./record-tabs";
@@ -11,7 +15,7 @@ export const PART_TAB_LABEL = "Part sections";
 
 export function partTabs(): RecordTab[] {
   return [
-    { key: "identity", label: "Identity & defaults", sections: [], ids: ["part-identity", "load-defaults"] },
+    { key: "identity", label: "Identity & defaults", sections: ["Part number", "Name", "Description", "Process name"], ids: ["part-identity", "load-defaults"] },
     { key: "process", label: "Process recipe", sections: ["Process steps"], ids: ["process-steps"] },
     { key: "specs", label: "Specifications & inspections", sections: [], ids: ["specifications", "inspections"] },
     { key: "pricing", label: "Pricing & quotes", sections: [], ids: ["pricing", "active-quotes"] },

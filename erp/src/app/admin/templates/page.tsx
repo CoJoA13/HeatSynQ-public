@@ -13,9 +13,13 @@ import { DangerButton } from "@/components/DangerButton";
 // display name ("Traveler", "Bill of lading", …) — a local label map would drift from it.
 import { TEMPLATE_DOC_TYPES, contractFor, type TemplateDocTypeString } from "@/lib/template-contracts/index";
 import { askReason } from "@/lib/modal";
+import { TEMPLATE_NAME } from "@/lib/template-boxes";
+import { textRefusal } from "@/lib/text-entry";
 import { PageHeader } from "@/components/PageHeader";
 import { TemplateVersions, type VersionSummary } from "./TemplateVersions";
 import { BADGE_WARNING, BUTTON_NEUTRAL_COMPACT, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusWhenShown } from "@/lib/focus-when-shown";
 
 // Local mirrors of src/server/templates.ts's read types (the Shell.tsx precedent: a "use client"
 // file must not import from src/server/**). Dates arrive as ISO strings over JSON.
@@ -36,8 +40,15 @@ function docTypeName(dt: TemplateDocTypeString): string {
 
 export default function TemplatesPage() {
   const [rows, setRows] = useState<ListRow[]>([]);
+  // Where the list's read stands. `rows` starts empty, so without it every document type read "No
+  // templates yet" until the read landed, and for good after it failed. A read that has landed once
+  // stays `ready`: a failed refresh leaves the rows it read on screen.
+  const [listRead, setListRead] = useState<"loading" | "ready" | "failed">("loading");
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  // The selected template's read failed (the banner says so): the pane then draws nothing, never
+  // "Loading…" for a read that is no longer out.
+  const [detailFailed, setDetailFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<{ id: string; name: string; list: Blocker[] } | null>(null);
   const [newDocType, setNewDocType] = useState<TemplateDocTypeString>(TEMPLATE_DOC_TYPES[0]);
@@ -72,9 +83,11 @@ export default function TemplatesPage() {
       const data = await api<ListRow[]>("/api/templates");
       if (!rowsLatest.isCurrent(ticket)) return; // a slower, now-superseded load lost the race
       setRows(data);
+      setListRead("ready");
     } catch (e) {
       // F7 (customers/page.tsx): a superseded load's rejection must not clobber current state.
       if (!rowsLatest.isCurrent(ticket)) return;
+      setListRead((cur) => (cur === "ready" ? cur : "failed"));
       throw e;
     }
   }, [rowsLatest]);
@@ -109,11 +122,12 @@ export default function TemplatesPage() {
     setBlocked(null);
     setRenaming("");
     const ticket = detailLatest.next();
+    setDetailFailed(false);
     if (selected === null) { setDetail(null); return; }
     setDetail(null);
     api<Detail>(`/api/templates/${selected}`)
       .then((d) => { if (detailLatest.isCurrent(ticket)) setDetail(d); })
-      .catch((e) => { if (detailLatest.isCurrent(ticket)) setError((e as Error).message); });
+      .catch((e) => { if (detailLatest.isCurrent(ticket)) { setError((e as Error).message); setDetailFailed(true); } });
   }, [selected, detailLatest]);
 
   // Every mutation reloads BOTH the list (badges/counts) and the open detail (lifecycle state),
@@ -132,9 +146,26 @@ export default function TemplatesPage() {
     newNameRef.current?.focus();
   }
 
+  // Ruling 3 (the owner's answer of 2026-11-30): after Create template the cursor goes to the new
+  // template's Edit draft. The template's detail is read after it is selected, so the link is
+  // focused once that read has drawn it, for the template it was asked for alone.
+  const editDraftRef = useRef<HTMLAnchorElement>(null);
+  const [focusEditDraftOf, setFocusEditDraftOf] = useState<string | null>(null);
+  // The cancel is not returned: clearing the request re-runs this effect, and its cleanup would
+  // cancel the focus before its first frame.
+  useEffect(() => {
+    if (focusEditDraftOf === null || detail?.id !== focusEditDraftOf) return;
+    setFocusEditDraftOf(null);
+    focusWhenShown(() => editDraftRef.current);
+  }, [focusEditDraftOf, detail]);
+
   async function createTemplate() {
     const name = newName.trim();
     if (!name) { setError("A template name is required"); return; }
+    // Ruling 17 (T-164): a name past its limit is refused here in its own sentence, on the line the
+    // server's refusal of this click lands on; nothing is sent, no hold is taken and the box keeps it.
+    const tooLong = textRefusal(newName, TEMPLATE_NAME);
+    if (tooLong !== null) { setError(tooLong); return; }
     await createHold.run(async () => {
       try {
         const created = await api<{ id: string }>("/api/templates", {
@@ -143,6 +174,7 @@ export default function TemplatesPage() {
         setNewName(""); setError(null);
         await load();
         setSelected(created.id); // select the new template — its v1 draft is open (create opens it)
+        setFocusEditDraftOf(created.id);
       } catch (e) { setError((e as Error).message); }
     });
   }
@@ -171,6 +203,9 @@ export default function TemplatesPage() {
   async function rename(id: string) {
     const name = renaming.trim();
     if (!name) { setError("A template name is required"); return; }
+    // Ruling 17 (T-165): the same box, the same sentence, the same line.
+    const tooLong = textRefusal(renaming, TEMPLATE_NAME);
+    if (tooLong !== null) { setError(tooLong); return; }
     try {
       await api(`/api/templates/${id}`, { method: "PATCH", body: JSON.stringify({ name }) });
       setRenaming(""); setError(null);
@@ -238,14 +273,14 @@ export default function TemplatesPage() {
           <span className="mr-2">New template for</span>
           <select aria-label="New template document type" value={newDocType}
                   disabled={canCreate.disabled} title={canCreate.title}
-                  onChange={(e) => setNewDocType(e.target.value as TemplateDocTypeString)}
+                  onChange={(e) => setNewDocType(e.target.value as TemplateDocTypeString)} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || creating, () => void createTemplate())}
                   className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
             {TEMPLATE_DOC_TYPES.map((dt) => <option key={dt} value={dt}>{docTypeName(dt)}</option>)}
           </select>
         </label>
         <input ref={newNameRef} value={newName} onChange={(e) => setNewName(e.target.value)}
                disabled={canCreate.disabled} title={canCreate.title}
-               placeholder="Template name"
+               placeholder="Template name" onKeyDown={(e) => addRowEnter(e, canCreate.disabled || creating, () => void createTemplate())}
                className={`${INPUT_COMPACT} disabled:bg-surface-50`} />
         <button onClick={() => void createTemplate()} disabled={canCreate.disabled || creating} title={canCreate.title}
                 className={BUTTON_PRIMARY_COMPACT}>
@@ -270,8 +305,8 @@ export default function TemplatesPage() {
                   templates-admin flow a per-type scope so its assertions stop counting rows
                   plant-wide (#234). */}
               <ul aria-label={docTypeName(docType)} className="divide-y rounded border bg-surface-0 text-sm">
-                {templates.length === 0 && (
-                  <li className="px-3 py-2 text-ink-500">No templates yet</li>
+                {templates.length === 0 && listRead !== "failed" && (
+                  <li className="px-3 py-2 text-ink-500">{listRead === "ready" ? "No templates yet" : "Loading…"}</li>
                 )}
                 {templates.map((r) => (
                   <li key={r.id} className={selected === r.id ? "bg-link-50" : ""}>
@@ -298,7 +333,10 @@ export default function TemplatesPage() {
 
         <div className="flex-1">
           {detail === null ? (
-            <p className="text-sm text-ink-500">Select a template to manage its versions.</p>
+            // A template was clicked: "Loading…" while its read is out, and nothing once that read
+            // failed, never "Select a template".
+            detailFailed ? null
+              : <p className="text-sm text-ink-500">{selected === null ? "Select a template to manage its versions." : "Loading…"}</p>
           ) : (
             <div className={CARD}>
               <div className="mb-3 flex items-start justify-between gap-3">
@@ -336,7 +374,7 @@ export default function TemplatesPage() {
                     <span className={BADGE_WARNING}>
                       Open draft: v{detail.draft.versionNumber}
                     </span>
-                    <Link href={`/admin/templates/${detail.id}/edit`}
+                    <Link ref={editDraftRef} href={`/admin/templates/${detail.id}/edit`}
                           className="rounded bg-ink-900 px-3 py-1 text-sm text-white">
                       Edit draft
                     </Link>

@@ -40,7 +40,7 @@ afterEach(() => { rendered.views = []; rendered.index = 0; });
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
 const closed = (title: string): Gate => ({ allowed: false, disabled: true, title });
 const VOIDED = closed("Shipment is voided");
-const HOLD = closed("ACME · Acme Heat is on credit hold — adding orders or changing lines requires the override_credit_hold action");
+const HOLD = closed("ACME · Acme Heat is on credit hold — adding orders or changing lines requires the \"override credit hold\" special action.");
 const REASON = closed(OVERRIDE_REASON_REQUIRED);
 
 const kinds = ["lines", "containers", "serials"] as const;
@@ -95,7 +95,7 @@ function gridControls(html: string): Control[] {
   const fields = (html.match(/<(?:input|select)\b[^>]*>/g) ?? []).map(tag => ({ name: tag.match(/aria-label="([^"]*)"/)?.[1] ?? "", tag }));
   const pressed = [...html.matchAll(/(<button\b[^>]*>)([^<]*)<\/button>/g)].map(m => ({ name: m[2], tag: m[1] }));
   return [...fields, ...pressed].filter(c => IN_A_GRID.test(c.name))
-    .map(c => ({ name: c.name, disabled: /\sdisabled=""/.test(c.tag), title: c.tag.match(/\stitle="([^"]*)"/)?.[1] }));
+    .map(c => ({ name: c.name, disabled: /\sdisabled=""/.test(c.tag), title: c.tag.match(/\stitle="([^"]*)"/)?.[1]?.replaceAll("&quot;", '"') }));
 }
 function named(html: string, name: string): Control {
   const found = gridControls(html).filter(c => c.name === name);
@@ -220,15 +220,15 @@ describe("a saved shipment's grids: the text beside an empty Add picker", () => 
   it("with orders.view and the whole catalog on the shipment, each picker says so", () => {
     const html = render(open(shipmentFixture()));
     for (const noun of ["line", "container", "serial"]) expect(html, noun).toContain(SPAN(`Every order ${noun} is on this shipment`));
-    expect(html).not.toContain("Requires orders.view");
+    expect(html).not.toContain("Requires the Orders view permission.");
   });
 
   it("without orders.view the catalog was never read, and each picker names the permission", () => {
     const fixture = shipmentFixture(); fixture.permissions = ["shipping.view", "shipping.edit"];
     const html = render(open(fixture));
-    expect(html.split(SPAN("Requires orders.view"))).toHaveLength(4);
+    expect(html.split(SPAN("Requires the Orders view permission."))).toHaveLength(4);
     expect(html).not.toContain("Every order");
-    expect(html).not.toContain(">Requires orders.view</option>");
+    expect(html).not.toContain(">Requires the Orders view permission.</option>");
   });
 });
 
@@ -257,15 +257,15 @@ describe("the three grid views: the text beside an empty Add picker", () => {
   });
 
   it.each(NOUNS)("%s: the reason it is handed, as text beside the picker and never as an option", noun => {
-    const html = views[noun]("Requires orders.view", false);
-    expect(html).toContain(SPAN("Requires orders.view"));
+    const html = views[noun]("Requires the Orders view permission.", false);
+    expect(html).toContain(SPAN("Requires the Orders view permission."));
     expect(html).not.toContain("Every order");
-    expect(html).not.toContain(">Requires orders.view</option>");
+    expect(html).not.toContain(">Requires the Orders view permission.</option>");
   });
 
   it.each(NOUNS)("%s: no text at all while the picker has something to offer, whatever reason it was handed", noun => {
-    const html = views[noun]("Requires orders.view", true);
-    expect(html).not.toContain("Requires orders.view");
+    const html = views[noun]("Requires the Orders view permission.", true);
+    expect(html).not.toContain("Requires the Orders view permission.");
     expect(html).not.toContain("Every order");
   });
 
@@ -278,7 +278,7 @@ describe("the three grid views: the text beside an empty Add picker", () => {
       // A static render escapes the apostrophe in "order's".
       expect(html).toContain(SPAN(sentence.replaceAll("'", "&#x27;")));
       expect(html).not.toContain("Every order");
-      expect(views[noun]("Requires orders.view", false, OPEN, true)).toContain(SPAN("Requires orders.view"));
+      expect(views[noun]("Requires the Orders view permission.", false, OPEN, true)).toContain(SPAN("Requires the Orders view permission."));
       expect(views[noun](undefined, true, OPEN, true)).not.toContain("This order has no");
     },
   );
@@ -361,7 +361,7 @@ describe("a saved shipment's grids while a read is in flight or has failed (#483
     const html = render(h);
     const all = gridControls(html);
     expect(all).toHaveLength(12);
-    expect(all.filter(c => !c.disabled || c.title !== "Checking access to this editor…")).toEqual([]);
+    expect(all.filter(c => !c.disabled || c.title !== "Loading…")).toEqual([]);
     expect(html.split(SPAN(CHECKING_ACCESS))).toHaveLength(4);
     expect(html).not.toContain("Every order");
     expect(html).not.toContain(DRAFT_RECOVERY_TITLE);

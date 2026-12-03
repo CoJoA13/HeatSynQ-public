@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { HUB_SECTION_TAB, HUB_TAB_LABEL, hubTabForId, orderHubTabs, scanOpen } from "../src/lib/order-hub-tabs";
 import { openDecision, tabForLocation, tabsWithUnsaved } from "../src/lib/record-tabs";
+import { ORDER_HEADER_TEXTS } from "../src/lib/order-boxes";
 
 describe("the order hub's tabs", () => {
   const tabs = orderHubTabs([1, 2, 3]);
@@ -41,6 +42,18 @@ describe("the order hub's tabs", () => {
     expect(tabsWithUnsaved(tabs, ["Lines"])).toEqual(new Set(["parts"]));
     expect(tabsWithUnsaved(tabs, ["Loads", "Serials"])).toEqual(new Set(["parts", "loads"]));
     expect(tabsWithUnsaved(tabs, ["New order"])).toEqual(new Set());
+  });
+
+  it("badges Overview for each of its four text boxes while it holds a text too long to save (ruling 17, PR 7a)", () => {
+    // The leaf types the labels (it stays erasable); they are the labels the boxes register under.
+    const labels = Object.values(ORDER_HEADER_TEXTS).map((text) => text.label);
+    expect(labels).toEqual(["PO number", "VS reference", "Customer job", "Order notes"]);
+    expect(tabs.find((t) => t.key === "overview")?.sections).toEqual(labels);
+    for (const label of labels) expect(tabsWithUnsaved(tabs, [label])).toEqual(new Set(["overview"]));
+    // The sentence's subject is not a registered name: the notes box registers as Order notes.
+    expect(tabsWithUnsaved(tabs, ["Notes"])).toEqual(new Set());
+    // No other tab lists one of them, and Overview lists nothing else.
+    for (const t of tabs.filter((tab) => tab.key !== "overview")) expect(t.sections.filter((s) => labels.includes(s as never))).toEqual([]);
   });
 
   it("maps every id of every tab to that tab, and holds no load id without loads", () => {

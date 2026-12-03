@@ -144,6 +144,22 @@ describe("replaceLoads", () => {
     expect(saved.loads[0].qty).toBe(2_147_483_647);
   });
 
+  // Ruling 17, T16: the Loads grid states this ceiling in its own refusal, and both read it from
+  // src/lib/order-boxes.ts (`LOAD_QUANTITY`). The figures are spelled out here, so a limit moved in
+  // the leaf reds this case as it reds the grid's (loads-section.test.tsx). The refusal is the
+  // schema's, for that one reason and at that field's path.
+  it("a load's quantity: 2,147,483,647 is stored, and one more is refused as too big at its path", async () => {
+    const { customer, lead } = await fixture();
+    const order = await baseOrder(lead.id, customer.id);
+
+    const saved = await asSystem(() => replaceLoads(order.id, [{ loadNumber: 1, qty: 2_147_483_647, weight: "1000.00" }]));
+    expect(saved.loads.map((load) => load.qty)).toEqual([2_147_483_647]);
+    const error = await asSystem(() => replaceLoads(order.id, [{ loadNumber: 1, qty: 2_147_483_648, weight: "1000.00" }]))
+      .then(() => null, (thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(ZodError);
+    expect((error as ZodError).issues).toEqual([expect.objectContaining({ code: "too_big", path: [0, "qty"], maximum: 2_147_483_647 })]);
+  });
+
   // #42's manual-path half: `Load.weight` is a DECIMAL(12,2) — `decimalField(12, 2)` already
   // bounds the manual editor to ten integer digits, so the overflow is refused at zod exactly
   // like the Int4 qty above. Pinned here so the generated-path guard (splitLoads) and this one

@@ -1,7 +1,8 @@
 "use client";
 import { formatDate, formatMoney } from "@/lib/format";
 import { decimalRefusal } from "@/lib/decimal-entry";
-import { PAYMENT_AMOUNT } from "@/lib/money-boxes";
+import { PAYMENT_AMOUNT, PAYMENT_REFERENCE } from "@/lib/money-boxes";
+import { textRefusal } from "@/lib/text-entry";
 import { paymentApplyPayload } from "@/lib/payment-apply-payload";
 // The batch entry + apply screen (design spec §11 "/receivables"; task-13-brief.md Step 2).
 // Remounted per id by page.tsx's `key={id}` (HANDOFF §5.12) — every field below binds straight
@@ -16,7 +17,7 @@ import { paymentApplyPayload } from "@/lib/payment-apply-payload";
 // apply panel's invoice picker is a `useBulkGrid` instance (below), the `InvoiceLinesGrid`
 // "several edited rows submitted as ONE call" shape, even though its rows are not their own
 // persisted entities; `gate`/`gateDo` from permission-ui gate every control.
-import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, ApiError, UnreadableAnswerError } from "@/lib/fetcher";
 import { gate, gateDo, type Gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
@@ -40,6 +41,7 @@ import {
 import { newId } from "@/lib/client-id";
 import { PageStatus } from "@/components/PageStatus";
 import { PanelMessage } from "@/components/PanelMessage";
+import { NO_ROW_MESSAGES, rowMessageText, startingRowAction, unlistedRowMessages, withRowMessage, type RowMessages } from "@/lib/row-messages";
 import { gridAtRest, useMessageClearedAtRest } from "@/lib/grid-message";
 import { UnsavedBadge } from "@/components/UnsavedBadge";
 import { askConfirm, askReason } from "@/lib/modal";
@@ -52,6 +54,9 @@ import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTI
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusWhenShown } from "@/lib/focus-when-shown";
+import { denialSentence } from "@/lib/permission-words";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/receipts.ts's `BatchDetail`/`PaymentRow` and
@@ -161,8 +166,9 @@ function ApplyPanel({
 
   const rows = grid.rows;
   const baseline = grid.view.mode === "editing" ? grid.view.current?.baseline : grid.view.savedBaseline;
-  const recoveryWriteOffGate: Gate = baseline?.context.writeOff === true ? writeOffGate
-    : { allowed: false, disabled: true, title: "Requires write_off" };
+  // An unread permission read keeps its own Loading… or could-not-be-loaded title (ruling 13).
+  const recoveryWriteOffGate: Gate = baseline?.context.writeOff === true || writeOffGate.unread !== undefined ? writeOffGate
+    : { allowed: false, disabled: true, title: denialSentence("action.write_off") };
 
   function patchRow(row: { key: string }, patch: Partial<ApplyLineFields>) {
     grid.updateExisting(row.key, patch);
@@ -546,7 +552,10 @@ export function BatchDetail({ id }: { id: string }) {
   const [addingPayment, setAddingPayment] = useState(false);
   // Add payment's own message, under its form (owner ruling R1, P6 step 5b), never the banner.
   const [addPaymentMessage, setAddPaymentMessage] = useState<string | null>(null);
+  // Void payment's refusals, by payment id, each drawn under its payment's row.
+  const [paymentMessages, setPaymentMessages] = useState<RowMessages>(NO_ROW_MESSAGES);
 
+  const payerRef = useRef<HTMLInputElement>(null);
   async function addPayment() {
     const refusals: string[] = [];
     if (!payCustomerId || !payTypeId || !payReceivedDate) {
@@ -554,6 +563,10 @@ export function BatchDetail({ id }: { id: string }) {
     }
     const amountRefusal = decimalRefusal(PAYMENT_AMOUNT.label, payAmount, PAYMENT_AMOUNT.box, { required: true });
     if (amountRefusal !== null) refusals.push(amountRefusal);
+    // Check # goes as typed, so it is measured as typed, against the limit the schema reads
+    // (ruling 17, T60). It follows the Amount, as its box does.
+    const referenceRefusal = textRefusal(payReference, PAYMENT_REFERENCE);
+    if (referenceRefusal !== null) refusals.push(referenceRefusal);
     if (refusals.length > 0) { setAddPaymentMessage(refusals.join("\n")); return; }
     setAddingPayment(true);
     try {
@@ -566,6 +579,9 @@ export function BatchDetail({ id }: { id: string }) {
       }));
       setPayCustomerId(""); setPayTypeId(""); setPayAmount(""); setPayReference(""); setPayReceivedDate("");
       setAddPaymentMessage(null);
+      // Ruling 3 (the owner's answer of 2026-11-30): a new payment's row has no box, so the cursor
+      // goes back to the Add payment row's first box, ready for the next.
+      focusWhenShown(() => payerRef.current);
     } catch (e) {
       setAddPaymentMessage((e as Error).message);
     } finally {
@@ -582,14 +598,20 @@ export function BatchDetail({ id }: { id: string }) {
       verb: "voiding", blankRefusal: "A reason is required to void a payment.",
     });
     if (reason === null) return; // cancelled
-    if (!reason.trim()) { setError("A reason is required to void a payment."); return; }
+    // A row's action reports on its row (ruling R1), never the banner Post, Reopen and Void batch
+    // share: on a long batch the banner is far above the payment, and a later header action
+    // cleared it.
+    const label = `${payment.customerCode}, ${payment.paymentTypeName} ${formatMoney(payment.amount)}`;
+    const report = (text: string) => setPaymentMessages((cur) => withRowMessage(cur, payment.id, { label, text }));
+    const listed = (batch?.payments ?? []).map((p) => p.id);
+    setPaymentMessages((cur) => startingRowAction(cur, payment.id, listed));
+    if (!reason.trim()) { report("A reason is required to void a payment."); return; }
     try {
       await applyMutation(() => api<BatchDetailData>(`/api/receivables/batches/${id}/payments/${payment.id}`, {
         method: "DELETE", body: JSON.stringify({ reason }),
       }));
-      setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      report((e as Error).message);
     }
   }
 
@@ -734,12 +756,13 @@ export function BatchDetail({ id }: { id: string }) {
             <Combobox value={payCustomerId} options={customerOptions(customers, { blank: "Select…" })}
                     disabled={!createPaymentGate.allowed || !customersGate.allowed}
                     title={!createPaymentGate.allowed ? createPaymentGate.title : customersGate.title}
-                    onSelect={(v) => setPayCustomerId(v)} ariaLabel="Payer customer" className="mt-1 w-64" />
+                    onSelect={(v) => setPayCustomerId(v)} ariaLabel="Payer customer" className="mt-1 w-64" ref={payerRef}
+                    onEnter={(e) => addRowEnter(e, !createPaymentGate.allowed || addingPayment, () => void addPayment())} />
           </label>
           <label className="block">
             Payment type
             <select value={payTypeId} disabled={!createPaymentGate.allowed} title={createPaymentGate.title}
-                    onChange={(e) => setPayTypeId(e.target.value)}
+                    onChange={(e) => setPayTypeId(e.target.value)} onKeyDown={(e) => addRowEnter(e, !createPaymentGate.allowed || addingPayment, () => void addPayment())}
                     className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`}>
               <option value="">Select…</option>
               {inMenuOrder(paymentTypes, (r) => r.name).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -748,13 +771,13 @@ export function BatchDetail({ id }: { id: string }) {
           <label className="block">
             Amount
             <input value={payAmount} inputMode="decimal" disabled={!createPaymentGate.allowed} title={createPaymentGate.title}
-                   onChange={(e) => setPayAmount(e.target.value)}
+                   onChange={(e) => setPayAmount(e.target.value)} onKeyDown={(e) => addRowEnter(e, !createPaymentGate.allowed || addingPayment, () => void addPayment())}
                    className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`} />
           </label>
           <label className="block">
             Check #
             <input value={payReference} disabled={!createPaymentGate.allowed} title={createPaymentGate.title}
-                   onChange={(e) => setPayReference(e.target.value)}
+                   onChange={(e) => setPayReference(e.target.value)} onKeyDown={(e) => addRowEnter(e, !createPaymentGate.allowed || addingPayment, () => void addPayment())}
                    className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`} />
           </label>
           <label className="block">
@@ -763,7 +786,7 @@ export function BatchDetail({ id }: { id: string }) {
                 in hand) — `max` keeps the picker honest up front. */}
             <input type="date" value={payReceivedDate} max={formatDateOnly(todayDateOnly())}
                    disabled={!createPaymentGate.allowed} title={createPaymentGate.title}
-                   onChange={(e) => setPayReceivedDate(e.target.value)}
+                   onChange={(e) => setPayReceivedDate(e.target.value)} onKeyDown={(e) => addRowEnter(e, !createPaymentGate.allowed || addingPayment, () => void addPayment())}
                    className={`${INPUT_COMPACT} mt-1 block disabled:cursor-not-allowed disabled:bg-surface-50`} />
           </label>
           <button onClick={() => void addPayment()} disabled={!createPaymentGate.allowed || addingPayment} title={createPaymentGate.title}
@@ -833,6 +856,13 @@ export function BatchDetail({ id }: { id: string }) {
                       </button>
                     </td>
                   </tr>
+                  {rowMessageText(paymentMessages, p.id) !== null && (
+                    <tr>
+                      <td colSpan={8} className="px-2 pb-2">
+                        <PanelMessage message={rowMessageText(paymentMessages, p.id)} />
+                      </td>
+                    </tr>
+                  )}
                   {expandedPaymentId === p.id && (
                     <tr>
                       <td colSpan={8}>
@@ -860,6 +890,8 @@ export function BatchDetail({ id }: { id: string }) {
             </tbody>
           </table>
         </div>
+        {/* A refused void whose payment the batch no longer lists, named by its payment. */}
+        <PanelMessage message={unlistedRowMessages(paymentMessages, batch.payments.map((p) => p.id))} />
       </section>
 
           </>

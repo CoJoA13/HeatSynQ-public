@@ -3,7 +3,7 @@
 // behavior already carry thorough coverage in tests/certs.test.ts (Task 5). This file does NOT
 // re-derive that coverage field by field; it pins the exact contract the WORKLIST PAGE depends on
 // instead: filters combined the way the filter bar actually sends them (not one at a time), the
-// `sequence` field the page turns into the `#92036-3` order label, and — the one genuine gap
+// `sequence` field the page turns into the `#58217-3` order label, and — the one genuine gap
 // nothing else in the suite exercises — `failCount` with actual failing readings, across more
 // than one requirement on a cert. The page itself has no vitest coverage of its own; it is
 // exercised visually here (this task) and end-to-end by Task 20.
@@ -112,7 +112,7 @@ describe("listCerts — the certifications worklist's own filter and column cont
       .toEqual([live.id, voided.id].sort());
   });
 
-  it("populates `sequence` for a SHIPMENT-scope row — the `#92036-3` order label the worklist renders — and leaves it null for ORDER/LOAD scope", async () => {
+  it("populates `sequence` for a SHIPMENT-scope row — the `#58217-3` order label the worklist renders — and leaves it null for ORDER/LOAD scope", async () => {
     const { order, customer } = await savedOrder();
     const shipper = await makeShipment(customer.id, order.id, 3);
     const shipmentCert = await createCert({ orderId: order.id, scope: "SHIPMENT", shipperId: shipper.id });
@@ -129,8 +129,8 @@ describe("listCerts — the certifications worklist's own filter and column cont
     const riderPart = await makePart(customer.id);
     await giveSteps(leadPart.id);
     const code = await prisma.inspectionCode.create({ data: { name: "CL-Hardness" } });
-    await asSystem(() => addPartInspection(leadPart.id, { inspectionCodeId: code.id, sort: 0, min: 28, max: 32 }));
-    await asSystem(() => addPartInspection(riderPart.id, { inspectionCodeId: code.id, sort: 0, min: 28, max: 32 }));
+    await asSystem(() => addPartInspection(leadPart.id, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
+    await asSystem(() => addPartInspection(riderPart.id, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "",
       lines: [
@@ -141,12 +141,12 @@ describe("listCerts — the certifications worklist's own filter and column cont
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
     expect(cert.requirements).toHaveLength(2);
 
-    // Requirement 1: one pass (30.0, within 28-32), one fail (20.0, below min).
+    // Requirement 1: one pass (42.0, within 40-45), one fail (20.0, below min).
     // Requirement 2: one fail (26.0, below min). A reading left with no value at all (`passed`
     // stays null) counts toward neither passedCount nor failCount.
     await asSystem(() => replaceReadings(cert.id, {
       requirements: [
-        { id: cert.requirements[0].id, readings: [{ value: "30.0" }, { value: "20.0" }] },
+        { id: cert.requirements[0].id, readings: [{ value: "42.0" }, { value: "20.0" }] },
         { id: cert.requirements[1].id, readings: [{ value: "26.0" }] },
       ],
     }, { afterPrint: false }));
@@ -167,7 +167,7 @@ describe("listCerts — the certifications worklist's own filter and column cont
     const part = await makePart(customer.id);
     await giveSteps(part.id);
     const code = await prisma.inspectionCode.create({ data: { name: "CL-Pending" } });
-    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: 28, max: 32 }));
+    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "",
       lines: [{ partId: part.id, qty: 10, weight: "25.00" }],
@@ -176,7 +176,7 @@ describe("listCerts — the certifications worklist's own filter and column cont
     expect(cert.requirements).toHaveLength(1);
 
     await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "30.0" }, { value: null }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "42.0" }, { value: null }] }],
     }, { afterPrint: false }));
 
     const [row] = await listCerts({ customerId: customer.id });

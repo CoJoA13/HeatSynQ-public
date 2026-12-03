@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
+import { VIEW_NAME } from "../lib/saved-view-boxes";
 
 // saved-views.ts — audited normally (auditedCreate/auditedUpdate/auditedSoftDelete throughout).
 // CRUD, own-rows-only, one default per user (design spec §8). Every read/write below is keyed on
@@ -28,7 +29,8 @@ function toRow(v: { id: string; name: string; config: unknown; isDefault: boolea
 // nullable) column, so there is no `Prisma.DbNull` case here the way order-drafts.ts has one.
 const toJson = (value: unknown) => (value === null ? Prisma.JsonNull : (value as Prisma.InputJsonValue));
 
-const NAME = z.string().trim().min(1).max(80);
+// The limit is `VIEW_NAME`'s (ruling 17): the board checks the same box before it sends.
+const NAME = z.string().trim().min(1).max(VIEW_NAME.max);
 // `config` is opaque Json to the server — the client owns its shape (columns/filters/sort) — so
 // there is deliberately no schema on its internals, only a presence check: without it, a missing
 // `config` on create would sail past validation as `undefined` (z.unknown() type-checks it) and

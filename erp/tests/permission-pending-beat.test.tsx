@@ -1,7 +1,7 @@
 // #678: two controls that read a permission no longer take a read that is out, or one that failed,
 // for no grants. The template editor's preview pane trusts the editor's own permission read and
 // shows the shared "Loading…" line until it answers (`previewListAccess`,
-// src/lib/template-editor.ts); the practice reset button carries no "Requires admin.edit" title
+// src/lib/template-editor.ts); the practice reset button carries no "Requires the Admin edit permission." title
 // until its read has answered, and names a failed read beside itself.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -42,7 +42,7 @@ describe("the preview pane", () => {
 
   it("an answer without orders.view keeps the permission notice", () => {
     const html = pane(["templates.view"]);
-    expect(html).toContain("Picking an order to preview requires the <code>orders.view</code> permission.");
+    expect(html).toContain("Picking an order to preview requires the Orders view permission.");
     expect(html).not.toContain(">Loading…</p>");
   });
 

@@ -335,7 +335,7 @@ describe.each(["bins", "skids"] as const)("the shipment side of the %s example (
     });
     const boxes = stored.map(shipmentContainerFields);
     const view = shipmentTotals(savedShipmentTotalsInput(
-      [{ id: "so1", label: `${ORDER_NUMBER}-1`, lines: [{ weight: order.lines[0].weight }], containers: stored }], NO_REPORTS));
+      [{ id: "so1", label: `${ORDER_NUMBER}-1`, lines: [{ weight: order.lines[0].weight, qty: order.lines[0].qty }], containers: stored }], NO_REPORTS));
     expect(reading.quantity).toBe(String(order.lines[0].qty));
     expect(reading.rows).toEqual(boxes.map((row, index) => ({
       type: order.containers[index].typeName, count: row.count, tareEach: row.tareEach, tareTotal: formatNumber(tareTotal(row), 2),

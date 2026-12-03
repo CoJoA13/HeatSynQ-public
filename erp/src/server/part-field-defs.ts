@@ -5,14 +5,17 @@ import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { PART_FIELD_TYPES } from "../lib/part-constants";
+import { PART_FIELD_NAME, PART_FIELD_SORT_MIN } from "../lib/part-field-boxes";
 import type { Blocker } from "./reference-blockers";
 
 export type PartFieldDefRow = { id: string; name: string; type: string; sort: number; active: boolean };
 
+// The Name's limit and the Sort's floor are the ones the Part fields screen states
+// (src/lib/part-field-boxes.ts; ruling 17).
 const FIELDS = {
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(PART_FIELD_NAME.max),
   type: z.enum(PART_FIELD_TYPES),
-  sort: z.number().int().min(0),
+  sort: z.number().int().min(PART_FIELD_SORT_MIN),
   active: z.boolean().optional(),
 };
 const CREATE = z.object(FIELDS).strict();

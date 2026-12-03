@@ -17,10 +17,14 @@ import { AGING_BUCKETS, AGING_BUCKET_LABELS, AGING_MONEY_FIELDS, isAgingRowAllZe
 import { formatDateOnly, todayDateOnly } from "@/lib/business-days";
 import { ReceivablesNav } from "../ReceivablesNav";
 import { PageHeader } from "@/components/PageHeader";
+import { GateNotice } from "@/lib/report-ui";
 import { AtAGlance } from "@/components/AtAGlance";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { agingEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirror of src/server/aging.ts's `AgingRow` — not imported from src/server/** (CLAUDE.md
 // "Constraints that will bite you": a client component pulling from there drags node:async_hooks
@@ -61,13 +65,17 @@ export function AgingReport() {
   const viewGate = gate(perms, "receivables.view");
   const customersGate = gate(perms, "customers.view");
 
-  const [asOf, setAsOf] = useState(() => formatDateOnly(todayDateOnly()));
+  // The date the page opened on: As of starts there, and an empty list says so until it moves
+  // (ruling 7, `agingEmptyWords`).
+  const [openedOn] = useState(() => formatDateOnly(todayDateOnly()));
+  const [asOf, setAsOf] = useState(openedOn);
   const [customerId, setCustomerId] = useState("");
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [rows, setRows] = useState<AgingRow[]>([]);
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say
-  // so, never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
+  // The query the shown rows were read for, distinct from "the array is empty" (HANDOFF §5.15): a
+  // failed fetch must say so, never render as a genuinely empty, healthy report, and the empty
+  // words name only filters whose read has answered (ruling 7, `filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The customer filter's own line (#639, the CertList #144 shape): `error` is cleared by every
   // aging read that lands, so a picker failure written there vanished while the picker stayed empty.
@@ -87,13 +95,13 @@ export function AgingReport() {
     try {
       data = await api<AgingRow[]>(`/api/receivables/aging?${query}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setRows(data);
     setError(null);
-    setLoaded(true);
+    setLandedFor(query);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -108,13 +116,16 @@ export function AgingReport() {
   }, [customersGate.allowed]);
 
   // §5.16: a caller without receivables.view sees the page saying why, never a silently empty one.
+  // Three states, the reports' `GateNotice`: "Loading…" while the permission read is out and its
+  // error when it fails, where both used to read "Requires receivables.view".
   if (!viewGate.allowed) {
     return (
-      <div className="min-w-0 p-3 sm:p-6">
-        <ReceivablesNav />
-        <PageHeader title={TITLE} subtitle={SUBTITLE} />
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view A/R aging."}</p>
-      </div>
+      <GateNotice
+        header={<>
+          <ReceivablesNav />
+          <PageHeader title={TITLE} subtitle={SUBTITLE} />
+        </>}
+        gate={viewGate} />
     );
   }
 
@@ -131,7 +142,7 @@ export function AgingReport() {
     return next;
   }, { ...ZERO_TOTALS });
   // The card's two figures are the footer's, shown once the read has landed and only while it did.
-  const figures = loaded && !error;
+  const figures = landedFor !== null && !error;
 
   return (
     <div className="min-w-0 p-3 sm:p-6">
@@ -174,6 +185,9 @@ export function AgingReport() {
       <p className="mb-2 text-sm text-ink-500">Unapplied credit and cash reduce Net.</p>
 
       <div className={`${CARD_FLUSH} overflow-x-auto`}>
+        <FilteredList state={filteredListState({ landedFor, key: query, failed: error !== null, count: visibleRows.length })}
+                      words={agingEmptyWords({ asOf, customer: pickedLabel(customerOptions(customers), customerId) }, openedOn)}
+                      className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -198,13 +212,6 @@ export function AgingReport() {
                 <td className={`${TABLE_CELL} tabular-nums text-right`}>{formatMoney(r.net)}</td>
               </tr>
             ))}
-            {visibleRows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={AGING_BUCKETS.length + 3} className="p-4 text-center text-ink-500">
-                  No aging activity
-                </td>
-              </tr>
-            )}
           </tbody>
           {visibleRows.length > 0 && (
             <tfoot>
@@ -221,6 +228,7 @@ export function AgingReport() {
             </tfoot>
           )}
         </table>
+        </FilteredList>
       </div>
       </div>
       {/* The card's figures are the footer's: Current, and Total A/R as the footer's Net (the file

@@ -81,13 +81,22 @@ export function periodFigures(
 
 export const UNCOMMITTED_YEAR_TITLE = `Enter a year from ${MIN_CLOSE_YEAR} to ${MAX_CLOSE_YEAR}`;
 export const FIGURES_FAILED_TITLE = "The schedule for this period could not be loaded";
+export const PERIODS_FAILED_TITLE = "The closed periods could not be loaded";
+
+/** Where the closed-periods read stands. The prior-month check reads that list, so the button is
+ *  held until it has answered: an empty list that was never read is not "nothing closed yet". */
+export type PeriodsRead = "loading" | "error" | "ready";
+export function periodsRead(listLoaded: boolean, listError: string | null): PeriodsRead {
+  return listError !== null ? "error" : listLoaded ? "ready" : "loading";
+}
 
 /** The Close button's title (its disabled reason), or undefined when it may be clicked. In order: a
  *  missing permission, the two dangerous specials' gate first; then the period's figures (an
  *  uncommitted year, a read still out, a failed read); then the schedule's variance; then the
- *  prior month; then a close already in flight. */
+ *  closed-periods read the prior-month check stands on (still out, or failed); then the prior
+ *  month; then a close already in flight. */
 export function closeTitle(input: {
-  editGate: Gate; closeDoGate: Gate; figures: PeriodFigures; priorOk: boolean; closing: boolean;
+  editGate: Gate; closeDoGate: Gate; figures: PeriodFigures; periodsRead: PeriodsRead; priorOk: boolean; closing: boolean;
 }): string | undefined {
   if (!input.editGate.allowed) return input.editGate.title;
   if (!input.closeDoGate.allowed) return input.closeDoGate.title;
@@ -97,6 +106,8 @@ export function closeTitle(input: {
   if (figures.status === "loading" || figures.preliminary === null) return "Loading…";
   const { variance } = figures.preliminary.schedule;
   if (variance !== 0) return `Variance must be zero to close (currently ${formatMoney(variance)})`;
+  if (input.periodsRead === "loading") return "Loading…";
+  if (input.periodsRead === "error") return PERIODS_FAILED_TITLE;
   if (!input.priorOk) return "The prior month must be closed first";
   if (input.closing) return "Closing…";
   return undefined;

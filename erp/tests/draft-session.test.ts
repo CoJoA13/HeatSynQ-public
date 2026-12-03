@@ -118,7 +118,7 @@ describe("document identity lifecycle", () => {
   });
   it("the failed-check status names hidden drafts only while some are retained (#332)", async () => {
     const { session, store } = setup();
-    expect(sessionCheckStatus(false, store.getSnapshot())).toBe("Confirming your session…");
+    expect(sessionCheckStatus(false, store.getSnapshot())).toBe("Loading…");
     expect((await session.validateIdentity(async () => { throw new Error("offline"); })).kind).toBe("retry");
     expect(sessionCheckStatus(true, store.getSnapshot()))
       .toBe("Could not confirm your session. Your retained drafts are hidden. Please retry.");

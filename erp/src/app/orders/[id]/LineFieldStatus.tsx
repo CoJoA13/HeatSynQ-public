@@ -48,7 +48,7 @@ export function FieldMark({ fieldLabel, view, server, onRestore }: {
   if (view.mark !== "not-saved") return null;
   return (
     <>
-      <span role="alert" aria-label={`${fieldLabel} not saved`} className="ml-2 text-xs font-medium text-red-700">Not saved</span>
+      <span role="alert" aria-label={`${fieldLabel} not saved`} className="ml-2 whitespace-nowrap text-xs font-medium text-red-700">Not saved</span>
       <button type="button" disabled={view.saving}
               title={view.saving ? "Wait for this save to finish before restoring" : undefined}
               aria-label={`Restore ${fieldLabel} to ${server}`}

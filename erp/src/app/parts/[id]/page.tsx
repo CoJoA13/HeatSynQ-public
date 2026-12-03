@@ -8,6 +8,9 @@ import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
 import { useEditGuard } from "@/lib/use-edit-guard";
 import { useSaveScope } from "@/lib/save-scope";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { anyHeldUnder } from "@/lib/held-texts";
+import { INSPECTIONS_HELD } from "@/lib/inspection-holds";
 import type { CertScopeValue } from "@/lib/cert-constants";
 import { BlockerPanel, type Blocker } from "@/components/BlockerPanel";
 import { IdentitySection } from "./IdentitySection";
@@ -56,6 +59,11 @@ export type Part = {
   active: boolean;
 };
 
+/** The tab that draws the saved inspection rows: badged while one of their cells holds a text that
+ *  is too long (`RecordTabs`' `alsoUnsaved`). A row's registered name carries its inspection code,
+ *  which no tab leaf can list, so the page says it from the hold's store. */
+const INSPECTION_TABS: readonly string[] = ["specs"];
+
 export default function PartDetailPage() {
   const { id } = useParams<{ id: string }>();
   // Next reuses this route's component instance across /parts/A -> /parts/B (only the param
@@ -100,6 +108,14 @@ function PartDetail({ id }: { id: string }) {
   // save's optimistic value — the merge protects only the focused field; the scope protects
   // every other key (an in-flight `active`/`serializationRequired` toggle included).
   const saveScope = useSaveScope();
+  // The page's one overlay of held texts (ruling 17, PR 7b; src/lib/held-texts.ts): a text that is
+  // too long for Part number, Name, Description or Process name (the Identity section), or for a
+  // saved inspection row's Sample qty or Location (the Inspections section), stays in its box,
+  // unsent and marked Not saved, while `part` and the section's rows go on holding the stored
+  // value. It is built here, above the early return, because both sections write it and this page
+  // reads it for the inspections' tab badge. The four Identity boxes are always drawn, so nothing
+  // prunes them; the Inspections section prunes its own rows' entries wherever a row can go.
+  const holds = useHeldTexts();
 
   const fetchPart = useCallback(() => api<Part>(`/api/parts/${id}`), [id]);
   const applyPart = useCallback((p: Part) => {
@@ -257,10 +273,13 @@ function PartDetail({ id }: { id: string }) {
       <div className="flex flex-col gap-6 min-[1360px]:flex-row min-[1360px]:items-start">
       <div className="min-w-0 flex-1">
       {/* Six tabs over the mounted sections (spec §4.4; src/lib/part-tabs.ts): every section stays
-          mounted, so the blur-saves, the process draft and the recovery notices are untouched. */}
-      <RecordTabs label={PART_TAB_LABEL} tabs={partTabs()} panels={{
+          mounted, so the blur-saves, the process draft and the recovery notices are untouched. A held
+          Identity text badges its tab by its label (the leaf's `sections`); a held inspection cell
+          by `alsoUnsaved`. */}
+      <RecordTabs label={PART_TAB_LABEL} tabs={partTabs()}
+                  alsoUnsaved={anyHeldUnder(holds.held, INSPECTIONS_HELD) ? INSPECTION_TABS : undefined} panels={{
         identity: (
-          <IdentitySection part={part} perms={perms} save={save} patchDraft={patchDraft} editGuard={editGuard}
+          <IdentitySection part={part} perms={perms} save={save} patchDraft={patchDraft} editGuard={editGuard} holds={holds}
                             onError={setError} onOptionsError={addLoadError} />
         ),
         process: (
@@ -271,7 +290,7 @@ function PartDetail({ id }: { id: string }) {
         specs: (
           <>
             <div id="specifications"><SpecsSection partId={id} perms={perms} onOptionsError={addLoadError} /></div>
-            <div id="inspections"><InspectionsSection partId={id} perms={perms} onOptionsError={addLoadError} /></div>
+            <div id="inspections"><InspectionsSection partId={id} perms={perms} holds={holds} onOptionsError={addLoadError} /></div>
           </>
         ),
         pricing: (

@@ -5,6 +5,11 @@
 // Task 5): Notes sits on Overview; Charges and Serials on Parts & containers; Documents on Loads &
 // travelers only (one mount); History on Files & history. `HUB_SECTION_TAB` is what the E2E
 // helpers read under plain node, so this file stays erasable: a type-only import, no enum.
+//
+// Overview badges for its four self-saving text boxes while one holds a text too long to save
+// (ruling 17, PR 7a): each registers under its own label, and the labels are typed here, not
+// imported, for the reason above. tests/order-hub-tabs.test.ts holds them to `ORDER_HEADER_TEXTS`
+// (src/lib/order-boxes.ts), the labels the boxes register under.
 import type { RecordTab } from "./record-tabs";
 
 export const HUB_TAB_LABEL = "Order sections";
@@ -23,7 +28,7 @@ const IDS: Record<HubTabKey, string[]> = {
 
 export function orderHubTabs(loadNumbers: number[]): RecordTab[] {
   return [
-    { key: "overview", label: "Overview", sections: [], ids: IDS.overview },
+    { key: "overview", label: "Overview", sections: ["PO number", "VS reference", "Customer job", "Order notes"], ids: IDS.overview },
     { key: "parts", label: "Parts & containers", sections: ["Lines", "Containers", "Serials", "Charges"], ids: IDS.parts },
     { key: "process", label: "Process", sections: [], ids: IDS.process },
     { key: "loads", label: "Loads & travelers", sections: ["Loads"], ids: [...IDS.loads, ...loadNumbers.map((n) => `load-${n}`)] },

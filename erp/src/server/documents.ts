@@ -391,8 +391,8 @@ export async function getDocument(docId: string): Promise<DocumentMeta & { fileD
 }
 
 /**
- * `traveler-91246.pdf`, `traveler-91246-load-3.pdf`, `ticket-92826.pdf`, `bol-92826.pdf`,
- * `cert-92036.pdf` — what the browser tab and any save-as dialog show. A cert has no number of
+ * `traveler-63508.pdf`, `traveler-63508-load-3.pdf`, `ticket-61744.pdf`, `bol-61744.pdf`,
+ * `cert-58217.pdf` — what the browser tab and any save-as dialog show. A cert has no number of
  * its own (spec §3.19), so its friendly name is its owning order's number instead — the same
  * number spec §10.3's cert layout itself prints under "Order No.".
  *
@@ -424,7 +424,7 @@ export function documentFilename(
     // An invoice is named by the order it bills; a credit carries a number of its own
     // (P5A design spec §10). `creditNumber` is the CALLER's to supply, exactly as
     // `orderNumber`/`shipperNumber` already are — this function performs no lookups. Since #588 the
-    // names are `invoiceFileName`'s (`Invoice-92026.pdf`, `Credit-1000.pdf`), the names a copy filed
+    // names are `invoiceFileName`'s (`Invoice-58104.pdf`, `Credit-1000.pdf`), the names a copy filed
     // in the customer's folder carries too; `String` keeps a hand-built meta's null id printing as
     // the other arms print it.
     case "INVOICE":
@@ -450,7 +450,7 @@ export function documentFilename(
  *
  * Regression note (Task 3 review round 2): the pre-extraction `traveler.ts` joined
  * `order: { select: { orderNumber: true } }` into its own document-select query specifically so
- * the download route could name the file `traveler-91246.pdf` rather than a raw cuid. The initial
+ * the download route could name the file `traveler-63508.pdf` rather than a raw cuid. The initial
  * extraction dropped that join without adding a substitute at the one call site that needed it,
  * so every downloaded filename regressed to `traveler-<cuid>.pdf`. This function is that
  * substitute, generalized to all four kinds — one extra, targeted read per download, never one

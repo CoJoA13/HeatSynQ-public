@@ -1,6 +1,6 @@
 // The six guard pages' header boxes type through a pure `patchDraft` (#574).
 //
-// What this proves. Each of the 31 header boxes on the six pages that apply server payloads through
+// What this proves. Each of the 36 header boxes on the six pages that apply server payloads through
 // the edit guard (the order hub, the saved shipment, the invoice, the cert, the customer page and
 // Accounting) has an `onChange` that calls the page's `patchDraft` with the typed text under the
 // box's own key, once, and never the page's setter with an object built from the render's copy.
@@ -14,7 +14,9 @@
 // payload's other fields are lost.
 //
 // And the customer page's eight keyed list cells (five address fields, three contact fields), whose
-// setters are fed through `applyRows`, each hand that setter an updater over the rows alone: the
+// setters are fed through `applyRows`, each ask the hold first (ruling 17, PR 7b: a cell that holds
+// a text too long types into the hold's overlay, never the rows) and, not held, hand that setter
+// an updater over the rows alone: the
 // handler reads the typed text first, and the updater sets that one field of the row whose id it
 // closed over and nothing of any other row. The event's value is moved after the handler returns
 // and before the updater runs, as a replayed updater would find the live input, so an updater that
@@ -25,9 +27,10 @@
 // non-functional action is that action, which is what the demonstration half states by hand. Nor
 // does this file pin the rule across `src/`: tests/functional-setter-sweep.test.ts does, and it
 // derives every `patchDraft` `onChange` in a guard-calling file and holds that set to the site list
-// (tests/helpers/header-setter-sites.ts, hand-written, 31 rows, each a tag found by the key its
+// (tests/helpers/header-setter-sites.ts, hand-written, 36 rows, each a tag found by the key its
 // `onFocus` registers with the guard), and every `onChange` there that calls a guard-fed setter
-// itself, held to the keyed-cell list beside it (8 rows, each found by its `noteFocusCell`).
+// itself, held to the keyed-cell list beside it (8 rows, each found by its `noteFocusCell`, the
+// hold's focus over the cell).
 //
 // vitest has no DOM, so each handler and each `patchDraft` is lifted from the page's own source and
 // run over a hand-built environment (tests/helpers/source-lift.ts says why). The function under
@@ -38,6 +41,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { makeEditGuard } from "@/lib/use-edit-guard";
+import { heldKey } from "@/lib/held-texts";
 import { keepTravelerPrinted } from "@/lib/traveler-printed";
 import { all, run } from "./helpers/source-lift";
 import { jsxTags, type JsxTag } from "./helpers/jsx-source";
@@ -79,12 +83,15 @@ const applied = <T,>(state: T, action: T | ((cur: T) => T)): T =>
 const SITES = PAGES.flatMap((page) => page.keys.map((entry) => {
   const key = typeof entry === "string" ? entry : entry.key;
   const computed = typeof entry !== "string";
-  return { page, key, computed, focus: computed ? page.focus("KEY").replace('"KEY"', COMPUTED_KEY_IDENTIFIER) : page.focus(key) };
+  // A computed site's `onFocus` spells its key as the identifier the box reads it from. The page
+  // is asked with the site's own key, since which spelling a key takes can depend on the key (the
+  // customer page's held texts register through `noteFocus`, its other boxes through `noteFocusC`).
+  return { page, key, computed, focus: computed ? page.focus(key).replace(`"${key}"`, COMPUTED_KEY_IDENTIFIER) : page.focus(key) };
 }));
 
 describe("each header box types through the page's patchDraft", () => {
-  it("lists #574's 30 sites and #588's Invoice folder box", () => {
-    expect(SITES).toHaveLength(31);
+  it("lists #574's 30 sites, #588's Invoice folder box and the five date boxes that save on leaving", () => {
+    expect(SITES).toHaveLength(36);
   });
 
   it.each(SITES.map((site) => [site.page.file, site.focus, site] as const))(
@@ -96,13 +103,30 @@ describe("each header box types through the page's patchDraft", () => {
       const patchDraft = vi.fn();
       const setter = vi.fn();
       const render = { [site.key]: "old", other: "o0" };
+      // The order hub's four boxes, the saved shipment's six texts, the invoice's four, the
+      // certification's two (ruling 17, PR 7a) and the customer page's eight (PR 7b: six sites, the
+      // three Standing notes being one) ask the hold first: `typeHeld` takes the keystroke
+      // of a box that is HELD and answers true. Here no box is held, so it answers false and the
+      // keystroke goes to patchDraft as on every other page. The held half, where patchDraft is not
+      // called, is tests/order-hub-held-boxes.test.ts, tests/shipment-held-boxes.test.ts,
+      // tests/invoice-held-boxes.test.ts, tests/cert-held-boxes.test.ts and
+      // tests/customer-header-held-boxes.test.ts. A box the page does not
+      // list as held is handed no hold at all, so one that asked would throw: the shipment's
+      // Freight amount and Package count, and the customer's three figures and Request days
+      // override, and the five date boxes (the owner's answer 1 of 2026-11-29), must go on typing
+      // straight through patchDraft.
+      const store = {};
+      const heldTyped = vi.fn<(store: object, key: string, text: string) => boolean>(() => false);
+      const asksTheHold = site.page.held?.includes(site.key) ?? false;
       const environment: Record<string, unknown> = {
         patchDraft, [site.page.state]: render, [site.page.setter]: setter,
+        ...(asksTheHold ? { typeHeld: heldTyped, holds: { store } } : {}),
         ...(site.computed ? { key: site.key } : {}),
       };
       const handler = run<(e: unknown) => void>(onChange!, environment);
       handler(ev("typed"));
       expect(patchDraft.mock.calls).toEqual([[{ [site.key]: "typed" }]]);
+      expect(heldTyped.mock.calls).toEqual(asksTheHold ? [[store, site.key, "typed"]] : []);
       // The page's setter is never called from a keystroke: only patchDraft reaches it.
       expect(setter).not.toHaveBeenCalled();
     },
@@ -126,10 +150,19 @@ describe("each keyed list cell hands its applyRows-fed setter an updater over th
       const setter = vi.fn();
       const row = { id: "row-1" };
       // The handler closes over the list's row (`a` or `ct`) for its id, and over its setter; the
-      // rows' render copy is deliberately absent, so an updater that named it would throw.
-      const handler = run<(e: unknown) => void>(onChange!, { [site.page.setter]: setter, [site.page.row]: row });
+      // rows' render copy is deliberately absent, so an updater that named it would throw. Each
+      // cell asks the hold first (ruling 17, PR 7b), by its own key: `typeHeld` takes the
+      // keystroke of a cell that is HELD and answers true. Here no cell is held, so it answers
+      // false and the keystroke goes to the rows. The held half, where the setter is not called,
+      // is tests/customer-row-held-boxes.test.ts.
+      const store = {};
+      const heldTyped = vi.fn<(store: object, key: string, text: string) => boolean>(() => false);
+      const handler = run<(e: unknown) => void>(onChange!, {
+        [site.page.setter]: setter, [site.page.row]: row, typeHeld: heldTyped, holds: { store }, heldKey,
+      });
       const e = ev("typed");
       handler(e);
+      expect(heldTyped.mock.calls).toEqual([[store, `${site.page.collection}:row-1:${site.field}`, "typed"]]);
       expect(setter).toHaveBeenCalledOnce();
       const updater = setter.mock.calls[0][0] as (cur: Record<string, string>[]) => Record<string, string>[];
       expect(typeof updater, "the setter received an updater").toBe("function");

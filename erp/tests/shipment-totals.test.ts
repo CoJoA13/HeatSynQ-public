@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { TareRow, WeightInput } from "@/lib/net-weight";
 import { orderTotals } from "@/lib/order-totals";
 import {
-  NO_REPORTS, SHIPMENT_TOTALS_CAPTION, SHIPMENT_TOTALS_COLUMNS, containersReport, linesReport, newShipmentTotalsInput,
-  savedShipmentTotalsInput, shipmentTotals, totalsForCaption, withReport,
+  NO_REPORTS, PIECES_SHIPPED, SHIPMENT_TOTALS_CAPTION, SHIPMENT_TOTALS_COLUMNS, containersReport, linesReport, newShipmentTotalsInput,
+  savedShipmentTotalsInput, shipmentPieces, shipmentTotals, totalsForCaption, withReport,
   type ContainersReport, type LinesReport, type ShipmentReports, type ShipmentTotalsOrder, type ShipmentTotalsView,
   type TotalsReport, type TotalsTableView,
 } from "@/lib/shipment-totals";
@@ -21,11 +21,11 @@ const on = (label: string, lineWeights: WeightInput[], containers: TareRow[] = [
   ({ label, lineWeights, containers });
 
 /** The design's §12.1: order 1031 is 1,600.00 lb in 3 baskets at 42.50 lb, and order 1032 is
- *  450.00 lb with no container row. Order 1033 is 4,000.00 lb in 14 bins at 310 lb, as typed text. */
+ *  450.00 lb with no container row. Order 1033 is 4,000.00 lb in 14 bins at 295 lb, as typed text. */
 const BASKETS: TareRow = { count: 3, tareEach: 42.5 };
 const O1031 = on("1031-1", [1600], [BASKETS]);
 const O1032 = on("1032-1", [450]);
-const O1033 = on("1033-1", ["4000.00"], [{ count: "14", tareEach: "310" }]);
+const O1033 = on("1033-1", ["4000.00"], [{ count: "14", tareEach: "295" }]);
 const T1031 = table("Totals for 1031-1", "1,600.00", "127.50", "1,727.50");
 const T1032 = table("Totals for 1032-1", "450.00", "Not entered", "Not available");
 /** A shipment of the one order 1031-1: its table and the shipment's read the same. */
@@ -86,8 +86,8 @@ describe("Shipment totals over several orders", () => {
 
   it.each<[string, ShipmentTotalsOrder[], ShipmentTotalsView]>([
     ["adds up every order's Net and Tare, typed text beside stored numbers (T6)", [O1031, O1033], {
-      orders: [T1031, table("Totals for 1033-1", "4,000.00", "4,340.00", "8,340.00")],
-      shipment: table("Shipment totals", "5,600.00", "4,467.50", "10,067.50"),
+      orders: [T1031, table("Totals for 1033-1", "4,000.00", "4,130.00", "8,130.00")],
+      shipment: table("Shipment totals", "5,600.00", "4,257.50", "9,857.50"),
     }],
     ["has no Gross when an order has no containers, keeps the listed rows' Tare, and says so (T16, T12; answers 1 and 2)", [O1031, O1032], {
       orders: [T1031, T1032],
@@ -145,13 +145,13 @@ describe("Shipment totals over several orders", () => {
 
 describe("what a grid of a saved shipment hands up", () => {
   it("hands up nothing until the grid has a baseline", () => {
-    expect([linesReport(false, [{ weight: 1000 }], [{ weight: "600" }], true), containersReport(false, [BASKETS], true)])
+    expect([linesReport(false, [{ weight: 1000, qty: 150 }], [{ weight: "600", qty: "100" }], true), containersReport(false, [BASKETS], true)])
       .toEqual([null, null]);
   });
 
-  it("hands up the kept lines' saved weights, then each row's weight box as typed", () => {
-    expect(linesReport(true, [{ weight: 1000 }], [{ weight: "650" }, { weight: "" }], true))
-      .toEqual({ lineWeights: [1000, "650", ""], unsaved: true });
+  it("hands up the kept lines' saved weights and quantities, then each row's boxes as typed", () => {
+    expect(linesReport(true, [{ weight: 1000, qty: 150 }], [{ weight: "650", qty: "90" }, { weight: "", qty: "" }], true))
+      .toEqual({ lineWeights: [1000, "650", ""], lineQuantities: [150, "90", ""], unsaved: true });
   });
 
   it("hands up each container row's number of containers and tare each, and nothing more of the row", () => {
@@ -168,7 +168,7 @@ describe("what a grid of a saved shipment hands up", () => {
       linesReport(true, [], [], false), linesReport(true, [], [], true),
       containersReport(true, [], false), containersReport(true, [], true),
     ]).toEqual([
-      { lineWeights: [], unsaved: false }, { lineWeights: [], unsaved: true },
+      { lineWeights: [], lineQuantities: [], unsaved: false }, { lineWeights: [], lineQuantities: [], unsaved: true },
       { containers: [], unsaved: false }, { containers: [], unsaved: true },
     ]);
   });
@@ -235,25 +235,26 @@ describe("the tables' input on a saved shipment", () => {
     ["and not a report under a key no order has", { "so-9": { lines: { lineWeights: ["1"], unsaved: true } } }],
   ])("reads the page's saved rows %s", (_name, reports) => {
     expect(savedShipmentTotalsInput(SAVED, reports)).toEqual([
-      { label: "1031-1", lineWeights: [1000, 600], containers: [{ count: 3, tareEach: 42.5 }], unsaved: false },
-      { label: "1032-1", lineWeights: [450], containers: [], unsaved: false },
+      { label: "1031-1", lineWeights: [1000, 600], lineQuantities: [150, 100], containers: [{ count: 3, tareEach: 42.5 }], unsaved: false },
+      { label: "1032-1", lineWeights: [450], lineQuantities: [30], containers: [], unsaved: false },
     ]);
   });
 
   it.each<[string, ShipmentReports, ShipmentTotalsOrder]>([
-    ["the Lines grid's report in place of the saved lines", { "so-1": { lines: { lineWeights: [1000, "650"], unsaved: true } } },
-      { label: "1031-1", lineWeights: [1000, "650"], containers: [{ count: 3, tareEach: 42.5 }], unsaved: true }],
+    ["the Lines grid's report in place of the saved lines",
+      { "so-1": { lines: { lineWeights: [1000, "650"], lineQuantities: [150, "90"], unsaved: true } } },
+      { label: "1031-1", lineWeights: [1000, "650"], lineQuantities: [150, "90"], containers: [{ count: 3, tareEach: 42.5 }], unsaved: true }],
     ["the Containers grid's report in place of the saved rows", { "so-1": { containers: { containers: [{ count: "5", tareEach: "42.5" }], unsaved: true } } },
-      { label: "1031-1", lineWeights: [1000, 600], containers: [{ count: "5", tareEach: "42.5" }], unsaved: true }],
+      { label: "1031-1", lineWeights: [1000, 600], lineQuantities: [150, 100], containers: [{ count: "5", tareEach: "42.5" }], unsaved: true }],
     ["both reports, a grid emptied of its rows among them, and neither unsaved",
-      { "so-1": { lines: { lineWeights: ["1600"], unsaved: false }, containers: { containers: [], unsaved: false } } },
-      { label: "1031-1", lineWeights: ["1600"], containers: [], unsaved: false }],
+      { "so-1": { lines: { lineWeights: ["1600"], lineQuantities: ["250"], unsaved: false }, containers: { containers: [], unsaved: false } } },
+      { label: "1031-1", lineWeights: ["1600"], lineQuantities: ["250"], containers: [], unsaved: false }],
   ])("reads %s", (_name, reports, first) => {
     expect(savedShipmentTotalsInput(SAVED, reports)[0]).toEqual(first);
   });
 
   it("gives the saved page's tables as typed: the kept line counted, and the tag on the order and on the shipment", () => {
-    const lines = withReport(NO_REPORTS, "so-1", { part: "lines", value: linesReport(true, [{ weight: 1000 }], [{ weight: "650" }], true) });
+    const lines = withReport(NO_REPORTS, "so-1", { part: "lines", value: linesReport(true, [{ weight: 1000, qty: 150 }], [{ weight: "650", qty: "90" }], true) });
     const both = withReport(lines, "so-1", { part: "containers", value: containersReport(true, [{ count: "5", tareEach: "42.5" }], false) });
     expect(shipmentTotals(savedShipmentTotalsInput(SAVED, both))).toEqual({
       orders: [table("Totals for 1031-1", "1,650.00", "212.50", "1,862.50", null, true), T1032],
@@ -274,5 +275,48 @@ describe("the tables' input on the new-shipment form", () => {
     expect(newShipmentTotalsInput(selected)).toStrictEqual([
       { label: "#1031", lineWeights: ["1600.00"], containers: [{ count: "3", tareEach: "42.5" }] },
     ]);
+  });
+});
+
+// The saved shipment card's Pieces shipped (the owner's PR 4 ruling on #819, and the four answers of
+// 2026-11-30): the sum of every line's ship-now quantity as the grids show it, Incomplete while a box
+// does not read as a whole number. Figures are spelled out, not read from the leaf.
+describe("the card's Pieces shipped", () => {
+  it("is named in the ruling's own words", () => {
+    expect(PIECES_SHIPPED).toBe("Pieces shipped");
+  });
+  it("adds every order's stored and typed quantities, grouped", () => {
+    expect(shipmentPieces([{ lineQuantities: [1500, "90"] }, { lineQuantities: ["8.0"] }])).toBe("1,598");
+  });
+  it("is 0 for a shipment with no lines, and an order without quantities adds nothing", () => {
+    expect([shipmentPieces([]), shipmentPieces([{}])]).toEqual(["0", "0"]);
+  });
+  // "12." reads as 12 here, as the grid's own reader and the save read it (`typedQty`, `Number`).
+  it.each([["a blank box", ""], ["text", "1o"], ["a fraction", "2.5"]])(
+    "reads Incomplete over %s", (_name, typed) => {
+      expect(shipmentPieces([{ lineQuantities: [100, typed] }])).toBe("Incomplete");
+    });
+  it("sums a reversal's negative quantities as they stand", () => {
+    expect(shipmentPieces([{ lineQuantities: [-50, -10] }])).toBe("-60");
+  });
+  it("follows a grid's typed quantities over the saved ones once the grid reports", () => {
+    const typed = withReport(NO_REPORTS, "so-1", { part: "lines", value: linesReport(true, [], [{ weight: "1000", qty: "140" }, { weight: "600", qty: "100" }], true) });
+    expect([shipmentPieces(savedShipmentTotalsInput(SAVED_FOR_PIECES, NO_REPORTS)), shipmentPieces(savedShipmentTotalsInput(SAVED_FOR_PIECES, typed))])
+      .toEqual(["280", "270"]);
+  });
+});
+const SAVED_FOR_PIECES = [
+  { id: "so-1", label: "1031-1", lines: [{ qty: 150, weight: 1000 }, { qty: 100, weight: 600 }], containers: [] },
+  { id: "so-2", label: "1032-1", lines: [{ qty: 30, weight: 450 }], containers: [] },
+];
+
+describe("a Lines report that changes only its quantities", () => {
+  it("is a new report, so the card follows a quantity typed with no weight change", () => {
+    const first = withReport(NO_REPORTS, "so-1", { part: "lines", value: linesReport(true, [], [{ weight: "100", qty: "10" }], true) });
+    const same = withReport(first, "so-1", { part: "lines", value: linesReport(true, [], [{ weight: "100", qty: "10" }], true) });
+    const moved = withReport(first, "so-1", { part: "lines", value: linesReport(true, [], [{ weight: "100", qty: "12" }], true) });
+    expect(same).toBe(first);
+    expect(moved).not.toBe(first);
+    expect(moved["so-1"].lines?.lineQuantities).toEqual(["12"]);
   });
 });

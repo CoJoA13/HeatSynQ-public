@@ -127,7 +127,7 @@ async function part(customer: Customer, opts: { steps?: number; priced?: boolean
     await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: i, codeId: code.id, instruction: "Run." } });
     if (opts.priced) {
       await asSystem(() => addPartPrice(p.id, {
-        processStepCodeId: code.id, position: i, unitPrice: "6.5100", minimumCharge: "0.00", pricePer: "EACH",
+        processStepCodeId: code.id, position: i, unitPrice: "5.6900", minimumCharge: "0.00", pricePer: "EACH",
       }));
     }
   }
@@ -427,7 +427,7 @@ async function shippedForPricing(): Promise<string> {
   const today = todayDateOnly();
   const quote = await prisma.quote.create({
     data: {
-      quoteNumber: 1006, customerId: customer.id, quotedById: user.id,
+      quoteNumber: 2418, customerId: customer.id, quotedById: user.id,
       quoteDate: today, effectiveDate: addDays(today, -5), expiryDate: addDays(today, 30),
       lines: { create: quoted.map((p, i) => ({ position: i + 1, partId: p.id })) },
     },

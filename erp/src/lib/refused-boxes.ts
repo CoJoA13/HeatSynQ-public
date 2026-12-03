@@ -1,6 +1,6 @@
-// Whole-form Save refusals on New order and New shipment (owner ruling R13, 2026-10-22; G2-5,
-// G8-3): the refusals stay in the page-top banner, the cursor jumps to the first refused box, and
-// each box a refusal names carries `aria-invalid`. Both pages name a box by an element id; the id
+// Whole-form Save refusals on New order, New shipment and, since the owner's ruling 7 of
+// 2026-11-27, the quote page (owner ruling R13, 2026-10-22; G2-5, G8-3): the refusals stay in the page-top banner, the cursor jumps to the first refused box, and
+// each box a refusal names carries `aria-invalid`. Each page names a box by an element id; the id
 // may sit on the box itself or on a wrapper holding it (a combobox, a row), so both are resolved
 // here, once. Import-free and typed structurally so the tests drive it without a DOM.
 

@@ -30,7 +30,7 @@ const row: BoardRow = {
 };
 
 function renderBoard(overrides: Partial<BoardRow> = {}) {
-  return renderToStaticMarkup(<BoardTable rows={[{ ...row, ...overrides }]} loaded
+  return renderToStaticMarkup(<BoardTable rows={[{ ...row, ...overrides }]}
     visibleDefs={BOARD_COLUMNS} sort={{ sort: "receivedDate", dir: "asc" }}
     onToggleSort={() => {}} onOpenOrder={() => {}} />);
 }
@@ -80,7 +80,7 @@ describe("operational display formatting (#238)", () => {
     expect(column(html, "qty", "th")).not.toContain("<button");
 
     const onToggleSort = vi.fn();
-    const rendered = BoardTable({ rows: [row], loaded: true, visibleDefs: BOARD_COLUMNS,
+    const rendered = BoardTable({ rows: [row], visibleDefs: BOARD_COLUMNS,
       sort: { sort: "receivedDate", dir: "asc" }, onToggleSort, onOpenOrder: () => {} });
     const table = rendered.props.children;
     const thead = table.props.children[0];
@@ -290,8 +290,8 @@ describe("invoice lines on a FINALIZED invoice — the read-only branch (S3, #23
   });
 
   it("keeps the frozen quote label on an operation line, never a live join", () => {
-    const html = renderFinalizedLine("OPERATION", { priceSource: "QUOTE", sourceQuoteNumber: 1006 });
-    expect(text(html)).toContain("Quote #1006");
+    const html = renderFinalizedLine("OPERATION", { priceSource: "QUOTE", sourceQuoteNumber: 2418 });
+    expect(text(html)).toContain("Quote #2418");
   });
 
   it("does the same for the surcharge/freight/charge/cert/tax table", () => {

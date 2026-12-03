@@ -34,10 +34,10 @@ const OLD_SENTINEL_MIN = 31.027;
 function travelerData(steps: TravelerStep[]): TravelerData {
   return {
     orderNumber: 99201, poNumber: "", customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"], customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"], customerPhone: "",
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
     lines: [{ qty: 10, partNumber: "DEMO-10", partName: "Demo Part", description: "Fixture", eachWeight: 2, lineWeight: 20 }],
-    orderQty: 10, containers: [], materialName: "Ductile Iron", processId: "DEMO-10",
+    orderQty: 10, containers: [], materialName: "4140 Steel", processId: "DEMO-10",
     inspections: [], revisionNumber: 1, steps,
     sheets: [{ loadNumber: 1, loadQty: 10, loadWeight: 20, barcodeDataUri: BARCODE }],
     processName: "Austemper",

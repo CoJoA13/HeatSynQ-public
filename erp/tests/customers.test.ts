@@ -16,6 +16,7 @@ import { runWithContext } from "@/server/context";
 import { parseDateOnly } from "@/lib/business-days";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 // Task 8: the surcharges.test.ts precedent — an explicit system actor rather than relying on
 // context.ts's `{ id: null, name: "system" }` fallback for an unwrapped call, so these tests read
@@ -63,6 +64,19 @@ describe("customers service", () => {
     await expect(createCustomer({ name: "No code" })).rejects.toThrow(ZodError);
     await expect(createCustomer({ name: "No code" })).rejects
       .toMatchObject({ issues: [{ path: ["code"] }] });
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-52 and T-53. The customers list's Add
+  // row refuses a Code or a Name past its limit before it sends (CustomersPage's `add`), and each
+  // figure is the one this schema reads from src/lib/customer-boxes.ts. Spelled out here, never
+  // read from the leaf. The schema trims before it measures, so spaces either side are not counted.
+  it("Code is stored at 30 characters and Name at 200, trimmed, and one more is refused (ruling 17, T-52, T-53)", async () => {
+    const { id } = await createCustomer({ code: ` ${"C".repeat(30)} `, name: ` ${"n".repeat(200)} ` });
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id }, select: { code: true, name: true } }))
+      .toEqual({ code: "C".repeat(30), name: "n".repeat(200) });
+    await refusedTooBig(() => createCustomer({ code: "D".repeat(31), name: "Delta" }), ["code"], 30);
+    await refusedTooBig(() => createCustomer({ code: "DELTA", name: "n".repeat(201) }), ["name"], 200);
+    expect(await prisma.customer.count()).toBe(1);
   });
 
   it("rejects a whitespace-only code", async () => {
@@ -581,7 +595,7 @@ describe("customers service", () => {
    * PATTERN-MATCHING the refusal text. That coupling degrades silently: add a guard to
    * `deleteCustomer` and forget the UI, and its refusal renders as a bare error banner with no
    * blocker list and no export — a block that names nothing and offers no route out, which is
-   * exactly the Visual Shop dead end §5.14 was written to escape. #84 nearly shipped that way.
+   * exactly the legacy system's dead end §5.14 was written to escape. #84 nearly shipped that way.
    *
    * So the coupling is swept rather than commented: every templated "That customer still has …"
    * message in the service must appear in the page's match condition. The plain

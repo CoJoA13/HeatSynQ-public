@@ -38,6 +38,7 @@ function contract(value: Config) {
   expect(npm.groups).toEqual({
     prisma: { patterns: ["prisma", "@prisma/*"] },
     "prisma-security": { "applies-to": "security-updates", patterns: ["prisma", "@prisma/*"] },
+    "npm-security": { "applies-to": "security-updates", patterns: ["*"], "exclude-patterns": ["prisma", "@prisma/*"] },
     "npm-minor-and-patch": { "update-types": ["minor", "patch"], "exclude-patterns": ["prisma", "@prisma/*"] },
   });
 }
@@ -57,6 +58,10 @@ describe("public Dependabot policy", () => {
   });
   it("rejects the cooldown dropped", () => {
     expect(() => contract(variant({ cooldown: undefined }))).toThrow();
+  });
+  it("rejects the other security updates' group dropped", () => {
+    const { "npm-security": _dropped, ...rest } = npm.groups ?? {};
+    expect(() => contract(variant({ groups: rest }))).toThrow();
   });
   it("rejects Prisma's security group dropped", () => {
     const { "prisma-security": _dropped, ...rest } = npm.groups ?? {};

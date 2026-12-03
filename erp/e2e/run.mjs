@@ -207,12 +207,17 @@ const FLOWS = [
   // and it runs after every flow that picks the tote.
   { name: "pick-list-saves", as: "admin", module: "./flows/pick-list-saves.mjs" },
   // #517: the part page's Each weight, a saved inspection row's Min and a certification's readings
-  // refuse a box by name before they send. It writes nothing on the cert fixture part, and keys its
-  // own order on that part against the shipping fixture customer for a certification of its own.
+  // refuse a box by name before they send, and its Process name and a saved inspection row's
+  // Location keep a text that is too long (ruling 17, PR 7b). It writes nothing on the cert fixture
+  // part, and keys its own order on that part against the shipping fixture customer for a
+  // certification of its own.
   { name: "parts-certs-decimal-entry", as: "admin", module: "./flows/parts-certs-decimal-entry.mjs" },
   // R7: Enter commits a blur-save box as its blur would, the cursor kept in it. The order hub's PO
   // number on an order of its own (shipping fixture customer) saves on Enter with one PATCH and shows
   // Saved; the shipping fixture customer's Credit limit refuses a figure on Enter and sends nothing.
+  // On that customer's page it also holds a Phone and an address's Street that are too long, which
+  // sends nothing, and for the hold's two asks it adds one Ship To address of its own, marks it
+  // inactive and deletes it, leaving the customer's address list as it found it (ruling 17, PR 7b).
   { name: "enter-saves", as: "admin", module: "./flows/enter-saves.mjs" },
   // The order hub's Qty and Weight (quantity corrections design, section 4): the Saved and Not
   // saved marks, Enter and Restore; what waits or asks first while a value is Not saved (the

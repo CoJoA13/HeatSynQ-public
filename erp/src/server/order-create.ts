@@ -20,6 +20,7 @@ import { resolveCertSettings, createCert, type CertResolution } from "./certs";
 import type { QuoteLinkCandidate } from "./quote-links";
 import { addBusinessDays, formatDateOnly, todayDateOnly } from "../lib/business-days";
 import { CERT_SCOPES } from "../lib/cert-constants";
+import { ORDER_CUSTOMER_JOB, ORDER_NOTES, ORDER_PO_NUMBER, ORDER_VS_REFERENCE } from "../lib/order-boxes";
 import { trafficSettings, type Traffic } from "./order-board";
 import {
   LINE, CONTAINER_ITEM, CHARGE_ITEM,
@@ -42,11 +43,11 @@ const CREATE = z.object({
   clientRequestId: z.string().uuid().optional(),
   loadAdjustment: ENTRY_PLAN_INPUT.shape.loadAdjustment,
   expectedPreviewFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  poNumber: z.string().max(200).default(""),
-  vsOrderNumber: z.string().max(60).default(""),
+  poNumber: z.string().max(ORDER_PO_NUMBER.max).default(""),
+  vsOrderNumber: z.string().max(ORDER_VS_REFERENCE.max).default(""),
   // §3.22: prints on the ticket beside the PO — built with no present-day user on the owner's
   // explicit instruction, same as containers[].customerContainerId above.
-  customerJobNo: z.string().max(60).default(""),
+  customerJobNo: z.string().max(ORDER_CUSTOMER_JOB.max).default(""),
   // Spec §6.1: the resolution is "overridable at entry". An omitted key means "no override" —
   // the chain (part → customer → plant) resolves and freezes as always; a present key IS the
   // frozen value, and §6.2's order-scope cert creation follows the EFFECTIVE values either way
@@ -60,7 +61,7 @@ const CREATE = z.object({
   receivedDate: z.string().optional(),
   requestDate: z.string().optional(),
   targetDate: z.string().nullable().optional(),
-  notes: z.string().max(4000).default(""),
+  notes: z.string().max(ORDER_NOTES.max).default(""),
   lines: z.array(LINE).min(1),
   containers: z.array(CONTAINER_ITEM).default([]),
   charges: z.array(CHARGE_ITEM).default([]),
@@ -127,7 +128,7 @@ function auditPayload(args: {
       revisionNumber: i === 0 ? args.revisionNumber : null, qty: line.qty, weight: line.weight,
       // The resolved link (explicit or auto — §5.2), with the quote NUMBER beside the id so the
       // create entry and every later update diff (SNAPSHOT_INCLUDE.order pulls the same pair)
-      // describe the same fields and history reads "1006", never a cuid.
+      // describe the same fields and history reads "2418", never a cuid.
       quoteLineId: args.quoteLinks[i]?.quoteLineId ?? null,
       quoteNumber: args.quoteLinks[i]?.quoteNumber ?? null,
     })),

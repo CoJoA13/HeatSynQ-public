@@ -12,29 +12,41 @@ import type { LineFields, ShippedInfo, LineInfo } from "../app/shipping/Shipment
 import type { ShipperOrder } from "../app/shipping/[id]/ShipmentDetail";
 import { rowFinishesLine } from "./line-completion";
 import { decimalRefusal } from "./decimal-entry";
-import { SHIP_NOW_NET_WEIGHT } from "./shipment-boxes";
+import { CREDIT_HOLD_OVERRIDE_REASON, SHIP_NOW_NET_WEIGHT, SHIP_NOW_QUANTITY } from "./shipment-boxes";
+import { textRefusal } from "./text-entry";
+import { wholeNumberSentence } from "./whole-number-entry";
 import { shipmentLineFields, lineLedgerContext } from "./shipment-bulk-recovery";
 
 export type LinePayloadRow = { orderLineId: string; qty: number; weight: string; lineComplete: boolean };
 
 /** The wire rows for a lines save, or every refusal, one per line of `error`: rows in the order
- *  given, and within a row the quantity before the weight. The weight is read through the one rule
+ *  given, and within a row the quantity before the weight. The quantity keeps this screen's own
+ *  reading (`Number`) and its own sentence, which states both of the column's bounds (ruling 17,
+ *  T27). The weight is read through the one rule
  *  (`decimalRefusal`) and named panel-locally by its row and its label (owner answer 1); a blank
  *  weight is refused with the rule's sentence (owner answer 2). `lineComplete` goes out false on a
- *  row that finishes its line: the server derives completion from quantity there. */
+ *  row that finishes its line: the server derives completion from quantity there.
+ *
+ *  `overrideReason` is the credit-hold override reason the save carries beside its rows, exactly as
+ *  it is sent (as typed; "" when the save carries none). One the server's schema would refuse for
+ *  its length is refused here (ruling 17, T29), ahead of the rows: its box sits above every order
+ *  panel. A blank one is not this function's question: Save lines' gate closes on it. */
 export function shipmentLinesPayload(
   rows: readonly LineFields[],
   infoByLineId: ReadonlyMap<string, Pick<LineInfo, "orderedQty">>,
   shippedByLineId: ReadonlyMap<string, Pick<ShippedInfo, "qty">>,
   savedQtyByLineId: ReadonlyMap<string, number>,
+  overrideReason = "",
 ): { ok: true; payload: LinePayloadRow[] } | { ok: false; error: string } {
   const payload: LinePayloadRow[] = [];
   const refusals: string[] = [];
+  const reasonRefusal = textRefusal(overrideReason, CREDIT_HOLD_OVERRIDE_REASON);
+  if (reasonRefusal !== null) refusals.push(reasonRefusal);
   for (const [i, row] of rows.entries()) {
     const label = `Line ${i + 1}`;
     const qty = Number(row.qty);
-    const qtyRefused = !Number.isInteger(qty) || qty < 0;
-    if (qtyRefused) refusals.push(`${label}: ship-now quantity must be a whole number of at least 0.`);
+    const qtyRefused = !Number.isInteger(qty) || qty < SHIP_NOW_QUANTITY.min || qty > SHIP_NOW_QUANTITY.max;
+    if (qtyRefused) refusals.push(wholeNumberSentence(SHIP_NOW_QUANTITY, label));
     const weightRefusal = decimalRefusal(`${label}, ${SHIP_NOW_NET_WEIGHT.label}`, row.weight, SHIP_NOW_NET_WEIGHT.box, { required: true });
     if (weightRefusal !== null) refusals.push(weightRefusal);
     if (qtyRefused || weightRefusal !== null) continue;

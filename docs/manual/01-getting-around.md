@@ -46,7 +46,7 @@ that reload the screen use your browser’s leave-page warning. Canceling keeps 
 unsaved edits on the current page, just as canceling an in-app discard prompt does.
 
 It is also the **barcode box**: focus Global search first, then scan a traveler. A scanner that
-sends Enter opens the matching order immediately. A combined code such as **91246-2** also
+sends Enter opens the matching order immediately. A combined code such as **63508-2** also
 refreshes and highlights Load 2. Older order-only barcodes still work. You can also type the
 complete order number and press **Enter**, without highlighting a result first.
 
@@ -95,12 +95,29 @@ is described in [chapter 2](02-orders.md).
 The lists that grow are search boxes: customers, parts, ship-to addresses, GL accounts,
 process step codes, the orders a shipment can add, the invoices a credit can be applied to,
 and a template's preview record. Click one or tab into it and its list opens. Type any part
-of an entry, its code or its name, and the list narrows to the entries that hold it. Pick with
+of an entry, its code or its name, and the list narrows to the entries that hold it; typed text
+that no entry holds reads *No matches*. Pick with
 **Down/Up Arrow** and **Enter**, or click; **Esc** closes the list and keeps what was picked.
 Customers are listed by name, parts by part number and GL accounts by number, and the numbers
 in them run by value, so **A2** comes before **A10**; so do the short pick lists, such as
 materials and carriers. The orders, invoices and preview records
 keep their own order: newest order first, oldest open invoice first.
+
+A row for adding something new, such as the last row of a table or a strip of boxes with an
+**Add** or **Create** button at its end, takes **Enter** in any of its boxes as that button, as
+long as the button could be clicked. In a search box on such a row, the first **Enter** picks
+from the open list and the next one adds. A box of several lines keeps **Enter** for a new line.
+Once an add lands the cursor moves into the new row, ready to type in it. On Users, Roles, Process step codes
+and Surcharges the new record opens beside the list instead, with the cursor in its first box.
+
+## When a list is empty
+
+A list says *Loading…* until it has read its rows, and only then whether it has any. A list as it
+opens says plainly what it holds: *No open orders.*, *No active customers.*, *No draft invoices.*
+Once you change any of its filters, a list with nothing to show says that nothing matches them and
+names every filter in force on a **Filters:** line under it, for example *No orders match these
+filters.* and *Filters: Open orders · Customer: ACME · Acme Corp · Received: from 11/01/2026*.
+A ticked box such as **Include voided** is named only while it is ticked.
 
 ## Reading dates and amounts
 
@@ -129,13 +146,14 @@ The reason is one of a small number of things:
 
 | What the tooltip says | What it means |
 |---|---|
-| "Requires *something*.edit" | You do not have that permission. An administrator can grant it. |
+| "Requires the *Orders edit* permission." or "Requires the *"void shipper"* special action." | You do not have that permission, named as the Roles page names it. An administrator can grant it there. |
 | "Order is voided" | The record was voided. Voided records are read-only forever. |
 | "Invoice is finalized" | The paper has been raised. Correct it by unlocking or by a credit memo (chapter 6). On a shipment and on an order the tooltip also says what is frozen and names the invoice: "This shipment cannot be changed — Invoice 1031 is finalized; unlock it or raise a credit". |
 | "That month is closed" | The accounting period is closed. It must be reopened before anything can post into it (chapter 8). |
 | "Pick a lead part first", "Pick an order first", "Enter an order # first", "Save a load first", "Add or clear the typed serials first" | The screen needs something done first: an earlier field filled in, a choice picked or a record saved. |
 | "No unsaved changes" | There is nothing to save: nothing in that section has changed since it was last saved. |
-| "Checking access to this editor…" | The section is still checking your access and reading its saved record. Give it a moment. |
+| "Loading…" | The screen is still reading what it needs: your permissions, or the section's saved record. Give it a moment. |
+| "Your permissions could not be loaded." | The screen could not read what you are allowed to do, so it keeps every control closed. Reload the page; the notice in its place says why the read failed. |
 | "This editor is unavailable." or "This editor could not be loaded." | "Unavailable": the section could not read its saved record. "Could not be loaded": it could not use what it read, or the changes retained in this tab. The notice above it says the same and offers **Check access and saved record again**. |
 
 Where a list or a picker already says why there is nothing to add, that text is the reason the

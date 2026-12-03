@@ -14,6 +14,15 @@
 //     Name saves in place with its Saved mark, one discount box left holds its text with the Add
 //     row's hint and sends nothing, and the second sends both in one save.
 //
+//   - The hold (Part D; ruling 17, PR 7c, T-129, and the owner's ruling 13). The fixture tote's Name
+//     given 101 characters is not sent and not put back: it stays in its box, marked Not saved,
+//     under `<tote>: Name must be at most 100 characters.`. Restore clears it. Held again, choosing
+//     another list asks first, `<tote>: Name has unsaved changes. Choose another list and discard
+//     them?`: cancelled, the list stays and the text is still held; agreed, the other list shows,
+//     and back on Container types nothing reads Not saved. It runs first, on the list as the flow
+//     finds it, and writes nothing: no PUT of the tote's row is sent and its stored name is read
+//     back unchanged, so there is nothing of it to restore.
+//
 // Part A's barrier is the Show inactive box. A save sent on leaving the box goes out as the cursor
 // leaves it, so the flow ticks the box and waits for the read the tick starts before it counts the
 // saves. If Show inactive stops reading the list itself (item 1), Part A therefore times out at
@@ -29,8 +38,9 @@
 import assert from "node:assert/strict";
 import { routeRequests } from "../route-keep-alive.mjs";
 import { readJson } from "../lib/order-entry-workspace.mjs";
-import { waitForChecked, waitForValue } from "../lib/ui.mjs";
-import { answerModal, waitForModal } from "../lib/modal.mjs";
+import { assertNeverVisible, waitForChecked, waitForState, waitForValue } from "../lib/ui.mjs";
+import { answerModal, modalBody, modalTitle, waitForModal } from "../lib/modal.mjs";
+import { anyNotSaved, holdText, notSavedMark, restoreHeldText } from "../lib/held-box.mjs";
 import { redLine, waitForRedLines, watchRequests } from "../lib/refusal-lines.mjs";
 
 const LIST_PATH = "/api/admin/reference/containerType";
@@ -80,6 +90,7 @@ export async function run(page, shot, ctx) {
     const box = page.getByLabel(`Tare each (lb) for ${name}`, { exact: true });
     const toggle = page.getByLabel("Show inactive", { exact: true });
     await box.waitFor({ state: "visible", timeout: 15000 });
+    await heldNameAsksBeforeAnotherList(page, shot, ctx, { id, name, rowPath });
     await waitForValue(box, "");
     await waitForChecked(toggle, false);
     const part = { id, rowPath, box, toggle, storedTare };
@@ -178,6 +189,74 @@ async function termsInPlace(page, shot, ctx) {
       console.error(`pick-list-saves: restoring ${name} failed after the flow failed: ${error}`);
     }
   }
+}
+
+/** Part D: the hold on a saved row's first box (ruling 17, PR 7c, T-129), and the question before
+ *  another list is chosen over a box marked Not saved (the owner's ruling 13 of 2026-11-27). It
+ *  comes in on Container types with nothing typed and leaves on Container types with nothing held.
+ *  Nothing is written: the count of the row's PUTs is read after a read of the list through the
+ *  API, issued once the screen has settled, so a save the blur would have sent has gone out. */
+async function heldNameAsksBeforeAnotherList(page, shot, ctx, { id, name, rowPath }) {
+  const storedName = async () => (await readJson(page, ctx, LIST_PATH)).find((r) => r.id === id)?.name;
+  assert.equal(await storedName(), name, `the fixture container type must be stored as ${name}`);
+
+  const markName = `Name for ${name}`;
+  const nameBox = page.getByLabel(markName, { exact: true });
+  const notSaved = notSavedMark(page, markName);
+  const containerTypes = page.getByRole("button", { name: "Container types", exact: true });
+  const materials = page.getByRole("button", { name: "Materials", exact: true });
+  const dialog = page.locator("dialog[open]");
+  const held = { text: "N".repeat(101), markName, sentence: `${name}: Name must be at most 100 characters.` };
+  const question = `${name}: Name has unsaved changes. Choose another list and discard them?`;
+  await waitForValue(nameBox, name);
+  await assertNeverVisible(anyNotSaved(page), "nothing may read Not saved before anything is held", 500);
+
+  // Every save of this row, its Name's included, is a PUT of the row's own path.
+  const puts = watchRequests(page, "PUT", rowPath, { exact: true });
+
+  // --- Held, and restored. ---
+  await holdText(page, nameBox, held);
+  await assertNeverVisible(page.getByRole("status", { name: `${markName} saved`, exact: true }), "a held box must not read Saved", 500);
+  assert.equal(await storedName(), name, "a held Name must not change what is stored");
+  assert.equal(puts.count(), 0, "a Name that is too long must send nothing");
+  await shot("pick-list-name-held-not-saved");
+  await restoreHeldText(page, nameBox, { markName, stored: name });
+  await assertNeverVisible(anyNotSaved(page), "after Restore nothing may read Not saved", 500);
+
+  // --- Held again: choosing another list asks first. Cancel changes nothing. ---
+  await holdText(page, nameBox, held);
+  await materials.click();
+  await waitForModal(page, "choosing another list over a Name marked Not saved must ask first");
+  assert.equal(await modalTitle(page), "Choose another list and discard them?");
+  assert.equal(await modalBody(page), question);
+  await shot("pick-list-switch-ask");
+  await answerModal(page, { confirm: false });
+  assert.equal(await containerTypes.getAttribute("aria-current"), "true", "Cancel must leave Container types shown");
+  assert.equal(await materials.getAttribute("aria-current"), null, "Cancel must not choose the other list");
+  await waitForState(notSaved, "visible", "Cancel must leave the Name marked Not saved");
+  await waitForValue(nameBox, held.text);
+
+  // --- Asked again, and agreed: the other list shows, and the text is gone with the list left. ---
+  await materials.click();
+  await waitForModal(page, "choosing another list again must ask again");
+  assert.equal(await modalBody(page), question);
+  await answerModal(page);
+  await page.locator('button[aria-current="true"]').filter({ hasText: "Materials" })
+    .waitFor({ state: "visible", timeout: 10000 });
+  await assertNeverVisible(anyNotSaved(page), "the other list must show nothing marked Not saved", 500);
+
+  // --- Back on Container types: nothing asks, and nothing is held. ---
+  await containerTypes.click();
+  await assertNeverVisible(dialog, "choosing a list with nothing held must not ask", 500);
+  await page.locator('button[aria-current="true"]').filter({ hasText: "Container types" })
+    .waitFor({ state: "visible", timeout: 10000 });
+  await nameBox.waitFor({ state: "visible", timeout: 15000 });
+  await waitForValue(nameBox, name);
+  await assertNeverVisible(anyNotSaved(page), "back on the first list nothing may read Not saved", 500);
+  assert.equal(await nameBox.getAttribute("aria-invalid"), null, "the Name box is no longer marked invalid");
+  assert.equal(await storedName(), name, "the questions and the list changes must not change the stored Name");
+  assert.equal(puts.count(), 0, "a held Name, a cancelled question and an agreed one must send nothing");
+  puts.stop();
 }
 
 /** Part A, item 2: Enter stores 61 and the reload after it fails; leaving the box sends nothing. */

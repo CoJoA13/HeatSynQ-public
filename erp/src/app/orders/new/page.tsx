@@ -57,6 +57,7 @@ import { ActionMenu } from "@/components/ActionMenu";
 import { ChargesDialog } from "./ChargesDialog";
 import { askDiscard } from "@/lib/use-unsaved-section";
 import { customerOptions } from "@/lib/menu-options";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 type EntryProblem = { message: string; tab: EntryTab; fieldId: string };
 /** What the page's red line shows: every problem's message, one per line, the first problem's tab
@@ -377,8 +378,11 @@ export default function NewOrderPage() {
   function patchLine(id: string, p: Partial<LineDraft>) {
     setDraft((d) => ({ ...d, lines: d.lines.map((l) => (l.id === id ? { ...l, ...p } : l)) }));
   }
+  // Each add puts the cursor in the new row's first box (ruling 3, part B; `focus-new-row.ts`).
   function addLine() {
-    setDraft((d) => ({ ...d, lines: [...d.lines, blankLine()] }));
+    const line = blankLine();
+    setDraft((d) => ({ ...d, lines: [...d.lines, line] }));
+    focusAddedRow(line.id);
   }
   function removeLine(id: string) {
     // At least one line always — the empty-state rule — so this is a no-op on the last one rather
@@ -389,7 +393,9 @@ export default function NewOrderPage() {
     setDraft((d) => ({ ...d, containers: d.containers.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
   }
   function addContainer() {
-    setDraft((d) => ({ ...d, containers: [...d.containers, blankContainer()] }));
+    const container = blankContainer();
+    setDraft((d) => ({ ...d, containers: [...d.containers, container] }));
+    focusAddedRow(container.id);
   }
   function removeContainer(id: string) {
     setDraft((d) => ({ ...d, containers: d.containers.filter((c) => c.id !== id) }));
@@ -398,7 +404,9 @@ export default function NewOrderPage() {
     setDraft((d) => ({ ...d, charges: d.charges.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
   }
   function addCharge() {
-    setDraft((d) => ({ ...d, charges: [...d.charges, blankCharge()] }));
+    const charge = blankCharge();
+    setDraft((d) => ({ ...d, charges: [...d.charges, charge] }));
+    focusAddedRow(charge.id);
   }
   function removeCharge(id: string) {
     setDraft((d) => ({ ...d, charges: d.charges.filter((c) => c.id !== id) }));
@@ -946,7 +954,7 @@ export default function NewOrderPage() {
               <ChargesDialog open={chargesOpen} onClose={() => setChargesOpen(false)}>
                 {draft.charges.length === 0 && <p className="text-sm text-ink-500">None.</p>}
                 {draft.charges.map((c, i) => (
-                  <div key={c.id} className="mb-2 flex flex-wrap items-end gap-2 text-sm">
+                  <div key={c.id} data-row-first={c.id} className="mb-2 flex flex-wrap items-end gap-2 text-sm">
                     <label className="block min-w-0 flex-1">
                       Description
                       <input id={`entry-charge-${c.id}-description`} value={c.description} onChange={(e) => patchCharge(c.id, { description: e.target.value })}

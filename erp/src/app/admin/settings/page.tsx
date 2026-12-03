@@ -13,6 +13,7 @@ import { useSavedMarks } from "@/lib/use-saved-marks";
 import { enterBox, focusRecord, leaveBox, noteFocus, type BoxCommit } from "@/lib/focus-record";
 import { caughtUp } from "@/lib/settings-landed";
 import { widgetKindFor, selectOptionsFor, selectLabelsFor, coerceForSubmit } from "@/lib/settings-ui";
+import { settingNumberBox, settingNumberRefusal } from "@/lib/setting-boxes";
 import { CARD_FLUSH, INPUT_COMPACT, NOTICE } from "@/lib/ui-classes";
 
 type Row = { key: string; label: string; group: string; value: unknown };
@@ -52,15 +53,26 @@ export default function SettingsPage() {
   }, [latest]);
   useEffect(() => { void load(); }, [load]);
 
-  /** Answers whether the write landed; a blank number is refused before any request. */
+  /** Answers whether the write landed. A number box is judged before any request (owner ruling 17,
+   *  rows T-4 to T-42): the number the page would send, by its own reading of the text, against the
+   *  box src/lib/setting-boxes.ts states, which the server's schema is built from. Blank, not a
+   *  number, a fraction and out of bounds are refused in the box's one sentence, and nothing is sent. */
   async function save(row: Row, raw: string | boolean): Promise<boolean> {
     const kind = widgetKindFor(row.key, row.value);
-    if (kind === "number" && typeof raw === "string" && raw.trim() === "") {
-      setError("Enter a value");
-      void load();
-      return false;
+    const box = kind === "number" ? settingNumberBox(row.key) : null;
+    if (box !== null && typeof raw === "string") {
+      const refusal = settingNumberRefusal(box, raw, coerceForSubmit(kind, raw));
+      if (refusal !== null) {
+        setError(refusal);
+        void load();
+        return false;
+      }
     }
-    const value = coerceForSubmit(kind, raw);
+    // Every number setting has a box (tests/setting-boxes.test.ts), so a blank number is refused
+    // above. Should one ever lack a box, its blank goes as typed, which the server's number schema
+    // refuses: `Number("")` is 0, and a blank must never be stored as 0.
+    const blankNumber = kind === "number" && typeof raw === "string" && raw.trim() === "";
+    const value = blankNumber ? raw : coerceForSubmit(kind, raw);
     try {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ key: row.key, value }) });
       // #110: a company name/address/phone save can complete the banner's `company` readiness

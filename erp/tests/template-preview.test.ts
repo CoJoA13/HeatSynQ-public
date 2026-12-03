@@ -105,29 +105,29 @@ async function certFixture() {
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: "AP", street: "1 St",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
-  const material = await prisma.material.create({ data: { name: `steel ${seq}` } });
+  const material = await prisma.material.create({ data: { name: `carbon steel ${seq}` } });
   const scale = await prisma.inspectionScale.create({ data: { name: `HRC${seq}` } });
   const inspCode = await prisma.inspectionCode.create({
     data: { name: `As per P.O. (${seq})`, defaultScaleId: scale.id },
   });
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `CPV-${seq}`, name: "Track Shoe", eachWeight: "21.5000", materialId: material.id },
+    data: { customerId: customer.id, partNumber: `CPV-${seq}`, name: "Link Plate", eachWeight: "18.5000", materialId: material.id },
   });
   await prisma.partInspection.create({
-    data: { partId: part.id, inspectionCodeId: inspCode.id, scaleId: scale.id, min: "28.0000", max: "32.0000", sampleQty: "9", location: "OD", sort: 1 },
+    data: { partId: part.id, inspectionCodeId: inspCode.id, scaleId: scale.id, min: "40.0000", max: "45.0000", sampleQty: "9", location: "OD", sort: 1 },
   });
   const stepCode = await prisma.processStepCode.create({ data: { code: `CPC-${seq}`, name: "Austenitize" } });
   const partRev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({ data: { revisionId: partRev.id, position: 1, codeId: stepCode.id, instruction: "Austenitize at 1650F." } });
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "PT1", lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    customerId: customer.id, poNumber: "PT1", lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   let cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
   cert = await asSystem(() => replaceReadings(cert.id, {
-    requirements: [{ id: cert.requirements[0].id, readings: [{ value: 30 }, { value: 31 }] }],
+    requirements: [{ id: cert.requirements[0].id, readings: [{ value: 42 }, { value: 43 }] }],
   }, { afterPrint: false }));
   return { customer, cert };
 }
@@ -141,7 +141,7 @@ async function statementCustomer(): Promise<{ id: string; total: number }> {
     data: { code: `SPV${seq}`, name: `Statement Preview Co ${seq}`, financeChargeRate: "1.5000" },
   });
   await prisma.customerAddress.create({
-    data: { customerId: customer.id, kind: "BILL_TO", name: "AP", street: "500 Example St", city: "Columbus", state: "GA", zip: "31902", isDefault: true },
+    data: { customerId: customer.id, kind: "BILL_TO", name: "AP", street: "500 Example St", city: "Eastside", state: "ZZ", zip: "00211", isDefault: true },
   });
   const order = await prisma.order.create({
     data: { orderNumber: 80000 + seq, customerId: customer.id, status: "SHIPPED", receivedDate: new Date("2026-05-01"), requestDate: new Date("2026-05-05") },
@@ -162,20 +162,20 @@ async function invoiceFixture() {
   seq += 1;
   const customer = await prisma.customer.create({ data: { code: `IPV${seq}`, name: `Invoice Preview Co ${seq}` } });
   await prisma.customerAddress.create({
-    data: { customerId: customer.id, kind: "BILL_TO", name: "AP", street: "500 Example St", city: "Columbus", state: "GA", zip: "31902", isDefault: true },
+    data: { customerId: customer.id, kind: "BILL_TO", name: "AP", street: "500 Example St", city: "Eastside", state: "ZZ", zip: "00211", isDefault: true },
   });
-  const material = await prisma.material.create({ data: { name: `Ductile Iron ${seq}` } });
+  const material = await prisma.material.create({ data: { name: `4140 Steel ${seq}` } });
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `IPV-${seq}`, name: "Equalizer", eachWeight: "21.0000", materialId: material.id, processName: "Austemper" },
+    data: { customerId: customer.id, partNumber: `IPV-${seq}`, name: "Cross arm", eachWeight: "19.0000", materialId: material.id, processName: "Austemper" },
   });
   const code = await prisma.processStepCode.create({ data: { code: `IPC${seq}`, name: "Austemper" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Austemper at 1650F." } });
   const { order: created } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "89499", lines: [{ partId: part.id, qty: 144, weight: "3024.00" }],
+    customerId: customer.id, poNumber: "61372", lines: [{ partId: part.id, qty: 168, weight: "3192.00" }],
   }));
   await createShipper({
-    customerId: customer.id, shipDate: "2026-07-29",
+    customerId: customer.id, shipDate: "2026-07-23",
     orders: [{
       orderId: created.id,
       lines: [{ orderLineId: created.lines[0].id, qty: created.lines[0].qty, weight: created.lines[0].weight, lineComplete: true }],
@@ -185,7 +185,7 @@ async function invoiceFixture() {
   const gl = await prisma.glAccount.create({ data: { name: `40${seq}`, description: "Sales" } });
   const priced = await prisma.processStepCode.create({ data: { code: `IPP${seq}`, name: "Austemper", glAccountId: gl.id } });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: priced.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+    processStepCodeId: priced.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
   }));
   const order = await getOrder(created.id);
   const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
@@ -362,7 +362,7 @@ describe("POST /api/templates/[id]/preview — the invoice's order strip on one 
     expect(labels.map((r) => r!.y)).toEqual(labels.map(() => labels[0]!.y));
     expect(labels.every((r, i) => i === 0 || r!.x > labels[i - 1]!.x), "the labels' x, left to right").toBe(true);
     const line = page.filter((r) => r.y === labels[0]!.y).map((r) => r.text).join("");
-    expect(line).toContain("Your PO #: 89499");
+    expect(line).toContain("Your PO #: 61372");
     expect(line).toContain(`Material: ${material}`);
     expect(line).toContain("Process: Austemper");
   });
@@ -676,7 +676,7 @@ describe("POST /api/templates/[id]/preview — the load-bearing side-effect-free
 });
 
 describe("POST /api/templates/[id]/preview — the statement preview (finance off, asOf/combineFamily)", () => {
-  const ASOF = "2026-07-29";
+  const ASOF = "2026-07-23";
 
   it("forces finance-charge assessment OFF — the line the same data WOULD produce is absent", async () => {
     const { id } = await statementCustomer();
@@ -706,7 +706,7 @@ describe("POST /api/templates/[id]/preview — the statement preview (finance of
   it("honors combineFamily — a child's open item appears only when the family is combined", async () => {
     const parent = await prisma.customer.create({ data: { code: `PAR${(seq += 1)}`, name: `Parent ${seq}` } });
     await prisma.customerAddress.create({
-      data: { customerId: parent.id, kind: "BILL_TO", name: "AP", street: "1 St", city: "Columbus", state: "GA", zip: "31902", isDefault: true },
+      data: { customerId: parent.id, kind: "BILL_TO", name: "AP", street: "1 St", city: "Eastside", state: "ZZ", zip: "00211", isDefault: true },
     });
     const child = await statementCustomer();
     await prisma.customer.update({ where: { id: child.id }, data: { parentId: parent.id } });
@@ -726,7 +726,7 @@ describe("POST /api/templates/[id]/preview — a canvas statement answers X-Prev
   // statement canvas PR 2 put STATEMENT in CANVAS_PRINTS (design 2026-11-11 §5.2, §7). Made a bare
   // `renderPdf` of the flow definition, the arm answers no X-Preview-Measure, and the measure case
   // reds.
-  const ASOF = "2026-07-29";
+  const ASOF = "2026-07-23";
   const BLOCKS = ["bill_to", "open_items", "aging", "finance_charge", "total"];
   const measureOf = (res: Response): CanvasMeasure =>
     JSON.parse(decodeURIComponent(res.headers.get("X-Preview-Measure")!)) as CanvasMeasure;
@@ -1003,7 +1003,7 @@ describe("POST /api/templates/[id]/preview — a canvas shipping ticket answers 
         serials: orderSerial === null ? [] : [{ orderSerialId: orderSerial.id, printOnShipper: true }],
       });
     }
-    const { shipper } = await createShipper({ customerId: customer.id, shipDate: "2026-07-29", orders: shipped }, { canOverrideCreditHold: false });
+    const { shipper } = await createShipper({ customerId: customer.id, shipDate: "2026-07-23", orders: shipped }, { canOverrideCreditHold: false });
     return shipper;
   }
   const canvasCfg = (docType: "SHIPPER" | "MOS_SHIPPER") => ({ ...cfgOf(docType), layout: standardTicketLayout() });
@@ -1101,8 +1101,8 @@ describe("POST /api/templates/[id]/preview — a canvas bill of lading answers X
       customerId: customer.id, poNumber: `BL${seq}`, lines: [{ partId: part.id, qty: 10, weight: "20.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", carrierId: carrier.id, freightTerms: "COLLECT",
-      proNumber: "PRO-77", scacCode: "GFMC", freightDescription: "Castings", freightClass: "70",
+      customerId: customer.id, shipDate: "2026-07-23", carrierId: carrier.id, freightTerms: "COLLECT",
+      proNumber: "PRO-77", scacCode: "EXMP", freightDescription: "Castings", freightClass: "65",
       orders: [{
         orderId: order.id,
         lines: [{ orderLineId: order.lines[0].id, qty: 10, weight: "20.00", lineComplete: true }],

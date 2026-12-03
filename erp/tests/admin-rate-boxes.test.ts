@@ -13,6 +13,7 @@ import { fractionFromPercent } from "../src/lib/rate-display";
 import { percentToDecimal } from "../src/lib/surcharge-percent";
 import { callback } from "./helpers/lift-callback";
 import { oneShotHold } from "../src/lib/single-flight";
+import { addSurchargeRefusal, emptiedFigureRefusal } from "../src/lib/surcharge-boxes";
 
 const BILLING = "app/admin/billing/page.tsx";
 const SURCHARGES = "app/admin/surcharges/page.tsx";
@@ -81,7 +82,7 @@ describe("Surcharges commitSurchargeBox", () => {
       save, setError, setTextDrafts, setKindDraft, dropSettledDraft, rows,
       // No save of the box is out, so a refusal drops its draft.
       putBack: (key: string) => setTextDrafts((d: Record<string, string>) => { const n = { ...d }; delete n[key]; return n; }), kindValue: (r: { kind: string }) => r.kind, saveBox,
-      decimalRefusal, percentToDecimal, SURCHARGE_RATE, SURCHARGE_AMOUNT, SURCHARGE_MINIMUM_AMOUNT,
+      decimalRefusal, percentToDecimal, emptiedFigureRefusal, SURCHARGE_RATE, SURCHARGE_AMOUNT, SURCHARGE_MINIMUM_AMOUNT,
     });
     return { commit, save, setError, setTextDrafts, setKindDraft, dropSettledDraft, savedMarks };
   }
@@ -111,6 +112,18 @@ describe("Surcharges commitSurchargeBox", () => {
     expect(r.commit("s1", "amount", "1.234")).toBe(false);
     expect(r.setError.mock.calls).toEqual([["Amount ($): use at most 2 digits after the point."]]);
     expect(r.save).not.toHaveBeenCalled();
+  });
+  // Ruling 17, T-154: the kind's own figure emptied is refused before a request, as a refused
+  // figure is (tests/surcharge-self-saving-boxes.test.ts drives the box itself, both kinds).
+  it("an emptied rate on a percent surcharge is refused by name, both drafts are cleared and nothing is saved", () => {
+    const r = lift();
+    for (const typed of ["", "  "]) expect(r.commit("s1", "rate", typed)).toBe(false);
+    expect(r.setError.mock.calls).toEqual([["Rate (%): a percent surcharge needs a rate."], ["Rate (%): a percent surcharge needs a rate."]]);
+    expect(r.save).not.toHaveBeenCalled();
+    const text = r.setTextDrafts.mock.calls[0][0] as Updater<Record<string, string>>;
+    expect(text({ "s1.rate": "", "s1.amount": "2" })).toEqual({ "s1.amount": "2" });
+    const kind = r.setKindDraft.mock.calls[0][0] as Updater<Record<string, string>>;
+    expect(kind({ s1: "PERCENT", s2: "FLAT" })).toEqual({ s2: "FLAT" });
   });
   it("figures that fit are saved as today, with the drafts cleared once the save settles", async () => {
     const r = lift();
@@ -149,9 +162,9 @@ describe("Surcharges add", () => {
     const load = vi.fn(() => Promise.resolve());
     const add = callback<() => Promise<void>>(SURCHARGES, "SurchargesPage", "add", {
       rows: [], draft, api, setError, setDraft, load, addHold: oneShotHold(),
-      decimalRefusal, percentToDecimal, SURCHARGE_RATE, SURCHARGE_AMOUNT,
+      percentToDecimal, addSurchargeRefusal, openRow: vi.fn(async () => false), focusPanelFirstBox: vi.fn(),
     });
-    return { add, api, setError, setDraft };
+    return { add, api, setError, setDraft, load };
   }
   it("a flat amount with too many digits is refused by name, the draft stays and nothing is posted", async () => {
     const r = lift({ name: "Fuel", kind: "FLAT", valueText: "1.234" });
@@ -166,15 +179,38 @@ describe("Surcharges add", () => {
     expect(r.setError.mock.calls).toEqual([["Rate (%): enter a number without % or commas, such as 7.25."]]);
     expect(r.api).not.toHaveBeenCalled();
   });
-  it("a figure that fits is posted as today, and a blank is left to the server", async () => {
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-149 to T-152. A blank figure used to be
+  // left to the server, which answered `rate: A percent surcharge needs a rate`; a blank or too-long
+  // Name answered the schema's path. Each is named here before anything is sent. The banner holds
+  // one line, so a row with several refused boxes names the first the form draws.
+  it.each([
+    [{ name: "", kind: "PERCENT", valueText: "4" }, "Name is required"],
+    [{ name: "  ", kind: "FLAT", valueText: "5" }, "Name is required"],
+    [{ name: "n".repeat(61), kind: "PERCENT", valueText: "4" }, "Name must be at most 60 characters."],
+    [{ name: "Fuel", kind: "PERCENT", valueText: "" }, "Rate (%): a percent surcharge needs a rate."],
+    [{ name: "Fuel", kind: "PERCENT", valueText: " " }, "Rate (%): a percent surcharge needs a rate."],
+    [{ name: "Fuel", kind: "FLAT", valueText: "" }, "Amount ($): a flat surcharge needs an amount."],
+    [{ name: "", kind: "FLAT", valueText: "" }, "Name is required"],
+    [{ name: "n".repeat(61), kind: "FLAT", valueText: "1.234" }, "Name must be at most 60 characters."],
+  ])("a refused box is named, nothing is posted and the form keeps what was typed (ruling 17): %#", async (draft, sentence) => {
+    const r = lift(draft);
+    await r.add();
+    expect(r.setError.mock.calls).toEqual([[sentence]]);
+    expect(r.api).not.toHaveBeenCalled();
+    expect(r.setDraft).not.toHaveBeenCalled();
+    expect(r.load).not.toHaveBeenCalled();
+  });
+  it("a figure that fits is posted as today, with a name exactly at its limit sent as typed", async () => {
     const r = lift({ name: "Fuel", kind: "PERCENT", valueText: "4" });
     await r.add();
     const sent = (r.api.mock.calls[0] as unknown[])[1] as { body: string };
     expect(JSON.parse(sent.body).rate).toBe("0.04");
-    const b = lift({ name: "Fuel", kind: "FLAT", valueText: "" });
+    const b = lift({ name: ` ${"n".repeat(60)} `, kind: "FLAT", valueText: "12.50" });
     await b.add();
     expect(b.setError.mock.calls).toEqual([[null]]); // the success path's clear, not a refusal
     expect(b.api).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(((b.api.mock.calls[0] as unknown[])[1] as { body: string }).body))
+      .toMatchObject({ name: ` ${"n".repeat(60)} `, kind: "FLAT", rate: null, amount: "12.50" });
   });
   it("a second Add while the POST is out sends nothing (#720)", async () => {
     let land!: () => void;

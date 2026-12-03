@@ -7,6 +7,9 @@ import { useLatest, useMutationGate } from "@/lib/use-latest";
 import { percentToDecimal, decimalToPercentText } from "@/lib/surcharge-percent";
 import { decimalRefusal } from "@/lib/decimal-entry";
 import { SURCHARGE_AMOUNT, SURCHARGE_MINIMUM_AMOUNT, SURCHARGE_RATE } from "@/lib/rate-boxes";
+import {
+  SURCHARGE_NAME, SURCHARGE_NAME_REQUIRED, SURCHARGE_POSITION, addSurchargeRefusal, emptiedFigureRefusal, surchargePositionRefusal,
+} from "@/lib/surcharge-boxes";
 import { plantDefaultNoun, surchargeRateText } from "@/lib/surcharge-display";
 import {
   buildSurchargeBody as buildBody,
@@ -30,11 +33,22 @@ import { SavedMark } from "@/components/SavedMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { sameSentValue } from "@/lib/line-field-saves";
 import { enterBox, focusRecord, heldText, leaveBox, noteFocus, trimmedText, withoutSettledDraft, type BoxCommit, type SameText } from "@/lib/focus-record";
+import { isEnterCommit } from "@/lib/enter-commit";
+import { CHOOSE_ANOTHER_SURCHARGE, heldSurchargeLabels, ofSurvivingSurcharges, surchargeHeld, surchargeNameKey } from "@/lib/admin-holds";
+import { heldBoxAttributes, heldSentenceId, pruneHeldUnder, pruneHeldWhere, typeHeld } from "@/lib/held-boxes";
+import { beforeHeldCommit, commitHeldRecord, noteHeldFocus, restoreHeldRecord, type HeldRecordBox } from "@/lib/held-record";
+import { heldSentence, isHeld, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { askDiscardNamed } from "@/lib/use-unsaved-section";
+import { HeldLine } from "@/components/HeldMark";
 import { HistoryPanel, invalidateHistory } from "@/components/HistoryPanel";
 import { BADGE_WARNING, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
 import { Combobox } from "@/components/Combobox";
 import { glAccountOptions } from "@/lib/menu-options";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusPanelFirstBox } from "@/lib/focus-new-row";
+import { LoadedList } from "@/components/PageStatus";
 
 type Gl = { id: string; name: string; description?: string };
 type StepCodeOption = { id: string; name: string; active: boolean };
@@ -48,6 +62,10 @@ function moneyText(value: number | null): string {
 
 export default function SurchargesPage() {
   const [rows, setRows] = useState<Surcharge[]>([]);
+  // Whether a read of the list has landed (ruling 7: Loading… until then, never a bare header).
+  const [rowsLoaded, setRowsLoaded] = useState(false);
+  // A failed first read: the page's line says why, and the list says nothing (not `Loading…` for good).
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [gls, setGls] = useState<Gl[]>([]);
   const [stepCodeOptions, setStepCodeOptions] = useState<StepCodeOption[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -85,6 +103,18 @@ export default function SurchargesPage() {
     return Object.hasOwn(kindDraft, row.id) ? kindDraft[row.id] : row.kind;
   }
   const { permissions: perms, error: permsError } = usePermissions();
+  // The text the Selected surcharge's Name box holds over what is stored (ruling 17, PR 7c, T-153;
+  // src/lib/held-texts.ts): a Name that is too long is not sent and not dropped. It stays in its
+  // box, marked Not saved, in this overlay, keyed by the surcharge's id, and `rows`, `rowsRef` and
+  // `textDrafts` never hold it, so no other control's whole-row PUT can carry it. The box is drawn
+  // only for the surcharge that is picked, so an entry never outlives that: picking another asks
+  // first and drops it once agreed (`openRow`), every landing of the list prunes by the surcharges
+  // that survive (`load`), and a Delete that lands prunes under its row (`removeRow`).
+  const holds = useHeldTexts();
+  // Whether this mount is still the page: the pick question's answer lands a tick later
+  // (`askDiscardNamed`), and `openRow` proves itself current before it acts.
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   // Gated per the permission each route actually enforces (step-codes/page.tsx precedent, review
   // Fix 2 — an owner ruling: split like every other admin CRUD list rather than the single
@@ -127,14 +157,18 @@ export default function SurchargesPage() {
       ]);
       if (rowsRefGate.accept(ticket)) rowsRef.current = r;
       if (!latest.isCurrent(ticket)) return; // a slower, now-superseded load lost the state race
-      setRows(r); setGls(g); setStepCodeOptions(sc);
+      setRows(r); setGls(g); setStepCodeOptions(sc); setRowsLoaded(true); setRowsFailed(false);
+      // A surcharge the list no longer holds takes its held text with it (the hold): a prune by
+      // the rows that survive, never a reset, and never a question.
+      pruneHeldWhere(holds.store, ofSurvivingSurcharges(r.map((row) => row.id)));
     } catch (e) {
       // F7 (customers/page.tsx): a superseded load's rejection must not surface an error over
       // state a newer load has already refreshed.
       if (!latest.isCurrent(ticket)) return;
+      setRowsFailed(true); // a current read failed: the list stops saying Loading…, whichever read it was
       throw e;
     }
-  }, [latest, rowsRefGate]);
+  }, [latest, rowsRefGate, holds.store]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
   // A stale blocker panel — and any in-progress typing/kind draft — from a previously selected
@@ -151,9 +185,27 @@ export default function SurchargesPage() {
     openRequests.current += 1;
     setOpenTab({ id, key: String(openRequests.current) });
   }
-  function openRow(id: string) {
+  // Picking ANOTHER surcharge stops drawing the selected one's card, and so its Name box. While
+  // that box holds a text the pick asks first (the owner's ruling 13 of 2026-11-27, in the words
+  // chosen on 2026-11-29). It is decided here, at the click, from the hold's own store and this
+  // render's `selected`, never from the unsaved registry, which hears of a held box an effect
+  // later. Cancel changes nothing: no selection, no panel opened, no entry dropped. Agreed, the
+  // left surcharge's entry is dropped at once and the pick goes on. With nothing held nothing is
+  // awaited, so the pick is made in the click, as before. The row already shown is not another:
+  // it opens its card again and keeps its text.
+  // Answers whether the surcharge was opened (an add's cursor follows only a pick that went on).
+  async function openRow(id: string): Promise<boolean> {
+    if (selected !== null && id !== selected) {
+      const labels = heldSurchargeLabels(holds.store.get(), selected);
+      if (labels.length > 0) {
+        if (!(await askDiscardNamed({ labels, action: CHOOSE_ANOTHER_SURCHARGE }))) return false;
+        if (!mounted.current) return false;
+        pruneHeldUnder(holds.store, surchargeHeld(selected));
+      }
+    }
     setSelected(id);
     openPanel("selected-surcharge");
+    return true;
   }
   const nameRef = useRef<HTMLInputElement>(null);
   function focusNewSurcharge() {
@@ -265,12 +317,18 @@ export default function SurchargesPage() {
     if (held === null) clearDraft(key);
     else setTextDrafts((d) => ({ ...d, [key]: held }));
   }
-  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText) {
+  // `before` is the Name box's alone (`beforeName`): what a held box does before the record runs,
+  // answering what to do once it has (src/lib/held-record.ts). The figure boxes hand none.
+  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
     const settled = (sent: string) => dropSettledDraft(key, sent);
+    const after = before?.(value);
     if (leaveBox(focus.current, key, value, commit, same, settled) === "unchanged") clearDraft(key);
+    after?.();
   }
-  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText) {
+  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
+    const after = before && isEnterCommit(e) ? before(e.currentTarget.value) : undefined;
     enterBox(e, focus.current, key, e.currentTarget.value, commit, same, (sent) => dropSettledDraft(key, sent));
+    after?.();
   }
   // A box's save, answering the text the box shows once it lands, or false when it did not.
   function saveBox(key: string, saved: Promise<boolean>, shown: string, decimal = false): Promise<string | false> {
@@ -282,18 +340,45 @@ export default function SurchargesPage() {
   function commitName(id: string, value: string): false | Promise<string | false> {
     const key = `${id}.name`;
     const name = value.trim();
-    if (!name) { void load().catch(() => {}); setError("Name is required"); putBack(key); return false; }
+    if (!name) { void load().catch(() => {}); setError(SURCHARGE_NAME_REQUIRED); putBack(key); return false; }
     return saveBox(key, save(id, { name }), name);
   }
+  // The Name keeps a text that is too long (the hold: ruling 17, PR 7c, T-153). The box has no
+  // edit guard: it commits through the at-focus record above, and src/lib/held-record.ts holds the
+  // steps a held box takes beside it (its header is the reasoning). What is this page's:
+  //  - the text under a held box is `draftValue(key, row.name)`: the stored name, or, while a save
+  //    of the box is out, the text that save sent (`putBack` leaves it in the draft);
+  //  - the first refusal puts the box back through the page's own `putBack`, which drops its
+  //    draft, and from then on typing goes to the overlay (`typeHeld`);
+  //  - a held text that now fits becomes the box's draft again (`adopt`) and goes to `commitName`,
+  //    unedited, which trims it, refuses a blank in its own sentence and saves the rest. A blank
+  //    is never too long (the box is measured trimmed), so the page's own check answers for it.
+  const nameBox = (row: Surcharge): HeldRecordBox => ({
+    store: holds.store, key: surchargeNameKey(row.id), record: focus.current, recordKey: `${row.id}.name`,
+    box: SURCHARGE_NAME, stored: draftValue(`${row.id}.name`, row.name),
+  });
+  const beforeName = (row: Surcharge) => (value: string) => beforeHeldCommit(nameBox(row), value);
+  function commitHeldName(row: Surcharge): BoxCommit {
+    return (value) => commitHeldRecord(nameBox(row), value, {
+      putBack: () => putBack(`${row.id}.name`),
+      adopt: () => setTextDrafts((d) => ({ ...d, [`${row.id}.name`]: value })),
+      save: () => commitName(row.id, value),
+    });
+  }
   // Reformatting/parsing happens only on leaving the box (Fix 4, review): `Number("")` is `0`, so a
-  // parse on every keystroke saved `position: 0` from a backspaced box.
+  // parse on every keystroke saved `position: 0` from a backspaced box. The reading is the page's
+  // own, `Number()` of the trimmed text; what is judged is that number, the one it would send,
+  // against the box (ruling 17, T-156 and T-157): blank, not a number, a fraction and a negative
+  // are refused here in the box's one sentence, where a fraction and a negative used to be sent and
+  // come back as the server's schema path. Nothing is sent, and the box goes back as it always did.
   function commitPosition(id: string, value: string): false | Promise<string | false> {
     const key = `${id}.position`;
     const trimmed = value.trim();
     const n = Number(trimmed);
-    if (trimmed === "" || !Number.isFinite(n)) {
+    const refused = surchargePositionRefusal(trimmed, n);
+    if (refused) {
       void load().catch(() => {});
-      setError("Position must be a number");
+      setError(refused);
       putBack(key);
       return false;
     }
@@ -303,7 +388,7 @@ export default function SurchargesPage() {
   /** The Rate, Amount and Minimum amount boxes' blur commit (#517): the figure is read by the box's
    *  own rule (`rate-boxes.ts`) BEFORE a request. A refusal is named, drops that box's text draft (so
    *  it shows the stored figure again) and, for Rate and Amount, the kind draft, exactly as a settled
-   *  save does, and sends nothing. */
+   *  save does, and sends nothing. A Rate or Amount box emptied is refused the same way (ruling 17). */
   function commitSurchargeBox(id: string, field: "rate" | "amount" | "minimumAmount", value: string): false | Promise<string | false> {
     const key = `${id}.${field}`;
     const box = field === "rate" ? SURCHARGE_RATE : field === "amount" ? SURCHARGE_AMOUNT : SURCHARGE_MINIMUM_AMOUNT;
@@ -324,16 +409,22 @@ export default function SurchargesPage() {
       field === "rate" ? { kind: kindValue(row), rate: percentToDecimal(value) }
       : field === "amount" ? { kind: kindValue(row), amount: value.trim() === "" ? null : value }
       : { minimumAmount: value.trim() === "" ? null : value };
+    // The kind's own figure emptied (ruling 17, T-154 and T-155): the server refuses a percent
+    // surcharge with no rate and a flat one with no amount, so the page says so first, by what this
+    // box would send, and the box goes back exactly as a refused figure's does above.
+    const emptied = emptiedFigureRefusal(patch);
+    if (emptied) { clearDrafts(); setError(emptied); return false; }
     return saveBox(key, save(id, patch), value, true).finally(() => {
       if (field !== "minimumAmount") setKindDraft((d) => { const n = { ...d }; delete n[id]; return n; });
     });
   }
 
   async function add() {
-    // The draft's figure is read by its kind's box before a request (#517); a blank is left to the
-    // server's own refusal. A refusal keeps what was typed.
-    const box = draft.kind === "PERCENT" ? SURCHARGE_RATE : SURCHARGE_AMOUNT;
-    const refused = decimalRefusal(box.label, draft.valueText, box.box);
+    // The form is checked before a request: its Name, and its figure by its kind's box (#517;
+    // ruling 17, T-149 to T-152, for a blank or too-long Name and a blank figure, which used to be
+    // left to the server). The first refused box is named on the page's line, where this form's
+    // refusals show, the form keeps what was typed and nothing is sent.
+    const refused = addSurchargeRefusal(draft);
     if (refused) { setError(refused); return; }
     await addHold.run(async () => {
       const position = rows.reduce((max, r) => Math.max(max, r.position), 0) + 1;
@@ -344,8 +435,12 @@ export default function SurchargesPage() {
         minimumAmount: null, glAccountId: null, scope: "ALL", position, active: true,
       };
       try {
-        await api("/api/admin/surcharges", { method: "POST", body: JSON.stringify(body) });
+        const created = await api<{ id: string }>("/api/admin/surcharges", { method: "POST", body: JSON.stringify(body) });
         setDraft({ name: "", kind: "PERCENT", valueText: "" }); setError(null); await load();
+        // Ruling 3 (the owner's answers of 2026-11-30): the new surcharge opens in its Selected tab, the
+        // cursor in its first box, through the pick's own path, so a text held on the one shown asks
+        // first and Cancel stays there.
+        if (await openRow(created.id)) focusPanelFirstBox("selected");
       } catch (e) { setError((e as Error).message); }
     });
   }
@@ -354,7 +449,13 @@ export default function SurchargesPage() {
     if (!await askConfirm({ title: `Delete surcharge "${row.name}"?`, body: "", confirm: "Delete", danger: true })) return;
     try {
       await api(`/api/admin/surcharges/${row.id}`, { method: "DELETE" });
-      setSelected(null); setError(null); setBlocked(null); await load();
+      // The surcharge is gone, and its held text with it (the hold): dropped here, under its own
+      // prefix, with no question, because the read below can fail.
+      pruneHeldUnder(holds.store, surchargeHeld(row.id));
+      // Deselected only while it is still the one picked, read as the selection stands when the
+      // DELETE lands: another surcharge picked while the DELETE was out stays picked, with its card
+      // and any text its box holds (an entry must never outlive the box that marks it).
+      setSelected((now) => (now === row.id ? null : now)); setError(null); setBlocked(null); await load();
     } catch (e) {
       // A refusal is not a dead end (step-codes/page.tsx precedent): say what's blocking, and
       // make the list exportable. Only the delete guard's own 400 means a blocker list exists to
@@ -457,6 +558,7 @@ export default function SurchargesPage() {
         list: (
           <>
             <div id="surcharge-list" className={`${CARD_FLUSH} mb-3 overflow-x-auto`}>
+              <LoadedList loaded={rowsLoaded} failed={rowsFailed} count={rows.length} empty="No surcharges yet." className="p-3">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
@@ -489,22 +591,24 @@ export default function SurchargesPage() {
                   ))}
                 </tbody>
               </table>
+              </LoadedList>
             </div>
             <div id="new-surcharge" className={CARD}>
           <div className="flex flex-col gap-1">
             <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                    disabled={canCreate.disabled} title={canCreate.title}
-                   placeholder="Name" className={`${INPUT_COMPACT} disabled:bg-surface-50`} />
+                   placeholder="Name" onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                   className={`${INPUT_COMPACT} disabled:bg-surface-50`} />
             <div className="flex gap-1">
               <select value={draft.kind}
                       onChange={(e) => setDraft({ ...draft, kind: e.target.value as SurchargeKindValue, valueText: "" })}
-                      disabled={canCreate.disabled} title={canCreate.title}
+                      disabled={canCreate.disabled} title={canCreate.title} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                       className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
                 {SURCHARGE_KINDS.map((k) => <option key={k} value={k}>{SURCHARGE_KIND_LABELS[k]}</option>)}
               </select>
               <input value={draft.valueText} onChange={(e) => setDraft({ ...draft, valueText: e.target.value })}
                      disabled={canCreate.disabled} title={canCreate.title} inputMode="decimal"
-                     placeholder={draft.kind === "PERCENT" ? "% rate" : "$ amount"}
+                     placeholder={draft.kind === "PERCENT" ? "% rate" : "$ amount"} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                      className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
               <button onClick={add} disabled={canCreate.disabled || adding} title={canCreate.title}
                       className={BUTTON_PRIMARY_COMPACT}>
@@ -530,17 +634,28 @@ export default function SurchargesPage() {
                 {/* Routed through textDrafts exactly like rate/amount/minimumAmount/position — Name
                     was the ONE text field still edited optimistically into rows/rowsRef, so
                     mid-typing text sat in the ref and leaked into OTHER saves' whole-row PUT bodies
-                    (buildSurchargeBody falls back to row.name). */}
-                <input value={draftValue(`${current.id}.name`, current.name)}
+                    (buildSurchargeBody falls back to row.name). A Name that is too long stays in
+                    the box, held over both (`commitHeldName`): while it is held the box shows the
+                    hold's text and typing writes the hold. */}
+                <input value={shownText(holds.held, surchargeNameKey(current.id), draftValue(`${current.id}.name`, current.name))}
                        disabled={canEdit.disabled} title={canEdit.title}
                        aria-label="Name"
-                       onFocus={(e) => noteFocus(focus.current, `${current.id}.name`, e.target.value)}
-                       onChange={(e) => setTextDrafts((d) => ({ ...d, [`${current.id}.name`]: e.target.value }))}
-                       onBlur={(e) => leaveSave(`${current.id}.name`, e.target.value, (value) => commitName(current.id, value), trimmedText)}
-                       onKeyDown={(e) => enterSave(e, `${current.id}.name`, (value) => commitName(current.id, value), trimmedText)}
+                       onFocus={(e) => noteHeldFocus(nameBox(current), e.target.value)}
+                       onChange={(e) => { if (!typeHeld(holds.store, surchargeNameKey(current.id), e.target.value)) setTextDrafts((d) => ({ ...d, [`${current.id}.name`]: e.target.value })); }}
+                       onBlur={(e) => leaveSave(`${current.id}.name`, e.target.value, commitHeldName(current), trimmedText, beforeName(current))}
+                       onKeyDown={(e) => enterSave(e, `${current.id}.name`, commitHeldName(current), trimmedText, beforeName(current))}
+                       {...heldBoxAttributes(holds.held, surchargeNameKey(current.id))}
                        className={`${INPUT_COMPACT} ml-2 w-full disabled:bg-surface-50`} />
-                <SavedMark label="Name" show={savedMarks.shows(`${current.id}.name`, draftValue(`${current.id}.name`, current.name))} />
+                <SavedMark label="Name" show={savedUnlessHeld(holds.held, surchargeNameKey(current.id),
+                  savedMarks.shows(`${current.id}.name`, draftValue(`${current.id}.name`, current.name)))} />
               </label>
+              {/* The held Name's sentence, Not saved and Restore: after the label, never inside it,
+                  where they would join the box's name. The line takes no room while nothing is held. */}
+              <div className={isHeld(holds.held, surchargeNameKey(current.id)) ? "-mt-1 mb-2" : undefined}>
+                <HeldLine id={heldSentenceId(surchargeNameKey(current.id))} label={SURCHARGE_NAME.label}
+                          sentence={heldSentence(holds.held, surchargeNameKey(current.id), SURCHARGE_NAME)}
+                          onRestore={() => restoreHeldRecord(nameBox(current))} />
+              </div>
 
               <div className="mb-2 flex gap-4">
                 <label className="flex-1 text-sm">
@@ -606,13 +721,13 @@ export default function SurchargesPage() {
                   <input value={draftValue(`${current.id}.position`, String(current.position))}
                          disabled={canEdit.disabled} title={canEdit.title}
                          inputMode="numeric"
-                         aria-label="Position"
+                         aria-label={SURCHARGE_POSITION.label}
                          onFocus={(e) => noteFocus(focus.current, `${current.id}.position`, e.target.value)}
                          onChange={(e) => setTextDrafts((d) => ({ ...d, [`${current.id}.position`]: e.target.value }))}
                          onBlur={(e) => leaveSave(`${current.id}.position`, e.target.value, (value) => commitPosition(current.id, value))}
                          onKeyDown={(e) => enterSave(e, `${current.id}.position`, (value) => commitPosition(current.id, value))}
                          className={`${INPUT_COMPACT} ml-2 w-full text-right disabled:bg-surface-50`} />
-                  <SavedMark label="Position" show={savedMarks.shows(`${current.id}.position`, draftValue(`${current.id}.position`, String(current.position)))} />
+                  <SavedMark label={SURCHARGE_POSITION.label} show={savedMarks.shows(`${current.id}.position`, draftValue(`${current.id}.position`, String(current.position)))} />
                 </label>
               </div>
 
@@ -650,7 +765,8 @@ export default function SurchargesPage() {
                       : "Applies to all operations except these"}
                   </h3>
                   <div className="max-h-48 overflow-y-auto rounded border p-2 text-sm">
-                    {stepCodeOptions.length === 0 && <p className="text-ink-500">No process step codes yet.</p>}
+                    {!rowsLoaded ? <p className="text-ink-500">Loading…</p>
+                      : stepCodeOptions.length === 0 && <p className="text-ink-500">No process step codes yet.</p>}
                     {stepCodeOptions.map((sc) => (
                       <label key={sc.id} className="flex items-center gap-2 py-0.5">
                         <input type="checkbox" checked={current.stepCodeIds.includes(sc.id)}

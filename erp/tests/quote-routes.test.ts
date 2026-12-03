@@ -4,6 +4,10 @@ import { readXlsx } from "./helpers/xlsx";
 import { signInWith } from "./helpers/auth";
 import { runWithContext } from "@/server/context";
 import { createQuote, type QuoteDetail } from "@/server/quotes";
+import {
+  LINE_PART_DESCRIPTION, LINE_PART_NAME, LINE_PART_NUMBER, OPERATION_QUOTE_NOTES, QUOTED_QTY,
+  QUOTE_INTERNAL_NOTES, QUOTE_NOTES, RFQ_NUMBER,
+} from "@/lib/quote-boxes";
 
 import { GET as listRoute, POST as createRoute } from "@/app/api/quotes/route";
 import { GET as exportRoute } from "@/app/api/quotes/export/route";
@@ -225,6 +229,128 @@ describe("GET/PATCH/DELETE /api/quotes/[id]", () => {
   });
 });
 
+// Ruling 17 (WORDING-TABLE.md T44 to T52): the quote screens refuse an over-long text before they
+// send, from the boxes in src/lib/quote-boxes.ts, and the schemas read the same boxes. Each case
+// sends one box at its limit and then one character over on the SAME quote through the real PATCH
+// (or POST) route, so a schema that stops reading its box, or a box that drifts from what the
+// server takes, fails here.
+describe("the quote's text boxes and quoted quantity: the server's limits are the boxes'", () => {
+  beforeEach(async () => await truncateAll());
+
+  type Saved = Awaited<ReturnType<typeof savedQuote>>;
+  /** The saved quote's two lines by id, as the page sends a kept tree: line 1 linked with one
+   *  operation, line 2 free text. `over` patches the free-text line, `notes` line 1's operation. */
+  const tree = (q: Saved, over: Record<string, unknown> = {}, notes?: string) => [
+    { id: q.lines[0].id, partId: q.lines[0].partId, prices: q.lines[0].prices.map((p) => ({
+      id: p.id, processStepCodeId: p.processStepCodeId, unitPrice: "0.1500", ...(notes !== undefined ? { notes } : {}),
+    })) },
+    { id: q.lines[1].id, partNumberText: "FT-R", prices: [], ...over },
+  ];
+  async function patch(q: Saved, editor: string, body: unknown) {
+    const res = await patchRoute(bodyReq(`http://t/api/quotes/${q.id}`, "PATCH", editor, body), withParams({ id: q.id }));
+    return { status: res.status, body: await res.json() };
+  }
+  const tooBig = (path: string, max: number) => `${path}: Too big: expected string to have <=${max} characters`;
+
+  it.each([
+    ["RFQ number", RFQ_NUMBER, "rfqNumber"],
+    ["Notes", QUOTE_NOTES, "notes"],
+    ["Internal notes", QUOTE_INTERNAL_NOTES, "internalNotes"],
+  ] as const)("header %s: its limit saves and one more is refused", async (_label, box, key) => {
+    const f = await fixture(); const q = await savedQuote(f);
+    const editor = await signInWith(["quotes.edit"], `q-box-${key}`);
+    const at = await patch(q, editor, { [key]: "x".repeat(box.max) });
+    expect(at.status).toBe(200);
+    expect(at.body[key]).toBe("x".repeat(box.max));
+    const over = await patch(q, editor, { [key]: "x".repeat(box.max + 1) });
+    expect(over).toEqual({ status: 400, body: { error: tooBig(key, box.max) } });
+    expect((await prisma.quote.findUniqueOrThrow({ where: { id: q.id } }))[key]).toBe("x".repeat(box.max));
+  });
+
+  it.each([
+    ["Part number", LINE_PART_NUMBER, "partNumberText", "partNumber"],
+    ["Name", LINE_PART_NAME, "partNameText", "partName"],
+    ["Description", LINE_PART_DESCRIPTION, "partDescriptionText", "partDescription"],
+  ] as const)("a free-text line's %s: its limit saves and one more is refused", async (_label, box, key, read) => {
+    const f = await fixture(); const q = await savedQuote(f);
+    const editor = await signInWith(["quotes.edit"], `q-box-${key}`);
+    const at = await patch(q, editor, { lines: tree(q, { [key]: "x".repeat(box.max) }) });
+    expect(at.status).toBe(200);
+    expect(at.body.lines[1][read]).toBe("x".repeat(box.max));
+    const over = await patch(q, editor, { lines: tree(q, { [key]: "x".repeat(box.max + 1) }) });
+    expect(over).toEqual({ status: 400, body: { error: tooBig(`lines.1.${key}`, box.max) } });
+    expect((await prisma.quoteLine.findUniqueOrThrow({ where: { id: q.lines[1].id } }))[key]).toBe("x".repeat(box.max));
+  });
+
+  it("the boxes that trim are the schemas that trim: spaces around a text at its limit are not counted, and elsewhere they are", async () => {
+    const f = await fixture(); const q = await savedQuote(f);
+    const editor = await signInWith(["quotes.edit"], "q-box-trim");
+    expect(RFQ_NUMBER.trim).toBe(true); expect(LINE_PART_NUMBER.trim).toBe(true);
+    const padded = (n: number) => `  ${"x".repeat(n)}  `;
+    const at = await patch(q, editor, { rfqNumber: padded(RFQ_NUMBER.max), lines: tree(q, { partNumberText: padded(LINE_PART_NUMBER.max) }) });
+    expect(at.status).toBe(200);
+    expect(at.body.rfqNumber).toBe("x".repeat(RFQ_NUMBER.max));
+    expect(at.body.lines[1].partNumber).toBe("x".repeat(LINE_PART_NUMBER.max));
+    // A box without `trim` is measured as typed: its limit and one space is one character over.
+    for (const [box, body, path] of [
+      [QUOTE_NOTES, (t: string) => ({ notes: t }), "notes"],
+      [QUOTE_INTERNAL_NOTES, (t: string) => ({ internalNotes: t }), "internalNotes"],
+      [LINE_PART_NAME, (t: string) => ({ lines: tree(q, { partNameText: t }) }), "lines.1.partNameText"],
+      [LINE_PART_DESCRIPTION, (t: string) => ({ lines: tree(q, { partDescriptionText: t }) }), "lines.1.partDescriptionText"],
+      [OPERATION_QUOTE_NOTES, (t: string) => ({ lines: tree(q, {}, t) }), "lines.0.prices.0.notes"],
+    ] as const) {
+      expect(box.trim ?? false).toBe(false);
+      expect(await patch(q, editor, body(`${"x".repeat(box.max)} `)))
+        .toEqual({ status: 400, body: { error: tooBig(path, box.max) } });
+    }
+  });
+
+  it("an operation's Quote notes: its limit saves and one more is refused", async () => {
+    const f = await fixture(); const q = await savedQuote(f);
+    const editor = await signInWith(["quotes.edit"], "q-box-op-notes");
+    const at = await patch(q, editor, { lines: tree(q, {}, "x".repeat(OPERATION_QUOTE_NOTES.max)) });
+    expect(at.status).toBe(200);
+    expect(at.body.lines[0].prices[0].notes).toBe("x".repeat(OPERATION_QUOTE_NOTES.max));
+    const over = await patch(q, editor, { lines: tree(q, {}, "x".repeat(OPERATION_QUOTE_NOTES.max + 1)) });
+    expect(over).toEqual({ status: 400, body: { error: tooBig("lines.0.prices.0.notes", OPERATION_QUOTE_NOTES.max) } });
+  });
+
+  it("the quoted quantity: its ceiling saves, one more and one under its floor are refused", async () => {
+    const f = await fixture(); const q = await savedQuote(f);
+    const editor = await signInWith(["quotes.edit"], "q-box-qty");
+    expect(QUOTED_QTY).toMatchObject({ min: 1, max: 2147483647 });
+    const at = await patch(q, editor, { lines: tree(q, { quotedQty: QUOTED_QTY.max }) });
+    expect(at.status).toBe(200);
+    expect(at.body.lines[1].quotedQty).toBe(QUOTED_QTY.max);
+    expect(await patch(q, editor, { lines: tree(q, { quotedQty: QUOTED_QTY.max + 1 }) }))
+      .toEqual({ status: 400, body: { error: `lines.1.quotedQty: Too big: expected number to be <=${QUOTED_QTY.max}` } });
+    expect(await patch(q, editor, { lines: tree(q, { quotedQty: QUOTED_QTY.min - 1 }) }))
+      .toEqual({ status: 400, body: { error: `lines.1.quotedQty: Too small: expected number to be >=${QUOTED_QTY.min}` } });
+  });
+
+  it("New quote (POST): the create schema reads the same boxes", async () => {
+    const f = await fixture();
+    const creator = await signInWith(["quotes.create"], "q-box-create");
+    const post = async (body: unknown) => {
+      const res = await createRoute(bodyReq("http://t/api/quotes", "POST", creator, body), noParams);
+      return { status: res.status, body: await res.json() };
+    };
+    const line = (partNumberText: string) => ({ customerId: f.customer.id, lines: [{ partNumberText, prices: [] }] });
+    const at = await post(line("x".repeat(LINE_PART_NUMBER.max)));
+    expect(at.status).toBe(200);
+    expect(at.body.lines[0].partNumber).toBe("x".repeat(LINE_PART_NUMBER.max));
+    expect(await post(line("x".repeat(LINE_PART_NUMBER.max + 1))))
+      .toEqual({ status: 400, body: { error: tooBig("lines.0.partNumberText", LINE_PART_NUMBER.max) } });
+    for (const [key, box] of [["rfqNumber", RFQ_NUMBER], ["notes", QUOTE_NOTES], ["internalNotes", QUOTE_INTERNAL_NOTES]] as const) {
+      const ok = await post({ ...line(`FT-${key}`), [key]: "x".repeat(box.max) });
+      expect(ok.status).toBe(200);
+      expect(ok.body[key]).toBe("x".repeat(box.max));
+      expect(await post({ ...line(`FT-${key}-over`), [key]: "x".repeat(box.max + 1) }))
+        .toEqual({ status: 400, body: { error: tooBig(key, box.max) } });
+    }
+  });
+});
+
 describe("POST /api/quotes/[id]/close and /reopen", () => {
   beforeEach(truncateAll);
 
@@ -377,7 +503,7 @@ describe("GET /api/quotes/eligible — the entry UI's link-resolution preview (T
     const neither = await signInWith(["parts.view"], "q-elig-neither");
     const res = await eligibleRoute(getReq(url, neither), noParams);
     expect(res.status).toBe(403);
-    expect((await res.json() as { error: string }).error).toBe("Requires orders.view or quotes.view");
+    expect((await res.json() as { error: string }).error).toBe("Requires the Orders view or Quotes view permission.");
   });
 
   it("returns the ruling-7 ordering plus which candidate auto-resolves", async () => {

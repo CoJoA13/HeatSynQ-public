@@ -1,10 +1,22 @@
 // Owner ruling R7 (2026-10-22): Enter commits every single-line blur-save box, the cursor kept in
 // it, and each shows the one Saved mark (owner answer 2026-10-29). This census holds the guard's
 // boxes to it, PARSED (#188): every `<input>` whose onBlur blur-saves through the edit guard
-// (`editGuard.onBlurSave`, a page's `onBlurSave` wrapper, or Accounting's `blurDecimal` factory)
-// must carry an onKeyDown that commits through the guard's Enter (`editGuard.onEnterCommit`, the
-// page's `onEnterSave`, or `enterDecimal`) with the SAME commit, text for text, and a `SavedMark`
-// in the element that holds it. A `<textarea>`, where Enter is a newline, must carry no Enter
+// (`editGuard.onBlurSave`, a page's `onBlurSave` wrapper, the customer page's `onBlurHeld` and
+// `onBlurCell`, or Accounting's `blurDecimal` factory) must carry an onKeyDown that commits
+// through the guard's Enter (`editGuard.onEnterCommit`, the page's `onEnterSave`, `onEnterHeld`,
+// `onEnterCell`, or `enterDecimal`) with the SAME commit, text for text, and a `SavedMark` in the
+// element that holds it.
+// `onBlurHeld(e, key)` and `onEnterHeld(e, key)` are the hold's two commits over the guard
+// (src/lib/held-boxes.ts) on a page whose `onBlurSave(e, opts, commit)` is already taken by its
+// boxes that are not held (ruling 17, PR 7b): the customer page's eight header texts.
+// `onBlurCell(e, cell)` and `onEnterCell(e, cell)` are the same two for a cell of a saved address
+// or contact row, handed the cell (`addressCell(a, "street")`) where the header's are handed a
+// key. `onBlurDate(e, field)` and `onEnterDate(e, field)` are a date box's two commits over the
+// guard (the owner's answer 1 of 2026-11-29: a date box saves when it is left or on Enter), through
+// src/lib/date-boxes.ts: the order hub's three, the saved shipment's Ship date and the invoice's
+// Invoice date. The Quotes list's in-row Follow-up date is outside the guard and is held by the
+// second census (`leaveFollowUp` and `enterFollowUp`). A
+// `<textarea>`, where Enter is a newline, must carry no Enter
 // commit. The boxes outside the guard keep their own record of the text at focus
 // (src/lib/focus-record.ts, or the box's own draft) and are held by the second census below.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -19,8 +31,8 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   return statSync(full).isDirectory() ? walk(full) : [full];
 });
 
-const BLUR = /^\(e\) => (?:editGuard\.onBlurSave|onBlurSave)\(e, ([\s\S]+)\)$|^blurDecimal\(("\w+")\)$/;
-const ENTER = /^\(e\) => (?:editGuard\.onEnterCommit|onEnterSave)\(e, ([\s\S]+)\)$|^enterDecimal\(("\w+")\)$/;
+const BLUR = /^\(e\) => (?:editGuard\.onBlurSave|onBlurSave|onBlurHeld|onBlurCell|onBlurDate)\(e, ([\s\S]+)\)$|^blurDecimal\(("\w+")\)$/;
+const ENTER = /^\(e\) => (?:editGuard\.onEnterCommit|onEnterSave|onEnterHeld|onEnterCell|onEnterDate)\(e, ([\s\S]+)\)$|^enterDecimal\(("\w+")\)$/;
 
 type Box = { where: string; tag: string; blur: string; enter: string | null; marked: boolean; named: boolean };
 
@@ -29,6 +41,8 @@ type Box = { where: string; tag: string; blur: string; enter: string | null; mar
 // wired or listed.
 const NOT_BLUR_SAVES: Record<string, string> = {
   "app/admin/templates/[id]/edit/CanvasInspector.tsx": "the onBlur drops the typed text so the box shows the stored, snapped figure; the commit is onChange and nothing is saved on blur",
+  "app/admin/templates/[id]/edit/panels.tsx": "a size box's onBlur tells Typography the box was left, so a refused size's line may show; the commit is onChange into the working config and nothing is saved on blur",
+  "app/admin/templates/[id]/edit/LogoPanel.tsx": "the Width (pt) box's onBlur tells the panel the box was left, so a refused width's line may show; the commit is onChange into the working config and nothing is saved on blur",
   "app/invoicing/[id]/StepWordsBox.tsx": "the onBlur closes the step-words picker; nothing is saved",
   "app/orders/[id]/LinesSection.tsx": "Qty and Net weight keep their own leaf, whose Enter commits already (\"Saved order, Lines\")",
   "app/orders/[id]/SerialsSection.tsx": "the range box adds rows to an explicit-save grid on blur; nothing is saved",
@@ -44,6 +58,8 @@ const NOT_BLUR_SAVES: Record<string, string> = {
 // calls must pass the same arguments once the event (`e`, its target's value) is set aside.
 const ENTER_TWIN: Record<string, string> = {
   leaveSave: "enterSave", leaveBox: "enterBox", blurSave: "enterSave", blurSaveBreak: "enterSaveBreak",
+  // The Quotes list's in-row Follow-up date (the owner's answer of 2026-11-29: it saves on leaving).
+  leaveFollowUp: "enterFollowUp",
 };
 const EVENT_ARGS = new Set(["e", "e.target.value", "e.currentTarget.value"]);
 
@@ -169,7 +185,18 @@ describe("every guard blur-save box takes Enter and shows Saved (R7)", () => {
   const inputs = all.filter((b) => b.tag === "input");
 
   it("finds the guard's boxes", () => {
-    expect(inputs.length).toBeGreaterThanOrEqual(42);
+    expect(inputs.length).toBeGreaterThanOrEqual(47);
+  });
+
+  it("the five date boxes that save on leaving are among them (the owner's answer 1 of 2026-11-29)", () => {
+    const dates = ['"receivedDate"', '"requestDate"', '"targetDate"', '"shipDate"', '"invoiceDate"'];
+    expect(inputs.filter((b) => dates.includes(b.blur)).map((b) => `${b.where.replace(/:\d+$/, "")} ${b.blur}`)).toEqual([
+      'app/invoicing/[id]/InvoiceDetail.tsx "invoiceDate"',
+      'app/orders/[id]/page.tsx "receivedDate"',
+      'app/orders/[id]/page.tsx "requestDate"',
+      'app/orders/[id]/page.tsx "targetDate"',
+      'app/shipping/[id]/ShipmentDetail.tsx "shipDate"',
+    ]);
   });
 
   it("each single-line box commits on Enter with its blur's own commit", () => {
@@ -202,8 +229,9 @@ describe("every blur-save box outside the guard takes Enter and shows Saved (R7,
       "app/customers/[id]/SurchargeOverridesSection.tsx",
       "app/parts/[id]/InspectionsSection.tsx",
       "app/parts/[id]/PricingSection.tsx",
+      "app/quotes/Quotes.tsx",
     ]);
-    expect(all.length).toBeGreaterThanOrEqual(18);
+    expect(all.length).toBeGreaterThanOrEqual(19);
   });
 
   it("each commits on Enter through its blur's twin, with the same box and commit", () => {

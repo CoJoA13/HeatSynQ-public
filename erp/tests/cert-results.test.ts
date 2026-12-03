@@ -8,6 +8,7 @@ import { createCert, getCert, type CertDetail } from "@/server/certs";
 import { readableMessage } from "@/server/error-message";
 import { replaceReadings } from "@/server/cert-results";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 const asSystem = <T>(fn: () => Promise<T>) =>
   runWithContext({ actor: { id: null, name: "test" }, user: null }, fn);
@@ -111,11 +112,11 @@ describe("seedRequirements (via createCert)", () => {
   });
 
   it("freezes min/max against a later part edit", async () => {
-    const { order, inspection } = await oneLineOrder({ min: 28, max: 32 });
+    const { order, inspection } = await oneLineOrder({ min: 40, max: 45 });
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
-    await prisma.partInspection.update({ where: { id: inspection.id }, data: { min: 40, max: 45 } });
+    await prisma.partInspection.update({ where: { id: inspection.id }, data: { min: 50, max: 55 } });
     const after = await getCert(cert.id);
-    expect([after.requirements[0].min, after.requirements[0].max]).toEqual([28, 32]);
+    expect([after.requirements[0].min, after.requirements[0].max]).toEqual([40, 45]);
   });
 
   it("a part with no inspection requirements contributes no rows", async () => {
@@ -226,9 +227,9 @@ describe("addLine seeds rider requirements into live certs (ruling 28, #56)", ()
   beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
 
   it("seeds the rider's frozen requirements and keeps typed readings intact", async () => {
-    const { cert, order } = await seededCert({ min: 28, max: 32 });
+    const { cert, order } = await seededCert({ min: 40, max: 45 });
     const typed = await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "30.0" }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "42.0" }] }],
     }, { afterPrint: false }));
     expect(typed.requirements[0].readings).toHaveLength(1);
 
@@ -237,7 +238,7 @@ describe("addLine seeds rider requirements into live certs (ruling 28, #56)", ()
       data: { customerId: customer.id, partNumber: `CRP-RIDER-${Date.now() % 100000}`, eachWeight: "1.0000" },
     });
     const code = await makeInspectionCode();
-    await asSystem(() => addPartInspection(riderPart.id, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
+    await asSystem(() => addPartInspection(riderPart.id, { inspectionCodeId: code.id, sort: 0, min: 50, max: 55 }));
 
     const after = await asSystem(() => addLine(order.id, { partId: riderPart.id, qty: 5, weight: "10.00" }));
     const riderLine = after.lines[1];
@@ -247,7 +248,7 @@ describe("addLine seeds rider requirements into live certs (ruling 28, #56)", ()
     const riderReq = detail.requirements.find((r) => r.orderLineId === riderLine.id);
     expect(riderReq).toBeTruthy();
     expect(riderReq!.partNumber).toBe(riderPart.partNumber); // frozen at add time
-    expect(riderReq!.min).toBe(40);
+    expect(riderReq!.min).toBe(50);
     // The lead's typed reading survived untouched.
     expect(detail.requirements.find((r) => r.orderLineId === after.lines[0].id)!.readings).toHaveLength(1);
   });
@@ -325,11 +326,11 @@ describe("replaceReadings", () => {
   beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
 
   it("computes pass/fail per reading and records an override", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     const saved = await asSystem(() => replaceReadings(cert.id, {
       requirements: [{ id: cert.requirements[0].id, readings: [
-        { value: "30.0" },
-        { value: "25.6", passed: true, overridden: true, note: "retest on the flange OD" },
+        { value: "42.0" },
+        { value: "31.0", passed: true, overridden: true, note: "retest on the flange OD" },
       ] }],
     }, { afterPrint: false }));
     const [a, b] = saved.requirements[0].readings;
@@ -338,7 +339,7 @@ describe("replaceReadings", () => {
   });
 
   it("refuses a value below zero and takes zero (owner ruling O1)", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     const save = (value: string) => asSystem(() => replaceReadings(cert.id, {
       requirements: [{ id: cert.requirements[0].id, readings: [{ value }] }],
     }, { afterPrint: false }));
@@ -350,23 +351,23 @@ describe("replaceReadings", () => {
 
   it("refuses an override verdict without a measurement value", async () => {
     // `value: null, passed: true` stored a passing result with no measurement (round-5 finding).
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     await expect(asSystem(() => replaceReadings(cert.id, {
       requirements: [{ id: cert.requirements[0].id, readings: [{ passed: true, overridden: true }] }],
     }, { afterPrint: false }))).rejects.toThrow(/measurement/i);
   });
 
   it("refuses an overridden populated value with no pass\/fail verdict", async () => {
-    // `value: 25.6, passed: null` hid an out-of-bounds value from the failure count.
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    // `value: 31.0, passed: null` hid an out-of-bounds value from the failure count.
+    const { cert } = await seededCert({ min: 40, max: 45 });
     await expect(asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "25.6", overridden: true }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "31.0", overridden: true }] }],
     }, { afterPrint: false }))).rejects.toThrow(/verdict/i);
   });
 
   it("supports many readings under one requirement", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
-    const readings = Array.from({ length: 27 }, (_, i) => ({ value: String(28 + (i % 5)) }));
+    const { cert } = await seededCert({ min: 40, max: 45 });
+    const readings = Array.from({ length: 27 }, (_, i) => ({ value: String(40 + (i % 6)) }));
     const saved = await asSystem(() => replaceReadings(cert.id, {
       requirements: [{ id: cert.requirements[0].id, readings }],
     }, { afterPrint: false }));
@@ -377,8 +378,22 @@ describe("replaceReadings", () => {
     );
   });
 
+  // Owner ruling 17 of the 2026-11-26 screen review, row T43. Save readings refuses one reading
+  // past the most a requirement holds, in the block's own line (cert-readings-recovery), and that
+  // figure is the one this schema reads from src/lib/part-boxes.ts. Spelled out here, never read
+  // from the leaf: a limit moved there reds this case as it reds the screen's.
+  it("a requirement holds exactly 500 readings, and the schema refuses 501 (ruling 17, T43)", async () => {
+    const { cert } = await seededCert({ min: 40, max: 45 });
+    const save = (count: number) => asSystem(() => replaceReadings(cert.id, {
+      requirements: [{ id: cert.requirements[0].id, readings: Array.from({ length: count }, () => ({ value: "42" })) }],
+    }, { afterPrint: false }));
+    expect((await save(500)).requirements[0].readings).toHaveLength(500);
+    await refusedTooBig(() => save(501), ["requirements", 0, "readings"], 500);
+    expect((await getCert(cert.id)).requirements[0].readings).toHaveLength(500);
+  });
+
   it("a value outside the frozen bounds fails, not overridden", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     const saved = await asSystem(() => replaceReadings(cert.id, {
       requirements: [{ id: cert.requirements[0].id, readings: [{ value: "20.0" }] }],
     }, { afterPrint: false }));
@@ -386,15 +401,15 @@ describe("replaceReadings", () => {
   });
 
   it("replacing readings under a requirement deletes the previous set rather than appending", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "30" }, { value: "31" }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "42" }, { value: "43" }] }],
     }, { afterPrint: false }));
     const second = await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "29" }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "41" }] }],
     }, { afterPrint: false }));
     expect(second.requirements[0].readings).toHaveLength(1);
-    expect(second.requirements[0].readings[0].value).toBe(29);
+    expect(second.requirements[0].readings[0].value).toBe(41);
   });
 
   // The locking test for the merge-vs-wipe contract: replaceReadings replaces readings ONLY
@@ -461,9 +476,9 @@ describe("replaceReadings", () => {
   });
 
   it("produces a real cert-level before/after audit diff carrying both reading values", async () => {
-    const { cert } = await seededCert({ min: 28, max: 32 });
+    const { cert } = await seededCert({ min: 40, max: 45 });
     await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "30" }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "42" }] }],
     }, { afterPrint: false }));
 
     const [entry] = await readAudit("cert", cert.id);
@@ -472,6 +487,6 @@ describe("replaceReadings", () => {
     const before = entry.before as Snapshot;
     const after = entry.after as Snapshot;
     expect(before.requirements[0].readings).toEqual([]);
-    expect(Number(after.requirements[0].readings[0].value)).toBe(30);
+    expect(Number(after.requirements[0].readings[0].value)).toBe(42);
   });
 });

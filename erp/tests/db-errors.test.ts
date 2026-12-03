@@ -10,6 +10,8 @@ import {
 } from "@/server/db-errors";
 import { HttpError } from "@/server/errors";
 import { createRole, renameRole } from "@/server/roles";
+import { REFERENCE_LABELS } from "@/lib/reference-constants";
+import ts from "typescript";
 
 describe("db error hygiene", () => {
   beforeEach(async () => await truncateAll());
@@ -90,6 +92,190 @@ describe("db error hygiene", () => {
     expect(rejected).toHaveLength(1);
     expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(HttpError);
     expect(await prisma.role.count({ where: { name: "Race" } })).toBe(1);
+  });
+});
+
+// R6 of the 2026-11-26 screen review's wording (WORDING-TABLE.md section R, and its point 6): the
+// 409 a lost race answers names the record as its screen does. Three service names are not a
+// screen's word (`Shipper`, `Cert`, `ReceiptBatch`), and the sentence takes the screen's for those
+// three alone. Only the record's word moves: the sentence gains no full stop, every other name
+// keeps the form it had (the service's name, lower-cased), and the two other sentences built from
+// the same name, the duplicate and the not-found, are not this row's and do not move.
+//
+// Four more words follow the same rule (the choice the owner delegated on 2026-11-28, WORDING.md):
+// `update hold`, `GL export`, `GL export readiness` and `GL account`, each a change of spacing or
+// capitals only. Every other name keeps its form, the ones that read badly included (`that billing
+// settings`, `that terms`): those need the sentence itself reworded.
+describe("the conflict sentence names the record as its screen does (R6)", () => {
+  const p2034 = () => new Prisma.PrismaClientKnownRequestError(
+    "Transaction failed due to a write conflict or a deadlock. Please retry your transaction",
+    { code: "P2034", clientVersion: "test" });
+  const raw = (sqlstate: string) => new Prisma.PrismaClientKnownRequestError(`Raw query failed. Code: \`${sqlstate}\`.`, {
+    code: "P2010", clientVersion: "test",
+    meta: { driverAdapterError: { name: "DriverAdapterError", cause: { originalCode: sqlstate, kind: "TransactionWriteConflict" } } },
+  });
+  const p2002 = () => new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
+  const p2025 = () => new Prisma.PrismaClientKnownRequestError("Record not found", { code: "P2025", clientVersion: "test" });
+  /** What `translatePrisma` answers: its status and its sentence. */
+  function answer(err: unknown, opts: { entity: string; conflictField?: string; duplicate?: string }): { status: number; message: string } {
+    try { translatePrisma(err, opts); } catch (e) {
+      if (e instanceof HttpError) return { status: e.status, message: e.message };
+      throw e;
+    }
+  }
+  const sentence = (word: string) => `Another change to that ${word} was saved at the same time — please try again`;
+
+  it.each([
+    ["Shipper", "shipment"],
+    ["Cert", "certification"],
+    ["ReceiptBatch", "receipt batch"],
+    ["UpdateHold", "update hold"],
+    ["GL export", "GL export"],
+    ["GL export readiness", "GL export readiness"],
+    ["GL account", "GL account"],
+  ])("%s reads `that %s`, with no full stop added", (entity, word) => {
+    expect(answer(p2034(), { entity })).toEqual({ status: 409, message: sentence(word) });
+    // The raw-query forms of the same lost race (a serialization failure, a deadlock victim).
+    expect(answer(raw("40001"), { entity })).toEqual({ status: 409, message: sentence(word) });
+    expect(answer(raw("40P01"), { entity })).toEqual({ status: 409, message: sentence(word) });
+  });
+
+  it("the three sentences, written out", () => {
+    expect(answer(p2034(), { entity: "Shipper" }).message)
+      .toBe("Another change to that shipment was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "Cert" }).message)
+      .toBe("Another change to that certification was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "ReceiptBatch" }).message)
+      .toBe("Another change to that receipt batch was saved at the same time — please try again");
+  });
+
+  it("the four delegated on 2026-11-28, written out", () => {
+    expect(answer(p2034(), { entity: "UpdateHold" }).message)
+      .toBe("Another change to that update hold was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "GL export" }).message)
+      .toBe("Another change to that GL export was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "GL export readiness" }).message)
+      .toBe("Another change to that GL export readiness was saved at the same time — please try again");
+    // The pick list's: the name that arrives is `REFERENCE_LABELS.glAccount.singular`.
+    expect(answer(p2034(), { entity: REFERENCE_LABELS.glAccount.singular }).message)
+      .toBe("Another change to that GL account was saved at the same time — please try again");
+  });
+
+  it("a name with no listed word keeps its form byte for byte: the service's name, lower-cased", () => {
+    // The two the pages and their tests pin (tests/line-removals.test.ts, tests/invoice-pdf.test.ts).
+    expect(answer(p2034(), { entity: "Order" }).message)
+      .toBe("Another change to that order was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "Invoice" }).message)
+      .toBe("Another change to that invoice was saved at the same time — please try again");
+    // Two that read badly and stay: a word would not mend them, the sentence would have to change.
+    expect(answer(p2034(), { entity: "Terms" }).message)
+      .toBe("Another change to that terms was saved at the same time — please try again");
+    expect(answer(p2034(), { entity: "Billing settings" }).message)
+      .toBe("Another change to that billing settings was saved at the same time — please try again");
+    // A name that only looks like a listed one is not it.
+    expect(answer(p2034(), { entity: "GL" }).message).toBe(sentence("gl"));
+    expect(answer(p2034(), { entity: "GL accounts" }).message).toBe(sentence("gl accounts"));
+    expect(answer(p2034(), { entity: "Update" }).message).toBe(sentence("update"));
+    expect(answer(p2034(), { entity: "Shipper order" }).message).toBe(sentence("shipper order"));
+    expect(answer(p2034(), { entity: "Certs" }).message).toBe(sentence("certs"));
+    // Nor is a property every object has (`Object.hasOwn`, the settings registry's guard).
+    expect(answer(p2034(), { entity: "constructor" }).message).toBe(sentence("constructor"));
+    expect(answer(p2034(), { entity: "toString" }).message).toBe(sentence("tostring"));
+  });
+
+  it("the duplicate and the not-found sentences keep the service's own name", () => {
+    expect(answer(p2002(), { entity: "Shipper", conflictField: "shipper number" }))
+      .toEqual({ status: 400, message: "A shipper with that shipper number already exists" });
+    expect(answer(p2002(), { entity: "Cert" })).toEqual({ status: 400, message: "A cert with that value already exists" });
+    expect(answer(p2002(), { entity: "ReceiptBatch" })).toEqual({ status: 400, message: "A receiptbatch with that value already exists" });
+    expect(answer(p2025(), { entity: "Shipper" })).toEqual({ status: 404, message: "Shipper not found" });
+    expect(answer(p2025(), { entity: "Cert" })).toEqual({ status: 404, message: "Cert not found" });
+    expect(answer(p2025(), { entity: "ReceiptBatch" })).toEqual({ status: 404, message: "ReceiptBatch not found" });
+    // The four delegated words too: the generic duplicate, a record's own duplicate sentence
+    // (`duplicate`, the pick lists'), and the not-found.
+    expect(answer(p2002(), { entity: "GL account" })).toEqual({ status: 400, message: "A gl account with that value already exists" });
+    expect(answer(p2002(), { entity: "GL account", conflictField: "name" }))
+      .toEqual({ status: 400, message: "A gl account with that name already exists" });
+    expect(answer(p2002(), { entity: "GL account", duplicate: "A GL account with that Account number already exists." }))
+      .toEqual({ status: 400, message: "A GL account with that Account number already exists." });
+    expect(answer(p2002(), { entity: "UpdateHold" })).toEqual({ status: 400, message: "A updatehold with that value already exists" });
+    expect(answer(p2002(), { entity: "GL export" })).toEqual({ status: 400, message: "A gl export with that value already exists" });
+    expect(answer(p2002(), { entity: "GL export readiness" }))
+      .toEqual({ status: 400, message: "A gl export readiness with that value already exists" });
+    expect(answer(p2025(), { entity: "GL account" })).toEqual({ status: 404, message: "GL account not found" });
+    expect(answer(p2025(), { entity: "UpdateHold" })).toEqual({ status: 404, message: "UpdateHold not found" });
+    expect(answer(p2025(), { entity: "GL export" })).toEqual({ status: 404, message: "GL export not found" });
+    expect(answer(p2025(), { entity: "GL export readiness" })).toEqual({ status: 404, message: "GL export readiness not found" });
+  });
+
+  // Every name a service hands `withDbErrors` or `translatePrisma`, read from the calls themselves
+  // (parsed, #188), against the word the sentence gives it. A new name, or one renamed, fails here:
+  // whether its lower-cased form is a word a screen uses is then a decision, not an accident. A
+  // word for any name but the seven listed (the owner's three, WORDING-TABLE.md R6; the four
+  // delegated on 2026-11-28, WORDING.md) is the owner's to approve.
+  const WORDS: Record<string, string> = {
+    "Address": "address", "Application": "application", "Billing settings": "billing settings",
+    "Cert": "certification", "Close period": "close period", "Contact": "contact", "Customer": "customer",
+    "Customer surcharge": "customer surcharge", "GL export": "GL export", "GL export readiness": "GL export readiness",
+    "Inspection": "inspection", "Invoice": "invoice", "Order": "order", "Part": "part", "Part field": "part field",
+    "Part field value": "part field value", "Payment": "payment", "Price break": "price break", "Price row": "price row",
+    "Process": "process", "Process step code": "process step code", "Quote": "quote", "ReceiptBatch": "receipt batch",
+    "Recipe": "recipe", "Role": "role", "Saved view": "saved view", "Setup state": "setup state", "Shipper": "shipment",
+    "Specification link": "specification link", "Statement": "statement", "Surcharge": "surcharge", "Template": "template",
+    "Template assignment": "template assignment", "UpdateHold": "update hold", "User": "user",
+  };
+  /** The two calls whose name is not written at the call: the label each can resolve to. */
+  const COMPUTED: Record<string, string[]> = {
+    "OWNER_LABEL[owner]": ["Part", "Order"],
+    "REFERENCE_LABELS[kind].singular": Object.values(REFERENCE_LABELS).map((l) => l.singular),
+  };
+  const REFERENCE_WORDS = ["GL account", "material", "inspection scale", "inspection code", "container type", "carrier",
+    "terms", "payment type", "comment snippet", "specification", "ending statement"];
+
+  function namesPassed(): { literal: string[]; computed: string[] } {
+    const dir = fileURLToPath(new URL("../src/server", import.meta.url));
+    const literal = new Set<string>(); const computed = new Set<string>();
+    const walk = (folder: string): void => {
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory()) { walk(path); continue; }
+        if (!entry.name.endsWith(".ts") || entry.name === "db-errors.ts") continue;
+        const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+        const visit = (node: ts.Node): void => {
+          if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
+            && (node.expression.text === "withDbErrors" || node.expression.text === "translatePrisma")) {
+            const opts = node.arguments[node.expression.text === "withDbErrors" ? 0 : 1];
+            if (!opts || !ts.isObjectLiteralExpression(opts)) throw new Error(`${path}: ${node.getText(file).slice(0, 60)} names no record inline`);
+            const entity = opts.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText(file) === "entity");
+            if (!entity) throw new Error(`${path}: ${node.getText(file).slice(0, 60)} names no record`);
+            if (ts.isStringLiteral(entity.initializer)) literal.add(entity.initializer.text);
+            else computed.add(entity.initializer.getText(file));
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(file);
+      }
+    };
+    walk(dir);
+    return { literal: [...literal].sort(), computed: [...computed].sort() };
+  }
+
+  it("every name a service passes is listed with the word it reads, and only the seven listed differ from the name", () => {
+    const { literal, computed } = namesPassed();
+    expect(literal).toEqual(Object.keys(WORDS).sort());
+    expect(computed).toEqual(Object.keys(COMPUTED).sort());
+    for (const [entity, word] of Object.entries(WORDS)) {
+      expect(answer(p2034(), { entity }).message, entity).toBe(sentence(word));
+    }
+    expect(Object.entries(WORDS).filter(([entity, word]) => word !== entity.toLowerCase()).map(([entity]) => entity))
+      .toEqual(["Cert", "GL export", "GL export readiness", "ReceiptBatch", "Shipper", "UpdateHold"]);
+    // The computed names: an attachment's owner reads as its record does, and a pick list's as its
+    // singular label, lower-cased, as before, but for the GL account's, which keeps its capitals.
+    expect(COMPUTED["OWNER_LABEL[owner]"].map((entity) => answer(p2034(), { entity }).message)).toEqual([sentence("part"), sentence("order")]);
+    expect(COMPUTED["REFERENCE_LABELS[kind].singular"].map((entity) => answer(p2034(), { entity }).message))
+      .toEqual(REFERENCE_WORDS.map(sentence));
+    expect(REFERENCE_WORDS.filter((word, i) => word !== COMPUTED["REFERENCE_LABELS[kind].singular"][i].toLowerCase()))
+      .toEqual(["GL account"]);
   });
 });
 

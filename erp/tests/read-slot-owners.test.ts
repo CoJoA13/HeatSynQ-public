@@ -14,6 +14,10 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { callback, runNode, source } from "./helpers/lift-callback";
 import { oneShotHold } from "../src/lib/single-flight";
+import { addRoleRefusal, addUserRefusal } from "../src/lib/user-boxes";
+
+/** An Add user form the page itself refuses nothing of (ruling 17): these cases are about the reads after the write. */
+const FITTING_USER = { username: "pat", displayName: "Pat Lee", password: "12345678", roleId: "" };
 
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
 const fail = (message: string) => () => Promise.reject(new Error(message));
@@ -173,7 +177,7 @@ describe("a list read clears its own message when it next lands (#632 bug b, P6 
     const env = (api: () => Promise<unknown>) => {
       const setError = vi.fn(); const setListError = vi.fn();
       const load = runNode<() => Promise<void>>(node, file, {
-        useCallback: (fn: unknown) => fn, latest: latest(), query: "", api, setRows: vi.fn(), setLoaded: vi.fn(),
+        useCallback: (fn: unknown) => fn, latest: latest(), query: "", api, setRows: vi.fn(), setLoaded: vi.fn(), setLandedFor: vi.fn(),
         setError, setListError,
       });
       return { load, setError, setListError };
@@ -195,7 +199,8 @@ describe("users and roles clear their message on success (#636)", () => {
   it("users: create", async () => {
     const setError = vi.fn();
     await callback<() => Promise<void>>("app/admin/users/page.tsx", "UsersPage", "create", {
-      api: ok, load: ok, form: { roleId: "" }, setForm: vi.fn(), setError, setAddMessage: vi.fn(), createHold: oneShotHold(),
+      api: ok, load: ok, form: FITTING_USER, setForm: vi.fn(), setError, setAddMessage: vi.fn(), createHold: oneShotHold(), addUserRefusal,
+      openUser: vi.fn(async () => false), focusPanelFirstBox: vi.fn(),
     })();
     expect(setError).toHaveBeenLastCalledWith(null);
   });
@@ -209,7 +214,8 @@ describe("users and roles clear their message on success (#636)", () => {
   it("roles: create", async () => {
     const setError = vi.fn();
     await callback<() => Promise<void>>("app/admin/roles/page.tsx", "RolesPage", "create", {
-      api: ok, load: ok, newName: "Clerk", setNewName: vi.fn(), setError, setAddMessage: vi.fn(), createHold: oneShotHold(),
+      api: ok, load: ok, newName: "Clerk", setNewName: vi.fn(), setError, setAddMessage: vi.fn(), createHold: oneShotHold(), addRoleRefusal,
+      rolesRef: { current: [] }, openRole: vi.fn(), focusPanelFirstBox: vi.fn(),
     })();
     expect(setError).toHaveBeenLastCalledWith(null);
   });
@@ -278,9 +284,9 @@ describe("users and roles leave the message alone after a superseded refresh (#7
   const ok = () => Promise.resolve({});
   const superseded = () => Promise.resolve(false);
   const handlers: [string, string, string, Record<string, unknown>, unknown[]][] = [
-    ["app/admin/users/page.tsx", "UsersPage", "create", { form: { roleId: "" }, setForm: vi.fn(), setAddMessage: vi.fn(), createHold: oneShotHold() }, []],
+    ["app/admin/users/page.tsx", "UsersPage", "create", { form: FITTING_USER, setForm: vi.fn(), setAddMessage: vi.fn(), createHold: oneShotHold(), addUserRefusal, openUser: vi.fn(async () => false), focusPanelFirstBox: vi.fn() }, []],
     ["app/admin/users/page.tsx", "UsersPage", "patch", { invalidateSetupBanner: vi.fn(), setRowMessage: vi.fn() }, ["u1", { title: "x" }]],
-    ["app/admin/roles/page.tsx", "RolesPage", "create", { newName: "Clerk", setNewName: vi.fn(), setAddMessage: vi.fn(), createHold: oneShotHold() }, []],
+    ["app/admin/roles/page.tsx", "RolesPage", "create", { newName: "Clerk", setNewName: vi.fn(), setAddMessage: vi.fn(), createHold: oneShotHold(), addRoleRefusal, rolesRef: { current: [] }, openRole: vi.fn(), focusPanelFirstBox: vi.fn() }, []],
     ["app/admin/roles/page.tsx", "RolesPage", "toggle", { saveQueue: { current: Promise.resolve() }, rolesRef: { current: [{ id: "r1", permissions: [] }] }, setPermissionsMessage: vi.fn() }, ["r1", "orders.view"]],
   ];
   for (const [path, owner, name, env, args] of handlers) it(`${owner}.${name}`, async () => {
@@ -292,7 +298,8 @@ describe("users and roles leave the message alone after a superseded refresh (#7
     for (const path of ["app/admin/users/page.tsx", "app/admin/roles/page.tsx"]) {
       const text = source(path).getText();
       expect(text).toMatch(/if \(!latest\.isCurrent\(ticket\)\) return false; \/\/ a slower/);
-      expect(text).toMatch(/if \(!latest\.isCurrent\(ticket\)\) return false;\n\s+throw e;/);
+      // A current failure marks the list's read failed (ruling 7) before it is thrown on.
+      expect(text).toMatch(/if \(!latest\.isCurrent\(ticket\)\) return false;\n\s+set\w+Failed\(true\);[^\n]*\n\s+throw e;/);
       expect(text).toMatch(/return true;\n\s+\} catch/);
     }
   });

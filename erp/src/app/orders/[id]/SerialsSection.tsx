@@ -6,6 +6,9 @@ import { useBulkGrid } from "@/lib/bulk-grid";
 import { DraftRecoveryNotice } from "@/components/DraftRecoveryNotice";
 import { serialFields, projectSerials, orderBulkOptions, orderAckSnapshot, type OrderBulkSource } from "@/lib/order-bulk-recovery";
 import { expandSerialRange } from "@/lib/serial-range";
+import { SERIAL_DESCRIPTION, SERIAL_TEXT, SERIALS_PER_LINE } from "@/lib/order-boxes";
+import { countText } from "@/lib/text-entry";
+import { boundText } from "@/lib/whole-number-entry";
 import { findDuplicateSerials } from "../new/OrderLineCard";
 import type { ApplyMutation, OrderLine, OrderMutationResult, OrderSerial } from "./page";
 import { SaveButton } from "@/components/SaveButton";
@@ -81,12 +84,28 @@ function LineSerialsEditor({
     }
   }
 
+  // tests/duplicate-serials.test.tsx and tests/order-recovery-lifecycle.test.ts each lift `save`
+  // out of this file's source and run it. If it reads a new name from this component or its
+  // imports, that name goes into both tests' environments in the same change.
+  //
+  // This grid says one thing at a time, the first refusal it meets: a repeat, then the count, then
+  // each row in turn (blank, too long, its description). The three limits are the server's own,
+  // stated once in order-boxes.ts, and each sentence is New order's for the same box under this
+  // screen's row name (ruling 17, T12 to T14). A serial is measured trimmed, as it is sent and as
+  // its schema measures it; a description as typed.
   async function save() {
     if (dupes.size > 0) { onError(`${lineLabel(line)}: duplicate serial "${[...dupes][0]}".`); return; }
+    if (rows.length > SERIALS_PER_LINE) { onError(`${lineLabel(line)}: use at most ${boundText(SERIALS_PER_LINE)} serials.`); return; }
     const payload: { serial: string; description: string }[] = [];
     for (const [i, row] of rows.entries()) {
       const serial = row.serial.trim();
       if (!serial) { onError(`${lineLabel(line)}: serial ${i + 1} cannot be blank.`); return; }
+      if (serial.length > SERIAL_TEXT.max) {
+        onError(`${lineLabel(line)}: serial ${i + 1} must be 1–${countText(SERIAL_TEXT.max)} characters.`); return;
+      }
+      if (row.description.length > SERIAL_DESCRIPTION.max) {
+        onError(`${lineLabel(line)}: serial ${i + 1} description must be at most ${countText(SERIAL_DESCRIPTION.max)} characters.`); return;
+      }
       payload.push({ serial, description: row.description });
     }
     const binding = grid.binding;

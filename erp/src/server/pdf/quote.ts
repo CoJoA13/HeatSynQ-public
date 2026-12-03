@@ -24,7 +24,7 @@
  * to `priceDecimals` (default 4) on the unit and break prices. `priceDecimals` maps to the money4
  * calls ONLY; the 2dp `money()` calls never move (a sub-cent setup charge changing at the golden
  * gate is the failure this split exists to prevent — quote prices are Decimal(12,4), and rounding a
- * unit price to cents would misstate the agreement, but a $2.00 setup is a $2.00 setup).
+ * unit price to cents would misstate the agreement, but a $5.00 setup is a $5.00 setup).
  *
  * The two standing texts (`introText`/`liabilityText`) bind through the DATA SEAM (the cert's
  * `cert_statement` shape, not the BOL's config-literal shape): quotes.ts already reads them into
@@ -40,19 +40,19 @@
  * prints the flow below, exactly as before the canvas lane.
  *
  * Layout mirrors the owner's `docs/samples/Quote_Sample_Form.jpeg`, which IS the contract
- * (ruling 12; the sample is VS's stock vendor form — the LAYOUT is the target, its demo content
- * is not). Deviations are individually commented; there are no silent ones:
+ * (ruling 12; the LAYOUT is the target, its demo content is not). Deviations are individually
+ * commented; there are no silent ones:
  *  - the header logo is Phase 7's (spec §6.3) — off by default (the owner supplied none): a config
  *    that places one joins the centered header stack (center) or a side column (left/right).
- *  - **price details print the 5A vocabulary, not the sample's VS labels** (spec §6): "Setup
- *    charge: $X Plus / Price per <unit>: $Y Or / Minimum charge: $Z" replaces "Furnace Charge" /
- *    "Flat rate charge of" — same arrangement, this system's own price-row terms.
+ *  - **price details print the 5A vocabulary, not the sample's own labels** (spec §6): "Setup
+ *    charge: $X Plus / Price per <unit>: $Y Or / Minimum charge: $Z" — same arrangement, this
+ *    system's own price-row terms.
  *  - **no vendor "Fax:" / customer "Your Fax No.:" lines** — no fax field exists anywhere in
  *    this model (settings or contact); do not invent fields (the invoice's and cert's identical
  *    deviation).
- *  - the sample's "Supervisor" / "Example Purchasing Department" lines are the VS contact's title/department
- *    — fields this model does not carry; the Attn block prints contact name, customer name and
- *    the bill-to address (spec §6's own transcription).
+ *  - the sample's contact title and department lines are fields this model does not carry; the
+ *    Attn block prints contact name, customer name and the bill-to address (spec §6's own
+ *    transcription).
  *  - the signature block is flow-laid with a top margin, never `absolutePosition` (the Phase 4
  *    tear-off collision lesson) — on a long quote it follows the content instead of overprinting.
  *  - the fourth heading is the contract's built-in "Net weight / Price", which was
@@ -88,7 +88,7 @@ export type QuoteCompany = { name: string; address: string; phone: string };
 export type QuotePdfBreak = { threshold: number; price: number };
 export type QuotePdfPriceRow = {
   stepName: string;
-  notes: string;                       // the sample's per-row "Quote Notes" line
+  notes: string;                       // the per-row notes line, printed under the step name
   setupCharge: number | null;
   unitPrice: number | null;
   minimumCharge: number | null;
@@ -132,7 +132,7 @@ export type QuotePdfData = {
 // never tracks the server's.
 // ---------------------------------------------------------------------------------------------
 
-/** Money with a leading "$" and exactly TWO decimals — "$102.00". Grouping rides the
+/** Money with a leading "$" and exactly TWO decimals — "$125.00". Grouping rides the
  *  `thousandsSeparator` knob; the two decimals are FIXED (setup/minimum/indicative amounts are
  *  already-cent quantities), so `priceDecimals` deliberately does NOT reach this formatter — the
  *  two-money-precisions trap (see the file comment). The default reproduces today's `money()`
@@ -143,7 +143,7 @@ function makeMoney(formats: FormatsConfig): (value: number) => string {
 }
 
 /** A unit/break price: at least two decimals, up to the `priceDecimals` knob's value (default 4)
- *  — "$0.15" stays "$0.15", "$0.0550" prints "$0.055". Quote prices are Decimal(12, 4) and a
+ *  — "$0.20" stays "$0.20", "$0.0550" prints "$0.055". Quote prices are Decimal(12, 4) and a
  *  4-decimal price rounded to cents would misstate the agreement (unlike an invoice's already-billed
  *  amount). This is the SOLE consumer of `priceDecimals`; the default (4) reproduces today's
  *  `money4()` byte-for-byte. */
@@ -160,7 +160,7 @@ function makeWeight(formats: FormatsConfig): (value: number) => string {
   return (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping });
 }
 
-/** A quantity, integer, thousands-grouped per the knob — "100", "1,440". */
+/** A quantity, integer, thousands-grouped per the knob — "100", "1,680". */
 function makeQty(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping });
@@ -178,7 +178,7 @@ const MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 
 /**
  * A date, driven by the contract's ONE date knob (default "MM/DD/YYYY" — the sample's zero-padded
- * "06/30/2018" style, the old `paddedDate`). Both date slots — Effective and Expires — print
+ * "06/23/2018" style, the old `paddedDate`). Both date slots — Effective and Expires — print
  * through this SAME renderer, so the single knob maps directly with no two-styles trap (grep-verified:
  * `paddedDate` was the sole date function). Pure string work — parsing to a Date would drag a
  * timezone into a date-only value.
@@ -459,7 +459,7 @@ function numberText(label: string, d: QuotePdfData): (string | { text: string; b
   return [{ text: `${label} `, bold: true }, String(d.quoteNumber)];
 }
 
-/** A bold label with a regular value — the sample's "Effective: 06/30/2018" line shape.
+/** A bold label with a regular value — the sample's "Effective: 06/23/2018" line shape.
  *  `topMargin` separates the sample's own line groups (RFQ and phone sit apart). */
 const labelled = (label: string, value: string, topMargin: number): Content =>
   ({ text: [{ text: label, bold: true }, value], fontSize: 9.5, margin: [0, topMargin, 0, 0] });
@@ -553,7 +553,7 @@ function lineGridRow(ctx: Ctx, line: QuotePdfLine): Content {
   return { columns: gridColumns(ctx).map(cell), columnGap: W.gridGap, margin: [0, 2, 0, 0] };
 }
 
-/** The centered "Setup charge:  $2.00   Plus" detail lines beneath a price row — the sample's
+/** The centered "Setup charge:  $5.00   Plus" detail lines beneath a price row — the sample's
  *  arrangement in 5A vocabulary (spec §6). "Plus" trails the setup only when a visible price or
  *  minimum follows it; "Or" trails the per-unit price only when a visible minimum follows (the
  *  invoice's showOr shape, re-ordered to the sample's setup-first stack). */

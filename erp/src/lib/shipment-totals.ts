@@ -11,6 +11,7 @@
 // The second half builds the tables' input on each of the two shipment pages. It reads only what
 // it is handed, as stored numbers or as typed text.
 import { formatNumber } from "./format";
+import { typedQty } from "./line-completion";
 import { shipmentWeightTotals, type TareRow, type WeightInput, type WeightTotals } from "./net-weight";
 import { STRIP_SEPARATOR } from "./order-reconciliation";
 import { INCOMPLETE, NOT_AVAILABLE, NOT_ENTERED, ORDER_TOTALS_COLUMNS, pounds, rowsWithout } from "./order-totals";
@@ -27,9 +28,12 @@ export function totalsForCaption(label: string): string {
 }
 
 /** One order on a shipment: the words after "Totals for", its line weights and its container rows,
- *  each a stored number or typed text. `unsaved` says a grid that feeds its table has unsaved edits. */
+ *  each a stored number or typed text. `unsaved` says a grid that feeds its table has unsaved edits.
+ *  `lineQuantities` are its lines' ship-now quantities, stored or typed, for the saved shipment's
+ *  card (`shipmentPieces`); no table reads them. */
 export type ShipmentTotalsOrder = {
   label: string; lineWeights: readonly WeightInput[]; containers: readonly TareRow[]; unsaved?: boolean;
+  lineQuantities?: readonly (number | string)[];
 };
 
 /** One table: its caption, its three cells, the line under it or null, and whether it is tagged. */
@@ -55,6 +59,26 @@ function cells(
 /** T12: "1 order has no containers" or "2 orders have no containers", the count grouped. */
 function ordersWithout(orders: number): string {
   return orders === 1 ? "1 order has no containers" : `${formatNumber(orders)} orders have no containers`;
+}
+
+/** The saved shipment card's first row (the owner's PR 4 ruling on #819; its words, the owner's answer
+ *  of 2026-11-30). */
+export const PIECES_SHIPPED = "Pieces shipped";
+
+/** The card's Pieces shipped: the sum of every line's ship-now quantity, stored or as typed, read as
+ *  the grid reads it (`typedQty`: a blank box is no number, "8.0" is 8). A quantity that is not a
+ *  whole number makes the figure `Incomplete` (the owner's answer of 2026-11-30), as a tare that
+ *  cannot be summed does; a reversal's negative quantities are summed as they stand. */
+export function shipmentPieces(orders: readonly Pick<ShipmentTotalsOrder, "lineQuantities">[]): string {
+  let total = 0;
+  for (const order of orders) {
+    for (const quantity of order.lineQuantities ?? []) {
+      const read = typeof quantity === "number" ? quantity : typedQty(quantity);
+      if (!Number.isInteger(read)) return INCOMPLETE;
+      total += read;
+    }
+  }
+  return formatNumber(total);
 }
 
 /** Every table of a shipment: the cells of the design's §12.2, and the line under each. */
@@ -86,8 +110,9 @@ export function shipmentTotals(orders: readonly ShipmentTotalsOrder[]): Shipment
 // A saved shipment. Each of its Lines and Containers grids keeps its own rows, so each hands up
 // what its order's table adds up, and the page keeps those reports by the shipment order's id.
 
-/** What a Lines grid hands up: every line weight its order's table adds up, and its unsaved flag. */
-export type LinesReport = { lineWeights: readonly WeightInput[]; unsaved: boolean };
+/** What a Lines grid hands up: every line weight its order's table adds up, every line's ship-now
+ *  quantity the card adds up, and its unsaved flag. */
+export type LinesReport = { lineWeights: readonly WeightInput[]; lineQuantities?: readonly (number | string)[]; unsaved: boolean };
 /** What a Containers grid hands up: every container row its order's table adds up, and its
  *  unsaved flag. */
 export type ContainersReport = { containers: readonly TareRow[]; unsaved: boolean };
@@ -106,7 +131,9 @@ export const NO_REPORTS: ShipmentReports = {};
 function sameLines(held: LinesReport | undefined, next: LinesReport | undefined): boolean {
   if (held === undefined || next === undefined) return held === next;
   return held.unsaved === next.unsaved && held.lineWeights.length === next.lineWeights.length
-    && held.lineWeights.every((weight, index) => Object.is(weight, next.lineWeights[index]));
+    && held.lineWeights.every((weight, index) => Object.is(weight, next.lineWeights[index]))
+    && (held.lineQuantities ?? []).length === (next.lineQuantities ?? []).length
+    && (held.lineQuantities ?? []).every((quantity, index) => Object.is(quantity, next.lineQuantities?.[index]));
 }
 
 /** The same for two Containers reports. The length is compared first: `every` then meets no row
@@ -135,12 +162,17 @@ export function withReport(reports: ShipmentReports, orderKey: string, report: T
 }
 
 /** What a Lines grid hands up: null until the grid has a baseline, and then its kept lines' saved
- *  weights followed by each row's weight box as typed. */
+ *  weights and quantities followed by each row's weight and ship-now boxes as typed. */
 export function linesReport(
-  hasBaseline: boolean, keptLines: readonly { weight: number }[], rows: readonly { weight: string }[], unsaved: boolean,
+  hasBaseline: boolean, keptLines: readonly { weight: number; qty: number }[], rows: readonly { weight: string; qty: string }[],
+  unsaved: boolean,
 ): LinesReport | null {
   if (!hasBaseline) return null;
-  return { lineWeights: [...keptLines.map((line) => line.weight), ...rows.map((row) => row.weight)], unsaved };
+  return {
+    lineWeights: [...keptLines.map((line) => line.weight), ...rows.map((row) => row.weight)],
+    lineQuantities: [...keptLines.map((line) => line.qty), ...rows.map((row) => row.qty)],
+    unsaved,
+  };
 }
 
 /** What a Containers grid hands up: null until the grid has a baseline, and then each row's number
@@ -152,7 +184,7 @@ export function containersReport(hasBaseline: boolean, rows: readonly TareRow[],
 
 /** A saved shipment's order, as much of it as the tables read. */
 export type SavedTotalsOrder = {
-  id: string; label: string; lines: readonly { weight: number }[];
+  id: string; label: string; lines: readonly { weight: number; qty: number }[];
   containers: readonly { count: number; tareEach: number | null }[];
 };
 
@@ -167,6 +199,7 @@ export function savedShipmentTotalsInput(
     return {
       label: order.label,
       lineWeights: held.lines ? held.lines.lineWeights : order.lines.map((line) => line.weight),
+      lineQuantities: held.lines?.lineQuantities ?? order.lines.map((line) => line.qty),
       containers: held.containers ? held.containers.containers : order.containers.map((row) => ({ count: row.count, tareEach: row.tareEach })),
       unsaved: (held.lines?.unsaved ?? false) || (held.containers?.unsaved ?? false),
     };

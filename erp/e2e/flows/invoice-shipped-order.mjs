@@ -122,7 +122,7 @@ const CREATE_ALL_ONE_TITLE = "Create 1 draft invoice?";
 const FINALIZE_ONE_TITLE = "Finalize 1 draft?";
 const FINALIZED_ONE_OF_ONE = "Finalized 1 of 1.";
 const JOINED_ONE_TITLE = "Print 1 document as one PDF?";
-const READY_NONE_MATCH = "No orders ready to invoice match these filters";
+const READY_NONE_MATCH = "No orders ready to invoice match these filters.";
 // #592: the Invoice register's ten column headers and its summary's words for one row
 // (src/server/pdf/invoice-register.ts, `summaryLabel` in src/lib/invoice-register-summary.ts),
 // written out for the same reason.
@@ -659,7 +659,7 @@ export async function run(page, shot, ctx) {
   // a real page prove that the field reaches these attributes.
   //
   // Each title asserted here sits BELOW the permission rung of its gate. Until the permissions
-  // land the edit gate is closed with "Requires orders.edit", and the invoice rung leaves a closed
+  // land the edit gate is closed with "Requires the Orders edit permission.", and the invoice rung leaves a closed
   // gate alone. So the titles are polled, never read once. The PO number is read after them on
   // purpose: an invoice sentence on screen means the edit gate has opened, so `readOnly` has
   // settled too.

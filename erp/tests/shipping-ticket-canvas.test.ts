@@ -52,20 +52,20 @@ const PAGE_HEIGHT = 792;
 function sampleTicket(overrides: Partial<TicketData> = {}): TicketData {
   return {
     company: {
-      name: "Example Heat Treating - Alabama,", address: "1201 Front St", phone: "(256) 555-0100",
+      name: "Example Heat Treating - Midland,", address: "1201 Front St", phone: "(202) 555-0100",
       liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH.",
     },
     soldTo: {
-      code: "9054", attn: "Accounts payable", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201",
+      code: "5132", attn: "Accounts payable", name: "Demo Components Corporation", street: "300 Example Way",
+      city: "Exampleton", state: "ZZ", zip: "00122",
     },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: "92036-3", orderNumber: 92036, shipDate: "2026-07-29",
-    poNumber: "DEMO-PO-24115", packingListNo: 92826, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
-    lines: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: "58217-3", orderNumber: 58217, shipDate: "2026-07-23",
+    poNumber: "DEMO-PO-60418", packingListNo: 61744, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
+    lines: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
     containers: [{ typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 42.5 }],
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
-    shippedComplete: true, totalQty: 192,
+    shippedComplete: true, totalQty: 236,
     ...overrides,
   };
 }
@@ -171,7 +171,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
       }
     }
     // The header's lines: each baseline under its box's top and above the item's end mark.
-    for (const [id, needle] of [["field-order_no", "Order No.: 92036-3"], ["field-ship_date", "Ship Date: 7/29/2026"]] as const) {
+    for (const [id, needle] of [["field-order_no", "Order No.: 58217-3"], ["field-ship_date", "Ship Date: 7/23/2026"]] as const) {
       const box = fitted.items.find((item) => item.id === id)!.box;
       const line = lineWith(pdf, needle);
       expect(line.top).toBeGreaterThan(box.y);
@@ -181,7 +181,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     // bottom (its `end` mark) plus the item's stored offset.
     const totalsEnd = at(group, CANVAS_IDS.end("totals")).top;
     for (const [id, needle, not] of [
-      ["field-tear_order_no", "Order No.: 92036", "92036-3"],
+      ["field-tear_order_no", "Order No.: 58217", "58217-3"],
       ["field-received_by", "Received By: _______________________", undefined],
       ["field-tear_sold_to", "Sold To: Demo Components Corporation", undefined],
     ] as const) {
@@ -225,23 +225,23 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     expect(rules.some((s) => Math.abs(s.x1 - 224) < 1)).toBe(true);
   });
 
-  it("the two date styles: with dateFormat YYYY-MM-DD the header prints Ship Date: 2026-07-29 and the strip Shipped ON: 07/29/2026", async () => {
+  it("the two date styles: with dateFormat YYYY-MM-DD the header prints Ship Date: 2026-07-23 and the strip Shipped ON: 07/23/2026", async () => {
     const config = cfg(standardTicketLayout());
     config.formats = { ...config.formats, dateFormat: "YYYY-MM-DD" };
     const { pdf } = await render([sampleTicket()], validateConfig("SHIPPER", config));
-    expect(lineWith(pdf, "Ship Date:").text).toBe("Ship Date: 2026-07-29");
-    expect(lineWith(pdf, "Shipped ON:").text).toContain("Shipped ON: 07/29/2026");
-    expect(drawnText(pdf)).not.toContain("Shipped ON: 2026-07-29");
+    expect(lineWith(pdf, "Ship Date:").text).toBe("Ship Date: 2026-07-23");
+    expect(lineWith(pdf, "Shipped ON:").text).toContain("Shipped ON: 07/23/2026");
+    expect(drawnText(pdf)).not.toContain("Shipped ON: 2026-07-23");
   });
 
   it("every weight carries its unit and the Tare cell its each line; the Sold To box prints attn above the name, the strip's Sold To line the name alone", async () => {
     const { pdf } = await render([sampleTicket()], cfg(standardTicketLayout()));
     const text = drawnText(pdf);
-    for (const figure of ["4,128 lb", "127.5 lb", "42.5 lb each", "4,128.00 lb", "127.50 lb", "4,255.50 lb"]) {
+    for (const figure of ["4,366 lb", "127.5 lb", "42.5 lb each", "4,366.00 lb", "127.50 lb", "4,493.50 lb"]) {
       expect(text).toContain(figure);
     }
     // The strip's pair: Net weight with its figure and unit (W16: never tare or gross).
-    expect(lineWith(pdf, "Net weight:4,128.00 lb").text).toBe("Net weight:4,128.00 lb");
+    expect(lineWith(pdf, "Net weight:4,366.00 lb").text).toBe("Net weight:4,366.00 lb");
     const attn = lineWith(pdf, "Accounts payable");
     const name = lineWith(pdf, "Demo Components Corporation", 1, "Sold To:");
     expect(attn.top).toBeLessThan(name.top);
@@ -356,7 +356,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     expect(pageCount(pdf)).toBe(2);
     expect(at(group, CANVAS_IDS.table("containers")).page).toBe(2);
     for (const page of [1, 2]) {
-      expect(linesOn(pdf, page).filter((l) => l.text.includes("Order No.: 92036-3"))).toHaveLength(1);
+      expect(linesOn(pdf, page).filter((l) => l.text.includes("Order No.: 58217-3"))).toHaveLength(1);
     }
     expect(linesOn(pdf, 1).some((l) => l.text.includes("(continued)"))).toBe(false);
     const continued = linesOn(pdf, 2).filter((l) => l.text.includes("(continued)"));
@@ -404,13 +404,13 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     // the part lines and the serial list, so 110 container rows push the totals block across the
     // page's foot and the part lines print after its break.
     const probeTicket = (nLines: number, nContainers: number, order: number): TicketData => ({
-      company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(256) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
-      soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-      shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-      orderLabel: `${order}-1`, orderNumber: order, shipDate: "2026-07-29",
+      company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(202) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
+      soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+      shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+      orderLabel: `${order}-1`, orderNumber: order, shipDate: "2026-07-23",
       poNumber: "PO-1", packingListNo: 1, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
       lines: Array.from({ length: nLines }, (_, i) => ({
-        qty: 1000 + i, partNumber: `PART-${i}`, partName: "Track Shoe, Vehicular", partDescription: `DESC-${i}`, pounds: 4128 + i,
+        qty: 1000 + i, partNumber: `PART-${i}`, partName: "Link Plate, Conveyor", partDescription: `DESC-${i}`, pounds: 4366 + i,
       })),
       containers: Array.from({ length: nContainers }, (_, i) => ({ typeName: `Bin${i}`, count: 3, customerContainerId: `CC-${i}`, tareEach: 42.5 })),
       serials: [{ serial: "SN-0001", description: "Heat A1" }],
@@ -420,7 +420,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
       ...t,
       serials: Array.from({ length: n }, (_, i) => ({ serial: `SN-${String(i).padStart(4, "0")}`, description: `Heat lot description number ${i} for the long serial list` })),
     });
-    const RECORD = (): TicketData[] => [withSerials(probeTicket(3, 110, 92036), 6), probeTicket(2, 2, 92037)];
+    const RECORD = (): TicketData[] => [withSerials(probeTicket(3, 110, 58217), 6), probeTicket(2, 2, 58218)];
     /** The standard layout restacked: containers, totals, lines, then the serial list. */
     const reordered = (): CanvasLayout => {
       const std = standardTicketLayout();
@@ -508,7 +508,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     flowConfig.sections.find((s) => s.key === "totals")!.fields.find((f) => f.key === "total_qty")!.label = "Pieces:";
     expect(idsOf(buildShippingTicketDefinitions([sampleTicket()], "SHIPPER", flowConfig))).toContain("ticket-totals");
 
-    const defs = buildShippingTicketDefinitions([sampleTicket(), sampleTicket({ orderLabel: "92037-1", orderNumber: 92037 })],
+    const defs = buildShippingTicketDefinitions([sampleTicket(), sampleTicket({ orderLabel: "58218-1", orderNumber: 58218 })],
       "SHIPPER", cfg(layout));
     expect(defs).toHaveLength(2);
     expect(JSON.parse(JSON.stringify(defs))).toEqual(defs);
@@ -527,7 +527,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
   });
 
   it("a template with layout null builds the flow's definitions, which hold no canvas id, and the legacy builder refuses a canvas", () => {
-    const tickets = [sampleTicket(), sampleTicket({ orderLabel: "92037-1", orderNumber: 92037, serials: [] })];
+    const tickets = [sampleTicket(), sampleTicket({ orderLabel: "58218-1", orderNumber: 58218, serials: [] })];
     const defs = buildShippingTicketDefinitions(tickets, "SHIPPER", cfg(null));
     expect(defs).toHaveLength(2);
     for (const def of defs) {
@@ -549,10 +549,10 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
     expect(() => ticketCanvasItemContent([sampleTicket()], "SHIPPER", cfg(null))).toThrow("ticketCanvasItemContent needs a canvas config.");
     const layout = standardTicketLayout();
     const itemContent = ticketCanvasItemContent(
-      [sampleTicket(), sampleTicket({ orderLabel: "92037-1", orderNumber: 92037 })], "SHIPPER", cfg(layout));
+      [sampleTicket(), sampleTicket({ orderLabel: "58218-1", orderNumber: 58218 })], "SHIPPER", cfg(layout));
     const node = itemContent(layout.items.find((item) => item.id === "field-order_no")!);
     const texts = nodesOf(node).map((n) => n.text).filter((t): t is string => typeof t === "string");
-    expect(texts).toEqual(["Order No.: 92036-3"]);
+    expect(texts).toEqual(["Order No.: 58217-3"]);
   });
 
   it("the folded containers table prints its heading row in both copies (Ruling 19: the sheet lays out a copy of each table's block)", async () => {
@@ -562,7 +562,7 @@ describe("buildCanvasTicketDefinitions: items, tables, regions", () => {
 
   it("an empty canvas (design §4.3) on a two-order MOS shipment prints one blank page per ticket", async () => {
     const config = validateConfig("MOS_SHIPPER", { ...structuredClone(MOS_SHIPPER_DEFAULT_CONFIG), layout: layoutOf([]) });
-    const tickets = [sampleTicket(), sampleTicket({ orderLabel: "92037-1", orderNumber: 92037 })];
+    const tickets = [sampleTicket(), sampleTicket({ orderLabel: "58218-1", orderNumber: 58218 })];
     const { pdf, defs } = await render(tickets, config, "MOS_SHIPPER");
     expect(defs).toHaveLength(2);
     expect(pageCount(pdf)).toBe(2);
@@ -622,7 +622,7 @@ async function makeCustomer(): Promise<Customer> {
 async function makePart(customerId: string) {
   seq += 1;
   const part = await prisma.part.create({
-    data: { customerId, partNumber: `TCP-${seq}`, name: `Canvas Part ${seq}`, description: "D-001", eachWeight: "21.5000" },
+    data: { customerId, partNumber: `TCP-${seq}`, name: `Canvas Part ${seq}`, description: "D-001", eachWeight: "18.5000" },
   });
   const code = await prisma.processStepCode.create({ data: { code: `TC-${part.id}`, name: "Austenitize" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
@@ -636,13 +636,13 @@ async function shipTo(customerId: string) {
   await prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
@@ -651,7 +651,7 @@ async function orderFor(customer: Customer, poNumber: string): Promise<OrderDeta
   const part = await makePart(customer.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id, poNumber, customerJobNo: "JOB-9",
-    lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   return order;
 }
@@ -661,7 +661,7 @@ async function shipment(customer: Customer, orders: number) {
   const placed: OrderDetail[] = [];
   for (let i = 0; i < orders; i++) placed.push(await orderFor(customer, `PO-${i}`));
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: address.id, route: "South",
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: address.id, route: "South",
     orders: placed.map((order) => ({
       orderId: order.id,
       lines: [{ orderLineId: order.lines[0].id, qty: order.lines[0].qty, weight: order.lines[0].weight, lineComplete: true }],
@@ -682,7 +682,7 @@ async function bigShipment(customer: Customer, n: number) {
   for (let i = 0; i < n; i++) {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: `BIG-PO-${i + 1}`, customerJobNo: "JOB-9",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     placed.push(order);
   }
@@ -690,7 +690,7 @@ async function bigShipment(customer: Customer, n: number) {
     orderLineId: o.lines[0].id, qty: o.lines[0].qty, weight: o.lines[0].weight, lineComplete: true,
   });
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: address.id, route: "South",
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: address.id, route: "South",
     orders: [{ orderId: placed[0].id, lines: [lineOf(placed[0])], containers: [], serials: [] }],
   }, { canOverrideCreditHold: false }));
   for (const order of placed.slice(1)) {

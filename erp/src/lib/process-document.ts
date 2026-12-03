@@ -31,7 +31,7 @@ export function normalizeUnit(unit: string | null | undefined): string | null {
 }
 const PARAMETER = z.object({
   key: z.string().min(1).max(100),
-  label: z.string().trim().min(1, "Every parameter needs a name").max(60),
+  label: z.string().trim().min(1).max(60),
   type: z.enum(STEP_FIELD_TYPES),
   unit: z.string().trim().max(20).nullable().transform(normalizeUnit),
   value: z.string().max(500),
@@ -54,16 +54,74 @@ const DOCUMENT = z.object({ expectedBaselineToken: z.string().min(1), steps: z.a
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "Duplicate parameter key" });
   }
 });
-export function assertProcessSize(value: unknown): void {
-  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > PROCESS_DOCUMENT_MAX_BYTES) {
-    throw new z.ZodError([{ code: "custom", path: [], message: "Process exceeds the 1 MiB UTF-8 limit" }]);
+/** A refusal of the process document in the owner's own words (ruling 17 of the 2026-11-26 screen
+ *  review; WORDING-TABLE.md rows T-1 to T-3, approved 2026-11-27). `message` is the sentence, one
+ *  line per refusal, and nothing else: Save process steps prints it as it is, where a `ZodError`'s
+ *  message is a block of JSON. A server caller answers it as a 400 carrying the same lines
+ *  (`refusedAs400`, src/server/process-document.ts), because `handle` has no mapping for this
+ *  class and throws it on. Every other refusal of the schema has no approved sentence and stays a
+ *  `ZodError`. */
+export class ProcessDocumentRefusal extends Error {
+  constructor(lines: readonly string[]) {
+    super(lines.join("\n"));
+    this.name = "ProcessDocumentRefusal";
   }
 }
-export function parseProcessDocument(input: unknown): ProcessDocumentInput {
-  assertProcessSize(input);
-  const data = DOCUMENT.parse(input);
-  assertProcessSize(data.steps);
-  return data;
+/** One sentence for the two places a draft can be too long, which differ by their one word. */
+const tooLongTo = (act: "save" | "preview") => `The process steps are too long to ${act}. Shorten the instructions.`;
+/** T-3: the whole document over `PROCESS_DOCUMENT_MAX_BYTES` of UTF-8 text, at Save process steps. */
+export const PROCESS_TOO_LONG = tooLongTo("save");
+/** The same at Preview traveler, where the request that carries the draft is what is too long
+ *  (`previewRequestBody`, src/lib/process-preview-plan.ts). The lane's choice under the owner's
+ *  delegation of 2026-11-28 (docs/execution/2026-11-26-ux-review/WORDING.md, "Choices delegated on
+ *  2026-11-28", row 1), not a sentence the owner read first. */
+export const PROCESS_TOO_LONG_TO_PREVIEW = tooLongTo("preview");
+/** A text's length as a request carries it: its UTF-8 bytes, never its characters. */
+export function utf8ByteLength(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
+}
+/** T-1 and T-2: a parameter with no name, by the places the table draws (`Step N` in its number
+ *  column, the N-th name box of that step), each counted from 1. */
+export function unnamedParameterSentence(step: number, parameter: number): string {
+  return `Step ${step}, parameter ${parameter} needs a name.`;
+}
+/** One line per unnamed parameter among the schema's issues, by step and then by parameter: the
+ *  order of the screen. A name is unnamed when it is text of no characters once trimmed, which is
+ *  the one `too_small` a parameter's `label` can raise; a name that is too long or is not text is
+ *  another issue and has no line. Read by code and path, never by the issue's message: a message's
+ *  text depends on zod's English locale being registered, which src/server/error-message.ts's
+ *  header says a bundler can drop (not observed here for the browser), and a code and a path do
+ *  not. The places are the submitted array's, and `documentSteps` keeps the order
+ *  of the rows it is handed, so after a move or a removal they are the table's own numbers. */
+export function unnamedParameterLines(issues: readonly Pick<z.core.$ZodIssue, "code" | "path">[]): string[] {
+  const places: [number, number][] = [];
+  for (const { code, path } of issues) {
+    if (code !== "too_small" || path.length !== 5 || path[0] !== "steps" || path[2] !== "parameters" || path[4] !== "label") continue;
+    if (typeof path[1] === "number" && typeof path[3] === "number") places.push([path[1], path[3]]);
+  }
+  return places.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([step, parameter]) => unnamedParameterSentence(step + 1, parameter + 1));
+}
+/** Measured as the UTF-8 bytes of the value's JSON: exactly the limit is accepted. `sentence` is
+ *  the refusal's: Save's, unless the caller is the preview. */
+export function assertProcessSize(value: unknown, sentence: string = PROCESS_TOO_LONG): void {
+  if (utf8ByteLength(JSON.stringify(value)) > PROCESS_DOCUMENT_MAX_BYTES) throw new ProcessDocumentRefusal([sentence]);
+}
+/** The document as the save and the preview take it; `tooLong` is the caller's sentence for a
+ *  document over the limit (Save's, unless the caller is the preview). The size is asked first, so
+ *  a document that is too long says only that. Then the names: every unnamed parameter is
+ *  answered, in the owner's sentence, ahead of any issue that has none. Such an issue is thrown as
+ *  the schema raised it only when no parameter is unnamed (the table's boxes carry the schema's
+ *  lengths as `maxLength`). */
+export function parseProcessDocument(input: unknown, tooLong: string = PROCESS_TOO_LONG): ProcessDocumentInput {
+  assertProcessSize(input, tooLong);
+  const parsed = DOCUMENT.safeParse(input);
+  if (!parsed.success) {
+    const unnamed = unnamedParameterLines(parsed.error.issues);
+    throw unnamed.length ? new ProcessDocumentRefusal(unnamed) : parsed.error;
+  }
+  // Measured again as parsed: the schema writes an empty unit as null, which is longer.
+  assertProcessSize(parsed.data.steps, tooLong);
+  return parsed.data;
 }
 /** The document's steps as the request carries them: each added step names its code and name from
  *  `codes`, the editor's current catalog. An added step whose code the catalog lacks names none,

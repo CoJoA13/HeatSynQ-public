@@ -496,12 +496,12 @@ describe("a one-pass definition that holds a row under the id `invoice-order-str
   const ID = "invoice-order-strip";
   const GAP = 12;
   const LABELS = ["Our Order #:", "Your PO #:", "Material:", "Process:"];
-  const SHORT = ["1031", "PO 24115", "Ductile Iron", "Austemper"];
+  const SHORT = ["1031", "PO 60418", "4140 Steel", "Austemper"];
   /** Eight operations, about 406 points with its label on one line: wider than the 231 or so the three
    *  short fields leave the star column. */
   const PROCESS = "Austemper, Stress Relieve, Neutral Harden, Temper, Gas Nitride, Carburize, Anneal, Normalize";
   /** 200 characters with spaces in them, wider than the line (about 996 points). */
-  const LONG_PO = "PO 24115 RELEASE ".repeat(12).slice(0, 200);
+  const LONG_PO = "PO 60418 RELEASE ".repeat(12).slice(0, 200);
   type Width = "auto" | "*" | number;
   type Run = { text: string; x: number; y: number };
   const NINE = { fontSize: 9 };
@@ -616,7 +616,7 @@ describe("a one-pass definition that holds a row under the id `invoice-order-str
   });
 
   // 5. The measure is taken in the definition's own style. Case 2's row under Roboto Mono 11 is
-  // wider in every field: "Material: Ductile Iron" no longer fits its share, so it and the PO share
+  // wider in every field: "Material: 4140 Steel" no longer fits its share, so it and the PO share
   // what "Our Order #: 1031" and "Process: Austemper" leave, and those two keep their own widths in
   // that style. Measured in pdfmake's default (Roboto 12), all three short fields would seem to fit,
   // and the star column would be left too little for "Process: Austemper".

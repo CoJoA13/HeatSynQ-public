@@ -276,8 +276,8 @@ describe("lineRefusalField: a Line N sentence, the box chosen from the words aft
     // Typed in the server's words: the saved order's line refusals (order-edit.ts) and a create
     // warning (`buildWarnings`, order-create.ts), which New order never receives as a refusal, here
     // only to reach each word the scan reads.
-    ["Line 2 (ACME · P-2): cannot reduce qty below 5 already shipped — Packing List 092826 — void the shipment first", "qty"],
-    ["Line 2 (ACME · P-2): cannot reduce net weight below 12.5 lb already shipped — Packing List 092826 — void the shipment first", "weight"],
+    ["Line 2 (ACME · P-2): cannot reduce qty below 5 already shipped — Packing List 061744 — void the shipment first", "qty"],
+    ["Line 2 (ACME · P-2): cannot reduce net weight below 12.5 lb already shipped — Packing List 061744 — void the shipment first", "weight"],
     ["Line 2 (ACME · P-2): serialization required but no serials entered", "serials"],
   ])("sends %s to the box its words name", (message, box) => {
     expect(lineRefusalField(message, PAGE, ALL)).toBe(`entry-line-l2-${box}`);

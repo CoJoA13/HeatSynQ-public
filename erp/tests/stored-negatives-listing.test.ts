@@ -40,7 +40,7 @@ async function anInstall(): Promise<string[]> {
   ] });
 
   const order = await prisma.order.create({
-    data: { orderNumber: 92036, customerId: customer.id, receivedDate: new Date("2026-08-01"), requestDate: new Date("2026-08-05") },
+    data: { orderNumber: 58217, customerId: customer.id, receivedDate: new Date("2026-08-01"), requestDate: new Date("2026-08-05") },
   });
   const shipper = await prisma.shipper.create({
     data: { shipperNumber: 17, customerId: customer.id, shipDate: new Date("2026-08-06") },
@@ -74,10 +74,10 @@ async function anInstall(): Promise<string[]> {
     "inspection | AC | P-1 | Case depth | min | -2.0000 | inspection deleted",
     "inspection | AC | P-1 | Case depth | max | -1.5000 | inspection deleted",
     "inspection | AC | P-2 | Hardness | max | -3.0000 | part deleted",
-    "reading | #92036 | 1. Hardness | reading 2 | -0.5000 | live",
-    "reading | #92036 | 2. Case depth | reading 1 | -0.0001 | live",
-    "reading | #92036, load 2 | 1. Hardness | reading 1 | -0.1000 | live, printed",
-    "reading | #92036, packing list 17 | 3. Case depth | reading 2 | -4.0000 | cert voided",
+    "reading | #58217 | 1. Hardness | reading 2 | -0.5000 | live",
+    "reading | #58217 | 2. Case depth | reading 1 | -0.0001 | live",
+    "reading | #58217, load 2 | 1. Hardness | reading 1 | -0.1000 | live, printed",
+    "reading | #58217, packing list 17 | 3. Case depth | reading 2 | -4.0000 | cert voided",
   ];
 }
 

@@ -11,7 +11,8 @@ import { shipmentFixture, invoiceFixture, paymentFixture } from "./helpers/remai
 import { openDraftHarness } from "./helpers/draft-store";
 import { newId } from "../src/lib/client-id";
 import { decimalRefusal } from "../src/lib/decimal-entry";
-import { PAYMENT_AMOUNT } from "../src/lib/money-boxes";
+import { PAYMENT_AMOUNT, PAYMENT_REFERENCE } from "../src/lib/money-boxes";
+import { textRefusal } from "../src/lib/text-entry";
 import { paymentApplyPayload } from "../src/lib/payment-apply-payload";
 import { invoiceLineRefusals } from "../src/lib/invoice-line-refusals";
 import { shipmentLinesPayload, settledLinesBaseline } from "../src/lib/shipment-line-save";
@@ -77,14 +78,14 @@ describe("actual five-grid write callbacks", () => {
           // The new body: every row with its tare each, the typed one trimmed, and no kept row.
           const body = JSON.parse((api.mock.calls[0] as unknown as [string, { body: string }])[1].body);
           expect(body).toEqual({ containers: [{ orderContainerId: "oc-1", count: 2, tareEach: "40.25" },
-            { orderContainerId: "oc-2", count: 1, tareEach: "310" }], kept: [] });
+            { orderContainerId: "oc-2", count: 1, tareEach: "295" }], kept: [] });
           // The baseline the grid settled to: this shipment order's two rows with their stored
           // figures, not the typed text. The answer here is the fixture the baseline was read
           // from, so this cannot tell the answer's rows from the submitted ones. The leaf's own
           // case does: "a save settles to every row of the answer" (shipment-container-rows.test.ts).
           expect(binding.getSnapshot().current!.baseline.rows).toEqual([
             { id: "sc-1", fields: { orderContainerId: "oc-1", count: "2", tareEach: "42.5" } },
-            { id: "sc-2", fields: { orderContainerId: "oc-2", count: "1", tareEach: "310" } }]);
+            { id: "sc-2", fields: { orderContainerId: "oc-2", count: "1", tareEach: "295" } }]);
         }
       } else {
         expect(effects).toEqual(["transport"]);
@@ -97,7 +98,7 @@ describe("actual five-grid write callbacks", () => {
   it.each([
     ["tareEach", "-1", "Container 1, Tare each (lb): cannot be negative."],
     ["tareEach", "42.555", "Container 1, Tare each (lb): use at most 2 digits after the point."],
-    ["count", "0", "Container 1: containers must be a whole number of at least 1."],
+    ["count", "0", "Container 1: containers must be a whole number from 1 to 2,147,483,647."],
   ])("ContainersGrid: a refused %s is reported through onError, and nothing is sent", async (field, value, sentence) => {
     const { binding, rows } = openBaseline(shipmentContainersBaseline(shipmentFixture(), "so-1"), field, value);
     const onError = vi.fn(); const api = vi.fn(async () => ({ shipper: shipmentFixture().shipper, warnings: [] }));
@@ -124,12 +125,12 @@ describe("actual five-grid write callbacks", () => {
       shipperId: "ship-1", shipperOrderId: "so-1", editGate: { allowed: true }, shipmentContainersPayload, settledContainersBaseline, newId,
     })();
     expect(onError.mock.calls).toEqual([[[
-      "Container 1: containers must be a whole number of at least 1.",
+      "Container 1: containers must be a whole number from 1 to 2,147,483,647.",
       "Container 1, Tare each (lb): cannot be negative.",
       "Container 2, Tare each (lb): enter a number without $ or commas, such as 0.36.",
     ].join("\n")]]);
     expect(api).not.toHaveBeenCalled();
-    // Nothing was captured: the draft is as it was typed, so the grid stays dirty.
+    // Nothing was sent (`api` above), and the draft is as it was typed, so the grid stays dirty.
     expect(harness.binding.getSnapshot().current!.data).toEqual(before.data);
   });
   // The Lines grid's save does the same with its own leaf's list.
@@ -146,11 +147,47 @@ describe("actual five-grid write callbacks", () => {
       shipmentLinesPayload, settledLinesBaseline, infoByLineId: new Map(), shippedByLineId: new Map(), savedQtyByLineId: new Map(), newId,
     })();
     expect(onError.mock.calls).toEqual([[[
-      "Line 1: ship-now quantity must be a whole number of at least 0.",
+      "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
       "Line 1, Ship now net weight (lb): enter a number without $ or commas, such as 0.36.",
     ].join("\n")]]);
     expect(api).not.toHaveBeenCalled();
     expect(harness.binding.getSnapshot().current!.data).toEqual(before.data);
+  });
+  // Ruling 17 (T29): the credit-hold override reason rides Save lines, so the grid's own save hands
+  // it to its leaf, and one over the server's limit is refused in this grid's message with nothing
+  // sent. The reason is measured as this save sends it, which is as typed.
+  it.each([["r".repeat(1001)], [`${"r".repeat(1000)} `]])("LinesGrid: an override reason over 1,000 characters is refused through onError, and nothing is sent", async (creditHoldReason) => {
+    const baseline = shipmentLinesBaseline(shipmentFixture(), "so-1");
+    const harness = openDraftHarness(createBulkRecoveryAdapter<Record<string, string>>("test", "v1"), emptyBulkDraft<Record<string, string>>(), baseline);
+    harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[0].id, { qty: "3" }]]) }));
+    const before = harness.binding.getSnapshot().current!;
+    const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...before.data });
+    const onError = vi.fn(); const api = vi.fn(async () => ({ shipper: shipmentFixture().shipper, warnings: [] }));
+    await callback<() => Promise<void>>("app/shipping/[id]/ShipmentOrderPanel.tsx", "LinesGrid", "save", {
+      grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError, applyMutation: async (run: () => Promise<unknown>) => run(),
+      shipperId: "ship-1", shipperOrderId: "so-1", editGate: { allowed: true }, creditHoldReason,
+      shipmentLinesPayload, settledLinesBaseline, infoByLineId: new Map(), shippedByLineId: new Map(), savedQtyByLineId: new Map(), newId,
+    })();
+    expect(onError.mock.calls).toEqual([["Credit hold override reason must be at most 1,000 characters."]]);
+    expect(api).not.toHaveBeenCalled();
+    // Nothing was sent (`api` above), and the draft is as it was typed, so the grid stays dirty.
+    expect(harness.binding.getSnapshot().current!.data).toEqual(before.data);
+  });
+  it("LinesGrid: an override reason of exactly 1,000 characters rides the save as typed", async () => {
+    const baseline = shipmentLinesBaseline(shipmentFixture(), "so-1");
+    const harness = openDraftHarness(createBulkRecoveryAdapter<Record<string, string>>("test", "v1"), emptyBulkDraft<Record<string, string>>(), baseline);
+    harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[0].id, { qty: "3" }]]) }));
+    const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...harness.binding.getSnapshot().current!.data });
+    const creditHoldReason = ` ${"r".repeat(999)}`;
+    const onError = vi.fn(); const api = vi.fn(async () => ({ shipper: shipmentFixture().shipper, warnings: [] }));
+    await callback<() => Promise<void>>("app/shipping/[id]/ShipmentOrderPanel.tsx", "LinesGrid", "save", {
+      grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError, applyMutation: async (run: () => Promise<unknown>) => run(),
+      shipperId: "ship-1", shipperOrderId: "so-1", editGate: { allowed: true }, creditHoldReason,
+      shipmentLinesPayload, settledLinesBaseline, infoByLineId: new Map(), shippedByLineId: new Map(), savedQtyByLineId: new Map(), newId,
+    })();
+    expect(api).toHaveBeenCalledOnce();
+    expect(JSON.parse((api.mock.calls[0] as unknown as [string, { body: string }])[1].body).creditHoldReason).toBe(creditHoldReason);
+    expect(onError.mock.calls).toEqual([[null]]);
   });
   // The invoice draft's save does the same with its own leaf's list, rows named by their table (#517).
   it("InvoiceLinesGrid: every refusal of one save goes to onError once, as one message, and nothing is sent", async () => {
@@ -169,6 +206,23 @@ describe("actual five-grid write callbacks", () => {
       "Part / operation line 1, Net weight (lb): use at most 2 digits after the point.",
       "Surcharges line 1, Amount: enter a number without $ or commas, such as 0.36.",
     ].join("\n")]]);
+    expect(api).not.toHaveBeenCalled();
+    expect(harness.binding.getSnapshot().current!.data).toEqual(before.data);
+  });
+  // Ruling 17, T59: a quantity below zero, which Save lines sent before, is refused in the row's
+  // sentence and nothing is sent; the draft stays as typed.
+  it("InvoiceLinesGrid: a quantity below zero is refused in the row's sentence, and nothing is sent", async () => {
+    const baseline = invoiceLinesBaseline(invoiceFixture());
+    const harness = openDraftHarness(createBulkRecoveryAdapter<Record<string, string>>("test", "v1"), emptyBulkDraft<Record<string, string>>(), baseline);
+    harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[0].id, { qty: "-1" }]]) }));
+    const before = harness.binding.getSnapshot().current!;
+    const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...before.data });
+    const onError = vi.fn(); const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [] }));
+    await callback<() => Promise<void>>("app/invoicing/[id]/InvoiceDetail.tsx", "InvoiceLinesGrid", "save", {
+      grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError, applyMutation: async (run: () => Promise<unknown>) => run(),
+      invoiceId: "inv-1", moneyGate: { allowed: true }, toLineFields, invoiceLineRefusals, newId,
+    })();
+    expect(onError.mock.calls).toEqual([["Part / operation line 1: quantity must be a whole number from 0 to 2,147,483,647."]]);
     expect(api).not.toHaveBeenCalled();
     expect(harness.binding.getSnapshot().current!.data).toEqual(before.data);
   });
@@ -204,7 +258,7 @@ describe("actual five-grid write callbacks", () => {
     })();
     // Every body sent: one.
     expect(api.mock.calls.map(call => JSON.parse((call as unknown as [string, { body: string }])[1].body))).toEqual([
-      { containers: [{ orderContainerId: "oc-2", count: 1, tareEach: "310" }], kept: [{ id: "sc-1", tareEach: "40.25" }] }]);
+      { containers: [{ orderContainerId: "oc-2", count: 1, tareEach: "295" }], kept: [{ id: "sc-1", tareEach: "40.25" }] }]);
   });
   // #517: the apply grid sends the typed text, not Number() of it, and keeps its own sentences.
   it("ApplyPanel: a typed amount goes as its trimmed text, and a refused one keeps the grid's sentence", async () => {
@@ -232,15 +286,44 @@ describe("actual five-grid write callbacks", () => {
   });
   // #517: Add a payment checks its amount through the rule and lists every refusal, sending nothing.
   describe("BatchDetail addPayment", () => {
-    const addPayment = async (fields: { customer: string; type: string; amount: string; received: string }) => {
+    const addPayment = async (fields: { customer: string; type: string; amount: string; received: string; reference?: string }) => {
       const setError = vi.fn(); const api = vi.fn(async () => ({})); const applyMutation = vi.fn(async (run: () => Promise<unknown>) => run());
       await callback<() => Promise<void>>("app/receivables/batches/[id]/BatchDetail.tsx", "BatchDetail", "addPayment", {
-        payCustomerId: fields.customer, payTypeId: fields.type, payAmount: fields.amount, payReceivedDate: fields.received, payReference: "",
+        payCustomerId: fields.customer, payTypeId: fields.type, payAmount: fields.amount, payReceivedDate: fields.received, payReference: fields.reference ?? "",
         id: "batch-1", api, applyMutation, setAddPaymentMessage: setError, setAddingPayment: vi.fn(), setPayCustomerId: vi.fn(), setPayTypeId: vi.fn(),
         setPayAmount: vi.fn(), setPayReference: vi.fn(), setPayReceivedDate: vi.fn(), decimalRefusal, PAYMENT_AMOUNT,
+        textRefusal, PAYMENT_REFERENCE, focusWhenShown: vi.fn(), payerRef: { current: null },
       })();
       return { setError, api, applyMutation };
     };
+    const sentBody = (r: { api: ReturnType<typeof vi.fn> }) => JSON.parse((r.api.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    // Ruling 17, T60: Check # over its limit is refused under the form, by its label, before
+    // anything is sent. The box goes as typed, so it is measured as typed.
+    it("a Check # over its limit is refused by its label, and nothing is sent", async () => {
+      const r = await addPayment({ customer: "c1", type: "t1", amount: "10", received: "2026-10-14", reference: "9".repeat(PAYMENT_REFERENCE.max + 1) });
+      expect(r.setError.mock.calls).toEqual([["Check # must be at most 200 characters."]]);
+      expect(r.api).not.toHaveBeenCalled(); expect(r.applyMutation).not.toHaveBeenCalled();
+    });
+    it("a Check # exactly at its limit is sent whole", async () => {
+      const reference = "9".repeat(PAYMENT_REFERENCE.max);
+      const r = await addPayment({ customer: "c1", type: "t1", amount: "10", received: "2026-10-14", reference });
+      expect(r.setError).toHaveBeenLastCalledWith(null);
+      expect(sentBody(r).reference).toBe(reference);
+    });
+    it("a Check # is measured as typed: a space past the limit refuses it, as the server would", async () => {
+      const r = await addPayment({ customer: "c1", type: "t1", amount: "10", received: "2026-10-14", reference: `${"9".repeat(PAYMENT_REFERENCE.max)} ` });
+      expect(r.setError.mock.calls).toEqual([["Check # must be at most 200 characters."]]);
+      expect(r.api).not.toHaveBeenCalled();
+    });
+    it("the Check # refusal comes after the amount's, in the form's order", async () => {
+      const r = await addPayment({ customer: "", type: "t1", amount: "1.234", received: "2026-10-14", reference: "9".repeat(PAYMENT_REFERENCE.max + 1) });
+      expect(r.setError.mock.calls).toEqual([[[
+        "Payer customer, payment type, amount, and received date are all required to add a payment.",
+        "Payment amount: use at most 2 digits after the point.",
+        "Check # must be at most 200 characters.",
+      ].join("\n")]]);
+      expect(r.api).not.toHaveBeenCalled();
+    });
     it("a blank amount with every other field set reads as a zero amount, and sends nothing", async () => {
       const r = await addPayment({ customer: "c1", type: "t1", amount: "", received: "2026-10-14" });
       expect(r.setError.mock.calls).toEqual([["Payment amount: must be greater than zero."]]);

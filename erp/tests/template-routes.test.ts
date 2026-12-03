@@ -91,6 +91,26 @@ describe("GET/POST /api/templates", () => {
     expect(create.status).toBe(403);
   });
 
+  // Ruling 17, T-164 and T-165: each route's own schema reads `TEMPLATE_NAME`'s limit. The templates
+  // list refuses a longer name before it sends, so this raw refusal is a request that bypassed it.
+  it("takes a name of 200 characters and refuses 201, on create and on rename", async () => {
+    const RAW = "name: Too big: expected string to have <=200 characters";
+    const created = await createRoute(
+      bodyReq("http://t/api/templates", "POST", admin, { docType: "TRAVELER", name: "x".repeat(200) }), withParams({}));
+    expect(created.status).toBe(200);
+    const { id } = await created.json();
+    const tooLong = await createRoute(
+      bodyReq("http://t/api/templates", "POST", admin, { docType: "TRAVELER", name: "y".repeat(201) }), withParams({}));
+    expect([tooLong.status, (await tooLong.json()).error]).toEqual([400, RAW]);
+
+    const refused = await renameRoute(bodyReq("http://t/x", "PATCH", admin, { name: "z".repeat(201) }), withParams({ id }));
+    expect([refused.status, (await refused.json()).error]).toEqual([400, RAW]);
+    expect((await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })).name).toBe("x".repeat(200));
+    const renamed = await renameRoute(bodyReq("http://t/x", "PATCH", admin, { name: "z".repeat(200) }), withParams({ id }));
+    expect(renamed.status).toBe(200);
+    expect((await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })).name).toBe("z".repeat(200));
+  });
+
   it("creates a template with its v1 draft; refuses unknown keys and bad docTypes (.strict())", async () => {
     const res = await createRoute(
       bodyReq("http://t/api/templates", "POST", admin, { docType: "TRAVELER", name: "Skinny" }), withParams({}));
@@ -149,6 +169,41 @@ describe("GET/PATCH/DELETE /api/templates/[id]", () => {
 });
 
 describe("POST/PATCH/DELETE /api/templates/[id]/draft", () => {
+  // Ruling 17, T-166 to T-169: what the draft save answers for a size or a width outside the config
+  // schema's bounds. The editor closes Save draft on each in the box's own sentence
+  // (tests/template-boxes.test.tsx), so these raw refusals are a request that bypassed it; the
+  // width's path is the one the census could not confirm.
+  it("refuses a size or a width outside its bounds by its path, and takes each bound", async () => {
+    const opened = await openDraftRoute(noBodyReq("http://t/x/draft", "POST", editorNoSpecial), withParams({ id: STANDARD_TRAVELER }));
+    const draft = await opened.json();
+    let updatedAt: string = draft.updatedAt;
+    const sectionAt = draft.config.sections.findIndex((s: { key: string }) => s.key === "steps");
+    const fieldAt = draft.config.sections[sectionAt].fields.findIndex((f: { key: string }) => f.key === "step_eq");
+    const withFonts = (fonts: object) => ({ ...draft.config, fonts: { ...draft.config.fonts, ...fonts } });
+    const withWidth = (width: number) => ({
+      ...draft.config,
+      sections: draft.config.sections.map((s: { key: string; fields: { key: string }[] }) =>
+        (s.key !== "steps" ? s : { ...s, fields: s.fields.map((f) => (f.key === "step_eq" ? { ...f, width } : f)) })),
+    });
+    const save = (config: object) => editDraftRoute(bodyReq("http://t/x/draft", "PATCH", editorNoSpecial, { config, updatedAt }), withParams({ id: STANDARD_TRAVELER }));
+
+    for (const [config, raw] of [
+      [withFonts({ baseSize: 3.9 }), "fonts.baseSize: Too small: expected number to be >=4"],
+      [withFonts({ headingSize: 72.5 }), "fonts.headingSize: Too big: expected number to be <=72"],
+      [withFonts({ smallSize: 0 }), "fonts.smallSize: Too small: expected number to be >=4"],
+      [withWidth(0), `sections.${sectionAt}.fields.${fieldAt}.width: Too small: expected number to be >0`],
+      [withWidth(564.5), `sections.${sectionAt}.fields.${fieldAt}.width: Too big: expected number to be <=564`],
+    ] as const) {
+      const refused = await save(config);
+      expect([refused.status, (await refused.json()).error]).toEqual([400, raw]);
+    }
+    for (const config of [withFonts({ baseSize: 4, headingSize: 72, smallSize: 4.5 }), withWidth(0.5)]) {
+      const taken = await save(config);
+      expect(taken.status).toBe(200);
+      updatedAt = (await taken.json()).updatedAt;
+    }
+  });
+
   it("opens, edits (updatedAt precondition over the wire), and discards a draft with templates.edit", async () => {
     expect((await openDraftRoute(noBodyReq("http://t/x/draft", "POST", viewer),
       withParams({ id: STANDARD_TRAVELER }))).status).toBe(403);
@@ -262,7 +317,11 @@ describe("POST/DELETE /api/templates/[id]/logo", () => {
       uploadReq("http://t/x/logo", "POST", editorNoSpecial, "logo.png", "image/png", asBody(JPEG_PREFIX)),
       withParams({ id: STANDARD_TRAVELER }));
     expect(lied.status).toBe(400);
-    expect((await lied.json()).error).toMatch(/not a valid image\/png/);
+    expect((await lied.json()).error).toBe("The uploaded file is not a valid PNG image.");
+    const wrongKind = await uploadLogoRoute(
+      uploadReq("http://t/x/logo", "POST", editorNoSpecial, "logo.gif", "image/gif", asBody(REAL_PNG)),
+      withParams({ id: STANDARD_TRAVELER }));
+    expect([wrongKind.status, await wrongKind.json()]).toEqual([400, { error: "Logo images must be PNG or JPEG." }]);
     expect((await clearLogoRoute(noBodyReq("http://t/x/logo", "DELETE", editorNoSpecial),
       withParams({ id: STANDARD_TRAVELER }))).status).toBe(200);
     const draft = await prisma.documentTemplateVersion.findFirstOrThrow({

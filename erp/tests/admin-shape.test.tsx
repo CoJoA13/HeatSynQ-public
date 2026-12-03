@@ -8,6 +8,8 @@ import {
 } from "@/lib/admin-tabs";
 import { CERT_CHARGE_DEFAULT, FINANCE_CHARGE, PLANT_FINANCE_CHARGE, PLANT_SALES_TAX_RATE, SALES_TAX_RATE } from "@/lib/rate-boxes";
 import { PICK_LIST_ORDER, REFERENCE_KINDS } from "@/lib/reference-constants";
+import { CHOOSE_ANOTHER_LIST } from "@/lib/pick-list-holds";
+import { SETTING_NUMBER_BOXES } from "@/lib/setting-boxes";
 import { jsxTags, jsxTexts, mentions } from "./helpers/jsx-source";
 
 // How the Configuration screens are shaped since PR 11 of the UX redesign (spec §4.3–§4.5; the
@@ -25,7 +27,10 @@ describe("the tab leaf", () => {
     expect(surchargeTabs().map((t) => t.label)).toEqual(["Surcharge list", "Selected surcharge", "History"]);
     expect(partFieldTabs().map((t) => t.label)).toEqual(["Field definitions", "History"]);
     for (const label of [SETTINGS_TAB_LABEL, ACCOUNTING_TAB_LABEL, SURCHARGE_TAB_LABEL, PART_FIELD_TAB_LABEL, EDITOR_TAB_LABEL]) expect(label).not.toBe("");
-    for (const tabs of [accountingTabs(), surchargeTabs(), partFieldTabs(), editorTabs({ wording: true, widths: true, canvas: false }), editorTabs({ wording: true, widths: true, canvas: true })]) expect(tabs.every((t) => t.sections.length === 0)).toBe(true);
+    for (const tabs of [accountingTabs(), partFieldTabs(), editorTabs({ wording: true, widths: true, canvas: false }), editorTabs({ wording: true, widths: true, canvas: true })]) expect(tabs.every((t) => t.sections.length === 0)).toBe(true);
+    // One section registers unsaved work on Surcharges: the Selected surcharge's Name while it holds
+    // a text too long to save (ruling 17, PR 7c), under its bare label, so that tab alone badges.
+    expect(surchargeTabs().map((t) => t.sections)).toEqual([[], ["Name"], []]);
   });
 
   it("reaches a surcharge's panels by id", () => {
@@ -56,8 +61,15 @@ describe("the labels", () => {
 
   it("words the settings as the owner adopted", () => {
     const src = read("src/server/settings.ts");
-    for (const label of ["Next order", "Next packing list", "Next credit", "Next quote", "Next BOL", "Next receipt batch", "Next GL export batch",
-      "Required by default", "Default scope", "Backup stale after (hours)"]) expect(src).toContain(`label: "${label}"`);
+    for (const label of ["Required by default", "Default scope"]) expect(src).toContain(`label: "${label}"`);
+    // A number setting's label is its box's, which the registry reads (ruling 17, PR 6;
+    // tests/setting-boxes.test.ts holds the registry's label to it).
+    const boxes = SETTING_NUMBER_BOXES;
+    expect([boxes.order_number_next, boxes.shipper_number_next, boxes.credit_number_next, boxes.quote_number_next, boxes.bol_number_next,
+      boxes.receipt_batch_number_next, boxes.gl_export_batch_number_next, boxes.backup_stale_hours].map((b) => b.label)).toEqual([
+      "Next order", "Next packing list", "Next credit", "Next quote", "Next BOL", "Next receipt batch", "Next GL export batch",
+      "Backup stale after (hours)"]);
+    expect(src).toContain("label: box.label");
   });
 });
 
@@ -144,9 +156,13 @@ describe("Pick lists", () => {
     expect(named(PAGE, "ReferenceTable")[0].attr("selector")).toBeDefined();
     expect(read(PAGE)).toContain("PICK_LIST_ORDER.map((k)");
     expect(read(PAGE)).toContain('useState<ReferenceKind>(linked ?? "containerType")');
-    // Choosing a list remounts the table, so it asks first: a held discount is unsaved work. It
-    // leaves no page, so it names its own loss (owner answer 2026-11-04).
-    expect(read(PAGE)).toContain('if (!(await askDiscard({ action: "Choose another list and discard them?" }))) return;');
+    // Choosing a list remounts the table, so it asks first: a held discount is unsaved work, and so
+    // is a text box marked Not saved (ruling 17, PR 7c), which the registry hears of an effect
+    // late, so the question names its labels itself. It leaves no page, so it names its own loss
+    // (owner answer 2026-11-04). tests/pick-list-held-boxes.test.tsx runs the question.
+    expect(read(PAGE)).toContain("const labels = namedOnce(currentUnsavedLabels(), heldLabels());");
+    expect(read(PAGE)).toContain("if (!(await askDiscardNamed({ labels, action: CHOOSE_ANOTHER_LIST }))) return;");
+    expect(CHOOSE_ANOTHER_LIST).toBe("Choose another list and discard them?");
     // The chosen button remounts with the table, so the cursor goes back to it (review, finding 1;
     // `admin-selector-keyboard` proves it in a browser).
     expect(squash(read(PAGE))).toContain("chosen.current = true; setKind(next);");

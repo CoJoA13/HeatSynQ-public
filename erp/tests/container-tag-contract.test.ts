@@ -248,17 +248,17 @@ describe("the container tag's editor words (the preview picker and the designer'
 
   it("offers an order's options as the order kind does, voided rows left out", () => {
     const rows = [
-      { id: "o1", orderNumber: 92036, customerCode: "ACME", leadPartNumber: "WIDGET-100" },
-      { id: "o2", orderNumber: 92037, customerCode: "ACME", leadPartNumber: "WIDGET-200", voided: true },
+      { id: "o1", orderNumber: 58217, customerCode: "ACME", leadPartNumber: "WIDGET-100" },
+      { id: "o2", orderNumber: 58218, customerCode: "ACME", leadPartNumber: "WIDGET-200", voided: true },
     ];
     expect(optionsFor("tagOrder", rows)).toEqual(optionsFor("order", rows));
-    expect(optionsFor("tagOrder", rows)).toEqual([{ id: "o1", label: "#92036 — ACME — WIDGET-100", recordNumber: "92036" }]);
+    expect(optionsFor("tagOrder", rows)).toEqual([{ id: "o1", label: "#58217 — ACME — WIDGET-100", recordNumber: "58217" }]);
   });
 
   it("names the record by its order's first tag", () => {
     const words = CANVAS_RECORD_WORDS.CONTAINER_TAG;
     expect(words.pick).toBe("Pick an order in Preview first");
-    expect(words.subject(92036)).toBe("order #92036's first tag");
+    expect(words.subject(58217)).toBe("order #58217's first tag");
     expect(words.prints).toBe("for this order");
   });
 });

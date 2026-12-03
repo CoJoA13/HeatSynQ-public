@@ -840,16 +840,16 @@ export const CANVAS_RECORD_WORDS: Record<TemplateDocTypeString, {
   SHIPPER: { pick: "Pick a single-order shipment in Preview first", subject: (n) => `shipment #${n}'s first ticket`, prints: "for this shipment" },
   MOS_SHIPPER: { pick: "Pick a multi-order shipment in Preview first", subject: (n) => `shipment #${n}'s first ticket`, prints: "for this shipment" },
   BOL: { pick: "Pick a shipment in Preview first", subject: (n) => `shipment #${n}'s bill of lading`, prints: "for this shipment" },
-  // A certification's number is its printed label (PreviewPane's `optionsFor`): "92036-3", "92036, load 2".
+  // A certification's number is its printed label (PreviewPane's `optionsFor`): "58217-3", "58217, load 2".
   CERT: { pick: "Pick a certification in Preview first", subject: (n) => `certification ${n}`, prints: "for this certification" },
-  // An invoice's number carries its kind (PreviewPane's `optionsFor`): "invoice 7 - 92026", "credit 512",
+  // An invoice's number carries its kind (PreviewPane's `optionsFor`): "invoice 3 - 58104", "credit 512",
   // so the kind reaches `subject` through the number and the subject adds nothing to it.
   INVOICE: { pick: "Pick an invoice or credit in Preview first", subject: (n) => String(n), prints: "for this invoice or credit" },
   // A customer's number is its code (PreviewPane's `optionsFor`), as the statement's Customer line prints it: "ACME".
   STATEMENT: { pick: "Pick a customer in Preview first", subject: (n) => `customer ${n}`, prints: "for this customer" },
   // A quote's number is its list row's `quoteNumber` (PreviewPane's `optionsFor`), as its paper prints it: "1042".
   QUOTE: { pick: "Pick a quote in Preview first", subject: (n) => `quote #${n}`, prints: "for this quote" },
-  // A tag's number is its order's (PreviewPane's `optionsFor`, the `tagOrder` kind): "92036".
+  // A tag's number is its order's (PreviewPane's `optionsFor`, the `tagOrder` kind): "58217".
   CONTAINER_TAG: { pick: "Pick an order in Preview first", subject: (n) => `order #${n}'s first tag`, prints: "for this order" },
 };
 

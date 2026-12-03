@@ -232,11 +232,11 @@ describe("the price rule's offset (design 2026-11-10 §5.2)", () => {
   /** Two parts, each with one price, and one price that lost its part: three groups, three rules. */
   const threeGroups = () => sampleInvoice({
     parts: [
-      { qty: 144, partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "", eachWeight: 21, totalWeight: 3024 },
+      { qty: 168, partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 19, totalWeight: 3192 },
       { qty: 50, partNumber: "DEMO-9002-000", partName: "SPRING SEAT", partDescription: "", eachWeight: 3.2, totalWeight: 160 },
     ],
     priceRows: [
-      { description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: null, setupCharge: null, amount: 937.44, partIndex: 0 },
+      { description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: null, setupCharge: null, amount: 955.92, partIndex: 0 },
       { description: "Temper", pricePerLabel: "Each", unitPrice: 2, minimumCharge: null, setupCharge: null, amount: 100, partIndex: 1 },
       { description: "Straighten", pricePerLabel: "Each", unitPrice: 1, minimumCharge: null, setupCharge: null, amount: 10, partIndex: null },
     ],
@@ -331,13 +331,13 @@ describe("the invoice's field families (design 2026-11-10 §4.2)", () => {
     { key: "title", oracle: cfg, lines: ["Invoice"] },
     { key: "company_name", oracle: cfg, lines: [d.company.name] },
     { key: "invoice_no", oracle: () => hiding("identity", "remit_to"), lines: [`Invoice No.: ${d.documentNumber}`] },
-    { key: "invoice_date", oracle: () => hiding("identity", "remit_to"), lines: ["Invoice Date: July 29, 2026"] },
+    { key: "invoice_date", oracle: () => hiding("identity", "remit_to"), lines: ["Invoice Date: July 23, 2026"] },
     { key: "terms", oracle: () => hiding("identity", "remit_to"), lines: [`Terms: ${d.termsName}`] },
     {
       key: "remit_to", oracle: () => hiding("identity", "invoice_no", "invoice_date", "terms"), w: 250,
       lines: ["Remit To", d.remitTo.name, ...d.remitTo.lines],
     },
-    { key: "footer_address", oracle: () => hiding("footer", "footer_contact", "footer_phone"), lines: ["100 Example Way", "Anniston AL 36207"] },
+    { key: "footer_address", oracle: () => hiding("footer", "footer_contact", "footer_phone"), lines: ["100 Example Way", "Exampleton ZZ 00112"] },
     { key: "footer_contact", oracle: () => hiding("footer", "footer_address", "footer_phone"), lines: ["Contact: Accounts Receivable"] },
     { key: "footer_phone", oracle: () => hiding("footer", "footer_address", "footer_contact"), lines: [`Phone: ${d.company.phone}`] },
   ];
@@ -370,7 +370,7 @@ describe("the invoice's field families (design 2026-11-10 §4.2)", () => {
     // date nor the default long style, so a slot reading the date raw cannot print it either.
     const config = cfg({ formats: { ...INVOICE_DEFAULT_CONFIG.formats, dateFormat } });
     const date = INVOICE_FLOW.makeLongDate(config.formats)(d.invoiceDate);
-    expect(date).toBe(dateFormat === "YYYY-MM-DD" ? "2026-07-29" : "Jul - 29 - 2026");
+    expect(date).toBe(dateFormat === "YYYY-MM-DD" ? "2026-07-23" : "Jul - 23 - 2026");
     const items = [
       invoiceField("invoice_date", { id: "date-1", box: { x: 24, y: 100, w: 300, h: 12 } }),
       invoiceField("invoice_date", { id: "date-2", box: { x: 24, y: 300, w: 300, h: 12 } }),
@@ -671,7 +671,7 @@ function longInvoice(): InvoicePdfData {
     priceRows: parts.map((p, i) => ({
       description: `Operation ${i + 1}`, pricePerLabel: "Each", unitPrice: 1, minimumCharge: null, setupCharge: null, amount: p.qty!, partIndex: i,
     })),
-    surchargeRows: [{ description: "EnergySur", amount: 10 }, { description: "FuelSur", amount: 5 }],
+    surchargeRows: [{ description: "EnergyFee", amount: 10 }, { description: "FuelSur", amount: 5 }],
     chargeRows: [{ description: "Expedite", amount: 25 }, { description: "Handling", amount: 15 }],
     certRow: { description: "Certification", amount: 20 },
     freightRow: { description: "Freight", amount: 40 },
@@ -683,8 +683,8 @@ function longInvoice(): InvoicePdfData {
 function sampleCredit(): InvoicePdfData {
   return sampleInvoice({
     title: "Credit", documentNumber: "1001",
-    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: -937.44, partIndex: 0 }],
-    subtotal: -937.44, surchargeRows: [{ description: "EnergySur", amount: -37.5 }], total: -974.94,
+    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: -955.92, partIndex: 0 }],
+    subtotal: -955.92, surchargeRows: [{ description: "EnergyFee", amount: -38.24 }], total: -994.16,
   });
 }
 
@@ -768,7 +768,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
     it("drawn at x 24, 564 print both columns as the flow prints them, the labels at the block's drawn top", async () => {
       const flow = await renderPdf(buildInvoiceDefinition(d));
       const { pdf } = await renderInvoice(d, invCfg(layout));
-      for (const needle of ["Billto:", "Shipto:", "Demo", "PO", "500", "Columbus"]) {
+      for (const needle of ["Billto:", "Shipto:", "Demo", "PO", "500", "Eastside"]) {
         const canvas = xsOf(pdf, needle);
         const printed = xsOf(flow, needle);
         expect(canvas.length, needle).toBe(printed.length);
@@ -843,14 +843,14 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
   describe("the grid", () => {
     const d = sampleInvoice();
     /** The parts' and prices' texts, one per grid column, and the totals' label and amount. */
-    const NEEDLES = ["144", "DEMO-9001-000", "21.00", "3,024.00", "Austemper", "$937.44", "Sub", "$974.94"];
+    const NEEDLES = ["168", "DEMO-9001-000", "19.00", "3,192.00", "Austemper", "$955.92", "Sub", "$994.16"];
 
     it("the parts and price blocks drawn at the column headers' x and width print every column at the strip's x", async () => {
       const flow = await renderPdf(buildInvoiceDefinition(d));
       const { pdf, group } = await renderInvoice(d, invCfg(layout));
       // Each text inside its own block: the part's number under the parts block's rendered top, the
       // operation's amount under the price block's, the total under the totals'.
-      for (const [needle, key] of [["DEMO-9001-000", "parts"], ["Austemper", "price"], ["$974.94", "totals"]] as const) {
+      for (const [needle, key] of [["DEMO-9001-000", "parts"], ["Austemper", "price"], ["$994.16", "totals"]] as const) {
         const top = at(group, CANVAS_IDS.table(key)).top;
         expect(runsOf(pdf, needle).some((r) => r.top > top && r.top < at(group, CANVAS_IDS.end(key)).top), needle).toBe(true);
       }
@@ -869,9 +869,9 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       // The strip's last inner vertical, the parts' each weight and the totals' label move left by the
       // 36 pt the amount column gained; the amounts, right-aligned at the blocks' right edge, stay.
       expect(stripRules(wide).verticals.at(-2)! - stripRules(standard).verticals.at(-2)!).toBeCloseTo(-gained, 1);
-      expect(xsOf(wide, "21.00")[0] - xsOf(standard, "21.00")[0]).toBeCloseTo(-gained, 1);
+      expect(xsOf(wide, "19.00")[0] - xsOf(standard, "19.00")[0]).toBeCloseTo(-gained, 1);
       expect(xsOf(wide, "Sub")[0] - xsOf(standard, "Sub")[0]).toBeCloseTo(-gained, 1);
-      for (const needle of ["3,024.00", "$937.44", "$974.94"]) {
+      for (const needle of ["3,192.00", "$955.92", "$994.16"]) {
         expect(xsOf(wide, needle)[0], needle).toBeCloseTo(xsOf(standard, needle)[0], 1);
         expect(xsOf(wide, needle)[0], needle).toBeGreaterThan(CANVAS_PAGE.width - CANVAS_PAGE.margin - 120);
       }
@@ -885,12 +885,12 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       const right = CANVAS_PAGE.width - CANVAS_PAGE.margin;
       const startsRight = 100 - CANVAS_PAGE.margin;
       const endsLeft = 100 + 400 - right;
-      expect(xsOf(moved, "144")[0] - xsOf(standard, "144")[0]).toBeCloseTo(startsRight, 1);
+      expect(xsOf(moved, "168")[0] - xsOf(standard, "168")[0]).toBeCloseTo(startsRight, 1);
       expect(xsOf(moved, "DEMO-9001-000")[0] - xsOf(standard, "DEMO-9001-000")[0]).toBeCloseTo(startsRight, 1);
-      expect(xsOf(moved, "21.00")[0] - xsOf(standard, "21.00")[0]).toBeCloseTo(endsLeft, 1);
-      expect(xsOf(moved, "3,024.00")[0] - xsOf(standard, "3,024.00")[0]).toBeCloseTo(endsLeft, 1);
+      expect(xsOf(moved, "19.00")[0] - xsOf(standard, "19.00")[0]).toBeCloseTo(endsLeft, 1);
+      expect(xsOf(moved, "3,192.00")[0] - xsOf(standard, "3,192.00")[0]).toBeCloseTo(endsLeft, 1);
       // The price block, at the Standard's place, does not move.
-      expect(xsOf(moved, "$937.44")[0]).toBeCloseTo(xsOf(standard, "$937.44")[0], 1);
+      expect(xsOf(moved, "$955.92")[0]).toBeCloseTo(xsOf(standard, "$955.92")[0], 1);
     });
 
     it("a layout with no column headers block prints the body under the contract's grid, at the Standard's x", async () => {
@@ -915,10 +915,10 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       // A hidden amount column reserves no width in the grid (slotW 0), and the totals fall back to
       // the flow's 84, so the label and the amount print where the Standard's do.
       expect(xsOf(hidden, "Sub")[0]).toBeCloseTo(xsOf(standard, "Sub")[0], 1);
-      expect(xsOf(hidden, "$974.94")[0]).toBeCloseTo(xsOf(standard, "$974.94")[0], 1);
+      expect(xsOf(hidden, "$994.16")[0]).toBeCloseTo(xsOf(standard, "$994.16")[0], 1);
       // A totals block drawn narrower prints its amounts from its own right edge.
       const narrow = (await renderInvoice(d, invCfg(reboxed(layout, "totals", { x: 200, w: 340 })))).pdf;
-      expect(xsOf(narrow, "$974.94")[0] - xsOf(standard, "$974.94")[0]).toBeCloseTo(-48, 1);
+      expect(xsOf(narrow, "$994.16")[0] - xsOf(standard, "$994.16")[0]).toBeCloseTo(-48, 1);
     });
   });
 
@@ -926,20 +926,20 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
     const d = sampleInvoice({ parts: [{ ...sampleInvoice().parts[0], eachWeight: null }] });
     const { pdf } = await renderInvoice(d, invCfg(layout));
     const lines = linesOn(pdf).map((l) => l.text);
-    expect(lines.some((t) => t.includes("3,024.00 lb"))).toBe(true);
+    expect(lines.some((t) => t.includes("3,192.00 lb"))).toBe(true);
     expect(textRunsWithY(pdf)[0].filter((r) => r.text.trim() === "lb")).toHaveLength(1);
     const full = (await renderInvoice(sampleInvoice(), invCfg(layout))).pdf;
-    expect(linesOn(full).some((l) => l.text.includes("21.00 lb"))).toBe(true);
+    expect(linesOn(full).some((l) => l.text.includes("19.00 lb"))).toBe(true);
     expect(linesOn(full).filter((l) => l.text.includes("%"))).toEqual([]);
     // The surcharge line: its frozen description and amount alone (the two cells join with no space).
-    expect(linesOn(full).map((l) => l.text)).toContain("EnergySur$37.50");
+    expect(linesOn(full).map((l) => l.text)).toContain("EnergyFee$38.24");
   });
 
   it("§4.2's two paper claims (pin): a price block drawn at x 120, 300 wide centres its detail lines on its drawn width; a typed label on a value-only row never prints", async () => {
     const d = sampleInvoice({
       priceRows: [{
-        description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: 45,
-        sourceQuoteNumber: 1006, amount: 937.44, partIndex: 0,
+        description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: 45,
+        sourceQuoteNumber: 2418, amount: 955.92, partIndex: 0,
       }],
     });
     const flow = await renderPdf(buildInvoiceDefinition(d));
@@ -960,7 +960,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       "price", "price_amount", { label: "AMTLABEL" }), "totals", "surcharge_rows", { label: "SURLABEL" });
     const typed = (await renderInvoice(sampleInvoice(), invCfg(labelled))).pdf;
     for (const label of ["QTYLABEL", "AMTLABEL", "SURLABEL"]) expect(runsOf(typed, label), label).toEqual([]);
-    expect(runsOf(typed, "144")).toHaveLength(1);
+    expect(runsOf(typed, "168")).toHaveLength(1);
   });
 
   describe("growth (§11)", () => {
@@ -1009,7 +1009,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       const pageLine = lines.find((l) => l.text === `Page 2 of ${pages}`);
       expect(pageLine).toBeDefined();
       const band = bandTop(lifted, true);
-      const strip = (t: string) => t.includes("Phone:") || t.includes("100 Example Way") || t.includes("Anniston") || t.includes("Contact:");
+      const strip = (t: string) => t.includes("Phone:") || t.includes("100 Example Way") || t.includes("Exampleton") || t.includes("Contact:");
       const body = lines.filter((l) => l !== pageLine && !strip(l.text));
       expect(body.length).toBeGreaterThan(0);
       for (const l of body) expect(l.top, l.text).toBeLessThan(band);
@@ -1024,13 +1024,13 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       const bigData = (n: number): InvoicePdfData => {
         const parts = Array.from({ length: n }, (_, i) => ({
           qty: 100 + i, partNumber: `DEMO-${String(9000 + i)}-000`, partName: `PART NAME ${i}`, partDescription: "",
-          eachWeight: 21, totalWeight: 21 * (100 + i),
+          eachWeight: 19, totalWeight: 19 * (100 + i),
         }));
         const priceRows = Array.from({ length: n }, (_, i) => ({
-          description: `Austemper op ${i}`, pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null,
+          description: `Austemper op ${i}`, pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null,
           amount: 9999.99, partIndex: i,
         }));
-        return sampleInvoice({ parts, priceRows, subtotal: 9999.99 * n, total: 9999.99 * n + 37.5 });
+        return sampleInvoice({ parts, priceRows, subtotal: 9999.99 * n, total: 9999.99 * n + 38.24 });
       };
       /** The standard layout, its page-bottom items lifted to the foot the page line leaves when it is on. */
       const standardFor = (pageFooter: boolean): CanvasLayout => !pageFooter ? layout : layoutOf(layout.items.map((item) =>
@@ -1098,7 +1098,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
           // The part rows' weights.
           shifted(full.pdf, narrow.pdf, "lb", shiftOf("parts"), samePages);
           // The totals, laid out after the price block's break.
-          shifted(full.pdf, narrow.pdf, "$37.50", shiftOf("totals"), samePages);
+          shifted(full.pdf, narrow.pdf, "$38.24", shiftOf("totals"), samePages);
           shifted(full.pdf, narrow.pdf, "Sub", shiftOf("totals"), samePages);
           // The band's contact cell at the control's x on every page.
           const contact = startsOf(full.pdf, "Contact:");
@@ -1117,7 +1117,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
     const money = moneyLines(pdf);
     expect(money.length).toBeGreaterThan(3);
     expect(money).toEqual(moneyLines(flow));
-    expect(money.some((t) => t.includes(INVOICE_FLOW.makeMoney(formats)(-974.94)))).toBe(true);
+    expect(money.some((t) => t.includes(INVOICE_FLOW.makeMoney(formats)(-994.16)))).toBe(true);
     const lines = linesOn(pdf).map((l) => l.text);
     expect(lines).toContain("Credit");
     expect(lines.some((t) => t.includes("Invoice No.:") && t.includes("1001"))).toBe(true);
@@ -1131,19 +1131,19 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
       const customer = await prisma.customer.create({ data: { code: "ICV1", name: "Invoice Canvas Customer" } });
       const address = await prisma.customerAddress.create({
         data: {
-          customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Columbus LLC", street: "500 Example Street",
-          city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+          customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Eastside LLC", street: "500 Example Street",
+          city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
         },
       });
-      const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: "P-CANVAS-1", name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" } });
+      const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: "P-CANVAS-1", name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" } });
       const stepCode = await prisma.processStepCode.create({ data: { code: `HT-${part.id}`, name: "Austemper" } });
       const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
       await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: stepCode.id, instruction: "Austemper at 1650F." } });
       const { order } = await asSystem(() => createOrder({
-        customerId: customer.id, poNumber: "89499", lines: [{ partId: part.id, qty: 10, weight: "210.00" }],
+        customerId: customer.id, poNumber: "61372", lines: [{ partId: part.id, qty: 10, weight: "190.00" }],
       }));
       await createShipper({
-        customerId: customer.id, shipDate: "2026-07-29",
+        customerId: customer.id, shipDate: "2026-07-23",
         orders: [{
           orderId: order.id,
           lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -1171,7 +1171,7 @@ describe("a canvas invoice (design 2026-11-10 §4.4, §5.2)", () => {
         const lines = linesOn(paper).map((l) => l.text);
         const text = lines.join("\n");
         expect(text).toContain("P-CANVAS-1");
-        expect(text).toContain("EQUALIZER-RR SUSP");
+        expect(text).toContain("CROSS ARM-FR ASSY");
         expect(text).toContain("500 Example Street");
         expect(lines).toContain("Energy$0.50");
         for (const live of ["RENAMED-77", "Renamed Part", "999 Moved Avenue", "Renamed Surcharge", "$2.00"]) expect(text, live).not.toContain(live);
@@ -1267,7 +1267,7 @@ describe("the owner-ruled paper on a canvas (#590, #589)", () => {
   // is that block's acceptance reverted (`canvasBlockOf` read as null in render.ts's
   // `fitMeasuredRows`): the render then refuses the strip by name.
   describe("#590: the order strip in its block", () => {
-    const LONG_PO = "PO 24115 RELEASE ".repeat(12).slice(0, 200);
+    const LONG_PO = "PO 60418 RELEASE ".repeat(12).slice(0, 200);
     /** Page 1 of `d` printed by the flow and under `canvas`, each read by `fieldsOf`. */
     const both = async (d: InvoicePdfData, canvas: CanvasLayout = layout) => ({
       flow: fieldsOf(textRunsWithY(await renderPdf(buildInvoiceDefinition(d)))[0]),
@@ -1306,9 +1306,9 @@ describe("the owner-ruled paper on a canvas (#590, #589)", () => {
     });
 
     it("prints a line break in a value as one space, on its label's line", async () => {
-      const { canvas } = await both(sampleInvoice({ poNumber: "89499\nREL2" }));
+      const { canvas } = await both(sampleInvoice({ poNumber: "61372\nREL2" }));
       onOneLine(canvas.labels);
-      expect(canvas.fields[1].map((r) => r.text).join("")).toBe("Your PO #: 89499 REL2");
+      expect(canvas.fields[1].map((r) => r.text).join("")).toBe("Your PO #: 61372 REL2");
       expect(canvas.fields[1].map((r) => r.y)).toEqual(canvas.fields[1].map(() => canvas.labels[0].y));
       expect(canvas.page.filter((r) => /[\n\r]/.test(r.text))).toEqual([]);
     });
@@ -1729,7 +1729,7 @@ describe("the flow's seed ids (design 2026-11-10 §5.3)", () => {
       { qty: 50, partNumber: "DEMO-9002-000", partName: "SPRING SEAT", partDescription: "", eachWeight: 3.2, totalWeight: 160 },
     ],
     priceRows: [
-      { description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: null, setupCharge: null, amount: 937.44, partIndex: 0 },
+      { description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: null, setupCharge: null, amount: 955.92, partIndex: 0 },
       { description: "Temper", pricePerLabel: "Each", unitPrice: 2, minimumCharge: null, setupCharge: null, amount: 100, partIndex: 1 },
     ],
   });
@@ -1926,7 +1926,7 @@ describe("the invoice print's logo line, the flow's half (pin)", () => {
   async function draftInvoice() {
     seq += 1;
     const customer = await prisma.customer.create({ data: { code: `ILG${seq}`, name: `Invoice Logo Customer ${seq}` } });
-    const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: `P-LOGO-${seq}`, name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" } });
+    const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: `P-LOGO-${seq}`, name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" } });
     const gl = await prisma.glAccount.create({ data: { name: `41${seq}`, description: "Sales" } });
     const code = await prisma.processStepCode.create({ data: { code: `ILG${seq}`, name: "Austemper", glAccountId: gl.id } });
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
@@ -1935,10 +1935,10 @@ describe("the invoice print's logo line, the flow's half (pin)", () => {
       processStepCodeId: code.id, position: 1, unitPrice: "1.0000", minimumCharge: null, pricePer: "EACH",
     }));
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "89499", lines: [{ partId: part.id, qty: 10, weight: "210.00" }],
+      customerId: customer.id, poNumber: "61372", lines: [{ partId: part.id, qty: 10, weight: "190.00" }],
     }));
     await createShipper({
-      customerId: customer.id, shipDate: "2026-07-29",
+      customerId: customer.id, shipDate: "2026-07-23",
       orders: [{
         orderId: order.id,
         lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -1995,7 +1995,7 @@ describe("the invoice canvas's budget (design 2026-11-10 §5.4)", () => {
     const made: { id: string }[] = [];
     for (let p = 0; p < parts; p++) {
       const part = await prisma.part.create({
-        data: { customerId: customer.id, partNumber: `TIMING-${seq}-${p + 1}`, name: `EQUALIZER ${p + 1}`, eachWeight: "21.0000" },
+        data: { customerId: customer.id, partNumber: `TIMING-${seq}-${p + 1}`, name: `CROSS ARM ${p + 1}`, eachWeight: "19.0000" },
       });
       const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
       for (const [i, code] of codes.entries()) {
@@ -2007,10 +2007,10 @@ describe("the invoice canvas's budget (design 2026-11-10 §5.4)", () => {
       made.push(part);
     }
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "89499", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "210.00" })),
+      customerId: customer.id, poNumber: "61372", lines: made.map((p) => ({ partId: p.id, qty: 10, weight: "190.00" })),
     }));
     await createShipper({
-      customerId: customer.id, shipDate: "2026-07-29",
+      customerId: customer.id, shipDate: "2026-07-23",
       orders: [{
         orderId: order.id,
         lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -2025,8 +2025,8 @@ describe("the invoice canvas's budget (design 2026-11-10 §5.4)", () => {
    *  a minimum and a setup, 20 surcharge and 20 charge lines, the cert, freight and tax lines. */
   function bigInvoice(size: { parts: number }): InvoicePdfData {
     const parts = Array.from({ length: size.parts }, (_, i) => ({
-      qty: 10 + i, partNumber: `DEMO-${10000 + i}`, partName: `EQUALIZER-RR SUSP ${i + 1}`, partDescription: `Drawing D-${i + 1}`,
-      eachWeight: 21, totalWeight: 21 * (10 + i),
+      qty: 10 + i, partNumber: `DEMO-${10000 + i}`, partName: `CROSS ARM-FR ASSY ${i + 1}`, partDescription: `Drawing D-${i + 1}`,
+      eachWeight: 19, totalWeight: 19 * (10 + i),
     }));
     const priceRows = parts.flatMap((p, i) => ["Austemper", "Temper", "Straighten"].map((description, k) => ({
       description, pricePerLabel: "Each", unitPrice: 1.25 + k, minimumCharge: 50, setupCharge: 15,

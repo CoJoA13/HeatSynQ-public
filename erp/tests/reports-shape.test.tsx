@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ExportLink, GateNotice } from "@/lib/report-ui";
+import { gate } from "@/lib/permission-ui";
 import { BUTTON_NEUTRAL, LINK } from "@/lib/ui-classes";
 
 // How the Reports screens are shaped since PR 10 of the UX redesign (spec §4.3; the owner's rulings
@@ -15,9 +16,10 @@ describe("the export link as a header action", () => {
     expect(live).toContain('href="/x?a=1"');
     expect(live).toContain(`class="${BUTTON_NEUTRAL}"`);
     const inert = renderToStaticMarkup(<ExportLink base="/x" query={null} ready={false} className={BUTTON_NEUTRAL} />);
-    expect(inert).toContain('aria-disabled="true"');
-    expect(inert).not.toContain("href");
-    expect(inert).toContain(`class="${BUTTON_NEUTRAL} cursor-not-allowed opacity-60"`);
+    // A closed button, so the one `button:disabled` rule draws it (ruling 4: no opacity of its own).
+    expect(inert).toBe(
+      `<button type="button" disabled="" title="Loading the current view…" class="${BUTTON_NEUTRAL}">Export to Excel</button>`,
+    );
   });
 
   it("stays a text link where no class is handed in, as the Invoicing list's", () => {
@@ -28,10 +30,10 @@ describe("the export link as a header action", () => {
 
 describe("the report gate", () => {
   it("sits in the page frame under its header, with no card of its own", () => {
-    const html = renderToStaticMarkup(<GateNotice header={<h1>Backlog</h1>} permsError={null} loading={false} deniedMessage="Requires reports.view" />);
+    const html = renderToStaticMarkup(<GateNotice header={<h1>Backlog</h1>} gate={gate([], "reports.view")} />);
     expect(html).toContain('class="min-w-0 p-3 sm:p-6"');
     expect(html).toContain("<h1>Backlog</h1>");
-    expect(html).toContain("Requires reports.view");
+    expect(html).toContain("Requires the Reports view permission.");
   });
 });
 
@@ -74,7 +76,8 @@ describe("the owner's renames on #825", () => {
   it("Backlog", () => {
     const src = text(REPORTS[0][0]);
     for (const old of ["Received from", "Received to", "Qty ordered", "Net weight ordered", "No open backlog"]) expect(src).not.toContain(old);
-    expect(src).toContain("No matching orders");
+    // Its empty sentences are ruling 7's (`backlogEmptyWords`, tests/filtered-list-states.test.tsx).
+    expect(src).toContain("backlogEmptyWords(");
     expect(src).toContain("{NET_WEIGHT_LB}");
   });
   it("Shipped", () => {

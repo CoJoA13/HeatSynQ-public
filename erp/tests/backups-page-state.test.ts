@@ -19,7 +19,7 @@ import { archiveTableNote, CHECKING_ARCHIVES, NO_ARCHIVES, runControlState } fro
  */
 
 const PRACTICE = "Backups are managed on the production copy only — the practice database is not backed up.";
-const NO_PERM = "You do not have permission for that";
+const NO_PERM = 'Requires the "manage backups" special action.';
 const open = { disabled: false, title: undefined };
 
 describe("runControlState — the Back up now gate (#123)", () => {
@@ -33,20 +33,20 @@ describe("runControlState — the Back up now gate (#123)", () => {
 
   it("disables and explains on a permission refusal, through the SAME branch", () => {
     // One path for both causes: the page never asks WHICH 403 it got, only that it got one.
-    expect(runControlState({ disabled: true, title: "Requires manage_backups" }, false, NO_PERM, true))
+    expect(runControlState({ disabled: true, title: "Requires the \"manage backups\" special action." }, false, NO_PERM, true))
       .toEqual({ disabled: true, title: NO_PERM });
   });
 
   it("lets the refusal win the tooltip even when the permission gate is also closed", () => {
     // The refusal is the more specific fact AND the actionable one — "use the production copy"
     // beats a generic permission line for someone who does hold the grant on the other copy.
-    const closed = { disabled: true, title: "Requires manage_backups" };
+    const closed = { disabled: true, title: "Requires the \"manage backups\" special action." };
     expect(runControlState(closed, false, PRACTICE, true).title).toBe(PRACTICE);
   });
 
   it("keeps the pre-existing gate and in-flight behaviour when nothing has been refused", () => {
-    expect(runControlState({ disabled: true, title: "Requires manage_backups" }, false, null, true))
-      .toEqual({ disabled: true, title: "Requires manage_backups" });
+    expect(runControlState({ disabled: true, title: "Requires the \"manage backups\" special action." }, false, null, true))
+      .toEqual({ disabled: true, title: "Requires the \"manage backups\" special action." });
     expect(runControlState(open, true, null, true)).toEqual({ disabled: true, title: undefined });
   });
 

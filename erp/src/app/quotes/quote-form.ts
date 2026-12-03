@@ -32,6 +32,12 @@ import {
   type PriceBox,
 } from "@/lib/price-boxes";
 import { inMenuOrder } from "@/lib/menu-order";
+import { quoteBreakBoxId, quoteLineBoxId, quoteOperationBoxId } from "@/lib/quote-box-ids";
+import {
+  LINE_PART_DESCRIPTION, LINE_PART_NAME, LINE_PART_NUMBER, OPERATION_QUOTE_NOTES, QUOTED_QTY,
+} from "@/lib/quote-boxes";
+import { textRefusal, type TextBox } from "@/lib/text-entry";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 
 // ---------------------------------------------------------------------------------------------
 // Read-model mirrors (src/server/quotes.ts: QuoteBreakRow/QuotePriceRow/QuoteLineDetail/
@@ -237,60 +243,96 @@ export function linesComparable(lines: LineForm[]): string {
   return JSON.stringify(lines.map(lineShape));
 }
 
+/** `fieldIds`: the box each refusal names (`quote-box-ids.ts`), one id a sentence and in the
+ *  sentences' order, for the jump to the first refused box and the marks (owner ruling 7 of
+ *  2026-11-27; New shipment's R13 shape). */
 export type LinesPayload =
   | { ok: true; lines: Record<string, unknown>[] }
-  | { ok: false; errors: string[] };
+  | { ok: false; errors: string[]; fieldIds: string[] };
 
 /** The `lines` array for PATCH /api/quotes/[id] — Task 4's array-replace: rows with an id are
  *  updated in place, rows without are created, live rows missing are soft-deleted. Client-side
  *  checks cover what would otherwise produce an unhelpful zod message (the InvoiceLinesGrid qty
- *  precedent): the three line refusals, and every decimal box through the one rule
- *  (`decimalRefusal`, with each box's label and limits from `price-boxes.ts`), each named by its
- *  place (`Line N, operation M, break K, <label>`). Every refusal is listed, in screen order, never
- *  only the first. A linked line's Each weight is never checked: the box is not shown and its text
- *  is never sent. Business rules stay server-side and surface verbatim (§5.13). The text is sent
- *  as typed (the server's rule trims): `lineShape` is also the changed-lines comparison. */
+ *  precedent): the line's own refusals (no part, the quoted quantity, a blanked break), every
+ *  decimal box through the one rule (`decimalRefusal`, with each box's label and limits from
+ *  `price-boxes.ts`), each named by its place (`Line N, operation M, break K, <label>`), and every
+ *  text box with a limit through `textRefusal` (ruling 17; the boxes are `quote-boxes.ts`'s, which
+ *  the server's schemas read), each named by its label after its place and a colon (`Line N: Name
+ *  must be at most 200 characters.`). Every refusal is listed, never only the first, in the order
+ *  the screen draws the boxes: a free-text line's Part number, Name, Each weight and Description,
+ *  then the quoted quantity, then each operation's three charges, its Quote notes and its breaks;
+ *  the blanked-break sentence closes its line. A linked line's Part number, Name, Description and
+ *  Each weight are never checked: the boxes are not shown and `lineShape` sends them blank.
+ *  Business rules stay server-side and surface verbatim (§5.13). The text is sent as typed (the
+ *  server's rule trims): `lineShape` is also the changed-lines comparison.
+ *
+ *  Each refusal is raised with the box it names (owner ruling 7 of 2026-11-27), a sentence and its
+ *  id together through `refuse`, so the two lists cannot fall out of step. A row's box is named by
+ *  the row's own key, so the id follows a moved row while `Line N` follows the screen. Two
+ *  sentences name no single box and point at the first one the operator must act on: no part and
+ *  no number is refused only on a free-text line, whose Part number box is the first it draws; a
+ *  blanked break points at the line's first blank break cell in the order the screen draws them
+ *  (an operation's breaks top to bottom, Threshold before Price). */
 export function linesPayload(lines: LineForm[]): LinesPayload {
   const out: Record<string, unknown>[] = [];
-  const errors: string[] = [];
-  const check = (name: string, text: string, box: PriceBox) => {
+  const refusals: { sentence: string; boxId: string }[] = [];
+  const refuse = (sentence: string, boxId: string) => { refusals.push({ sentence, boxId }); };
+  const check = (name: string, text: string, box: PriceBox, boxId: string) => {
     const refusal = decimalRefusal(`${name}, ${box.label}`, text, box.box);
-    if (refusal !== null) errors.push(refusal);
+    if (refusal !== null) refuse(refusal, boxId);
+  };
+  const checkText = (place: string, text: string, box: TextBox, boxId: string) => {
+    const refusal = textRefusal(text, box, { place });
+    if (refusal !== null) refuse(refusal, boxId);
   };
   for (const [i, l] of lines.entries()) {
     const label = `Line ${i + 1}`;
-    if (l.partId === null && l.partNumberText.trim() === "") {
-      errors.push(`${label}: pick a part or enter a free-text part number.`);
+    if (l.partId === null) {
+      // A blank part number has its own sentence; one that is too long is named by its label.
+      const partNumber = quoteLineBoxId(l.key, "partNumber");
+      if (l.partNumberText.trim() === "") refuse(`${label}: pick a part or enter a free-text part number.`, partNumber);
+      else checkText(label, l.partNumberText, LINE_PART_NUMBER, partNumber);
+      checkText(label, l.partNameText, LINE_PART_NAME, quoteLineBoxId(l.key, "name"));
+      check(label, l.eachWeight, QUOTE_EACH_WEIGHT, quoteLineBoxId(l.key, "eachWeight"));
+      checkText(label, l.partDescriptionText, LINE_PART_DESCRIPTION, quoteLineBoxId(l.key, "description"));
     }
+    // The page's own reading of the quantity stays (`Number`, so `1e2` is 100 here); ruling 17
+    // added the ceiling and took the sentence from the box.
     let quotedQty: number | null = null;
     if (l.quotedQty.trim() !== "") {
       const qty = Number(l.quotedQty);
-      if (!Number.isInteger(qty) || qty < 1) {
-        errors.push(`${label}: quoted quantity must be a whole number of at least 1.`);
+      if (!Number.isInteger(qty) || qty < QUOTED_QTY.min || qty > QUOTED_QTY.max) {
+        refuse(wholeNumberSentence(QUOTED_QTY, label), quoteLineBoxId(l.key, "quotedQty"));
       } else {
         quotedQty = qty;
       }
     }
-    if (l.partId === null) check(label, l.eachWeight, QUOTE_EACH_WEIGHT);
-    let blankBreak = false;
+    // The line's first blank break cell, in screen order; null while no break is blanked.
+    let blankBreak: string | null = null;
     for (const [j, p] of l.prices.entries()) {
       const op = `${label}, operation ${j + 1}`;
-      check(op, p.setupCharge, SETUP_CHARGE);
-      check(op, p.unitPrice, UNIT_PRICE);
-      check(op, p.minimumCharge, MINIMUM_CHARGE);
+      check(op, p.setupCharge, SETUP_CHARGE, quoteOperationBoxId(p.key, "setupCharge"));
+      check(op, p.unitPrice, UNIT_PRICE, quoteOperationBoxId(p.key, "unitPrice"));
+      check(op, p.minimumCharge, MINIMUM_CHARGE, quoteOperationBoxId(p.key, "minimumCharge"));
+      checkText(op, p.notes, OPERATION_QUOTE_NOTES, quoteOperationBoxId(p.key, "notes"));
       for (const [k, b] of p.breaks.entries()) {
-        if (b.threshold.trim() === "" || b.price.trim() === "") blankBreak = true;
+        if (blankBreak === null) {
+          if (b.threshold.trim() === "") blankBreak = quoteBreakBoxId(b.key, "threshold");
+          else if (b.price.trim() === "") blankBreak = quoteBreakBoxId(b.key, "price");
+        }
         const brk = `${op}, break ${k + 1}`;
-        check(brk, b.threshold, BREAK_THRESHOLD);
-        check(brk, b.price, BREAK_PRICE);
+        check(brk, b.threshold, BREAK_THRESHOLD, quoteBreakBoxId(b.key, "threshold"));
+        check(brk, b.price, BREAK_PRICE, quoteBreakBoxId(b.key, "price"));
       }
     }
-    if (blankBreak) {
-      errors.push(`${label}: a price break needs both a threshold and a price — delete the break instead of blanking it.`);
+    if (blankBreak !== null) {
+      refuse(`${label}: a price break needs both a threshold and a price — delete the break instead of blanking it.`, blankBreak);
     }
     out.push({ ...lineShape(l), quotedQty });
   }
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, lines: out };
+  return refusals.length > 0
+    ? { ok: false, errors: refusals.map((r) => r.sentence), fieldIds: refusals.map((r) => r.boxId) }
+    : { ok: true, lines: out };
 }
 
 // ---------------------------------------------------------------------------------------------

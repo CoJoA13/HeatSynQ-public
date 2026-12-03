@@ -124,8 +124,8 @@ describe("settings", () => {
   });
 
   it("round-trips the invoice number prefix", async () => {
-    await setSetting("invoice_number_prefix", "7");
-    expect(await getSetting("invoice_number_prefix")).toBe("7");
+    await setSetting("invoice_number_prefix", "3");
+    expect(await getSetting("invoice_number_prefix")).toBe("3");
   });
 
   it("rejects a zero credit number seed", async () => {

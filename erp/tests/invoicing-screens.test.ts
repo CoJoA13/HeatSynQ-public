@@ -160,10 +160,10 @@ describe("Invoicing — Print selected (#591)", () => {
     expect(src).toContain("const boxGateOf = (row: InvoiceRegisterRow) => (finalizeTickable(row) ? editGate : createGate);");
   });
 
-  it("shows Printed last as date and time, and spans the empty list over all ten columns", () => {
+  it("shows Printed last as date and time, and says an empty list in place of the table (ruling 7)", () => {
     expect(flat(src)).toContain('<th className={`${TABLE_HEAD} p-2`}>Finalized</th> <th className={`${TABLE_HEAD} p-2`}>Printed</th> </tr>');
     expect(flat(src)).toContain('<td className={TABLE_CELL}>{inv.printedAt ? formatDateTime(inv.printedAt) : ""}</td> </tr>');
-    expect(src).toContain('<tr><td colSpan={10} className={`${TABLE_CELL} text-center text-ink-500`}>No invoices</td></tr>');
+    expect(src).toContain("filteredListState({ landedFor: appliedQuery, key: query, failed: invoicesError !== null, count: invoices.length })");
   });
 
   it("keeps the Document No link the row's only link, its failure printed under it as Create's is, then its folder sentence in amber", () => {
@@ -205,7 +205,7 @@ describe("Invoicing — Print selected (#591)", () => {
     // it. The query recorded is the closure's, the one this load's request was sent with (#592).
     expect(loadInvoices).toContain(
       "if (!invoicesLatest.isCurrent(t)) return; setInvoices(data.rows); setCut(data.cut); setInvoicesError(null); " +
-      "setInvoicesLoaded(true); const tickable = new Set(data.rows.filter((r) => registerTickable(r)).map((r) => r.id)); " +
+      "const tickable = new Set(data.rows.filter((r) => registerTickable(r)).map((r) => r.id)); " +
       "tickableRef.current = tickable; setPrintTicked((prev) => pruneToTickable(prev, tickable)); " +
       "setAppliedQuery(query);",
     );

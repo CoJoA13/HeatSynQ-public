@@ -3,35 +3,23 @@
 // imports — a client component pulling from there drags node:async_hooks and Prisma into the
 // browser bundle (CLAUDE.md "Constraints that will bite you"; the permission-ui.ts precedent).
 import type { ReactNode } from "react";
-import { LINK, NOTICE } from "@/lib/ui-classes";
+import { LINK } from "@/lib/ui-classes";
+import type { Gate } from "@/lib/permission-ui";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 /**
- * The gate/loading/error notice a /reports screen shows in place of its body when the caller cannot
- * (yet) see the report. THREE distinct states the screens previously collapsed into one always-
- * "denied" branch (Codex fix 2), which misreported a transient permissions-fetch failure as an
- * authorization denial AND left the retryable error banner unreachable:
- *   • `permsError` — the `/api/auth/me` fetch FAILED → a retryable red banner, NEVER "Requires
- *     reports.view";
- *   • `loading` — the permissions are still in flight → a neutral "Loading…" line;
- *   • otherwise — the caller is genuinely loaded-but-denied → the permission "why" message.
+ * What a /reports screen (and the A/R and Setup screens that share it) shows in place of its body
+ * when the caller cannot see it yet: the one permission notice (ruling 13; `PermissionNotice`), under
+ * the screen's own chrome. Its three states, decided by the gate: `Loading…` while the permission
+ * read is out, `Your permissions could not be loaded: …` after it failed (never the denial, Codex
+ * fix 2's point), and the denial sentence.
  * `header` carries the screen's own chrome (its back-link + heading) so the notice sits under it.
  */
-export function GateNotice({ header, permsError, loading, deniedMessage }: {
-  header: ReactNode;
-  permsError: string | null;
-  loading: boolean;
-  deniedMessage: string;
-}): ReactNode {
+export function GateNotice({ header, gate }: { header: ReactNode; gate: Gate }): ReactNode {
   return (
     <div className="min-w-0 p-3 sm:p-6">
       {header}
-      {permsError ? (
-        <p className={`${NOTICE.refusal} mb-3`}>{permsError}</p>
-      ) : loading ? (
-        <p className="text-sm text-ink-500">Loading…</p>
-      ) : (
-        <p className="text-sm text-ink-500">{deniedMessage}</p>
-      )}
+      <PermissionNotice gate={gate} />
     </div>
   );
 }
@@ -43,7 +31,10 @@ export function GateNotice({ header, permsError, loading, deniedMessage }: {
  * live link only when `ready` AND `query` is non-null: `query === null` is the "no successful load
  * yet" sentinel (Codex fix 6), and `ready` is false is unreachable-but-defended. Inert otherwise —
  * exporting a never-loaded or filter-mismatched view would hand back a file the on-screen table does
- * not show, breaking the screen==export guarantee. The inert span reads the same words.
+ * not show, breaking the screen==export guarantee. The inert form reads the same words: a closed
+ * button where the page handed in a button's class, so the one `button:disabled` rule draws it and
+ * it carries no opacity of its own (owner ruling 4 of 2026-10-30), and a muted span where it is a
+ * text link.
  */
 export function ExportLink({ base, query, ready, label = "Export to Excel", className }: {
   base: string;
@@ -54,9 +45,10 @@ export function ExportLink({ base, query, ready, label = "Export to Excel", clas
   className?: string;
 }): ReactNode {
   if (!ready || query === null) {
+    const title = "Loading the current view…";
+    if (className) return <button type="button" disabled title={title} className={className}>{label}</button>;
     return (
-      <span aria-disabled="true" title="Loading the current view…"
-            className={className ? `${className} cursor-not-allowed opacity-60` : "cursor-not-allowed text-ink-500 underline"}>
+      <span aria-disabled="true" title={title} className="cursor-not-allowed text-ink-500 underline">
         {label}
       </span>
     );

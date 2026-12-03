@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { enterPick, filterOptions, listPlacement, openHighlight, pickAction, stepHighlight, type ComboboxOption, type ListPlacement } from "@/lib/combobox";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { enterAction, filterOptions, listPlacement, openHighlight, pickAction, showsNoMatches, stepHighlight, type ComboboxOption, type ListPlacement } from "@/lib/combobox";
 import { INPUT_COMPACT } from "@/lib/ui-classes";
 
 export type { ComboboxOption } from "@/lib/combobox";
@@ -21,7 +21,7 @@ export type { ComboboxOption } from "@/lib/combobox";
 // committed. Used by OrderLineCard to show "No process steps" on a part in the LEAD slot (spec
 // §11) while leaving it perfectly selectable as a rider.
 export function Combobox({
-  value, options, onSelect, placeholder, disabled, title, ariaLabel, id, className, ref,
+  value, options, onSelect, placeholder, disabled, title, ariaLabel, id, className, ref, onEnter,
 }: {
   value: string | null;
   options: ComboboxOption[];
@@ -36,6 +36,9 @@ export function Combobox({
   className?: string;
   /** The input element, for a caller that focuses the picker (the parts list's Add part). */
   ref?: Ref<HTMLInputElement>;
+  /** An Add row's Enter (ruling 3): handed an Enter pressed while the list is closed. While the list
+   *  is open Enter picks, as it always has (`enterAction`). */
+  onEnter?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -53,6 +56,9 @@ export function Combobox({
   // actually renders under, so a screen reader is never told about a popup that isn't there.
   const listboxId = useId();
   const showList = open && filtered.length > 0;
+  // Typed text no option holds says so under the box (ruling 7): a status line, not a listbox, so
+  // aria-expanded and Enter (`enterAction`, keyed on `open`) are as they were.
+  const noMatches = showsNoMatches(open, query, filtered);
   const activeId = showList && filtered[highlight] ? `${listboxId}-${highlight}` : undefined;
   // The highlighted option is scrolled into the list's view as the arrow keys move it (#665; the
   // Shell search's and StepWordsBox's precedent): the list scrolls within its own height, never the
@@ -72,7 +78,7 @@ export function Combobox({
   // The list is placed `fixed` under (or over) the input, so a container that scrolls sideways
   // cannot clip it, and it follows the input while anything scrolls or the window resizes.
   useLayoutEffect(() => {
-    if (!showList) return;
+    if (!showList && !noMatches) return;
     const place = () => {
       const box = inputRef.current?.getBoundingClientRect();
       if (box) setPlacement(listPlacement(box, window.innerHeight));
@@ -81,7 +87,7 @@ export function Combobox({
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
-  }, [showList]);
+  }, [showList, noMatches]);
 
   function commit(opt: ComboboxOption) {
     // A disabled option is a belt to the native `disabled` attribute below, which already blocks
@@ -134,7 +140,11 @@ export function Combobox({
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setHighlight((h) => stepHighlight(h, 1, filtered.length)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight((h) => stepHighlight(h, -1, filtered.length)); }
-          else if (e.key === "Enter") { const opt = enterPick(showList, filtered, highlight); if (opt) { e.preventDefault(); commit(opt); } }
+          else if (e.key === "Enter") {
+            const action = enterAction(open, showList, filtered, highlight);
+            if (action.kind === "pick") { e.preventDefault(); commit(action.option); }
+            else if (action.kind === "add") onEnter?.(e);
+          }
           else if (e.key === "Escape") { setOpen(false); setQuery(""); }
         }}
         className={`${INPUT_COMPACT} w-full disabled:cursor-not-allowed disabled:bg-surface-50`}
@@ -166,6 +176,12 @@ export function Combobox({
             </li>
           ))}
         </ul>
+      )}
+      {noMatches && (
+        <div role="status" style={placement ?? { visibility: "hidden" }}
+             className="fixed z-50 rounded border bg-surface-0 px-2 py-1 text-sm text-ink-500 shadow-lg">
+          No matches
+        </div>
       )}
     </div>
   );

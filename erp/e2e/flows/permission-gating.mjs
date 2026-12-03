@@ -19,9 +19,9 @@ import { login } from "../lib/auth.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
 import { glanceValue } from "../lib/invoicing.mjs";
 
-const REQUIRES_EDIT = "Requires processes.edit";
-const REQUIRES_PARTS_EDIT = "Requires parts.edit";
-const REQUIRES_CHANGE_PRICES = "Requires change_prices";
+const REQUIRES_EDIT = "Requires the Processes edit permission.";
+const REQUIRES_PARTS_EDIT = "Requires the Parts edit permission.";
+const REQUIRES_CHANGE_PRICES = "Requires the \"change prices\" special action.";
 
 async function assertDisabledWithTooltip(locator, label, expectedTitle = REQUIRES_EDIT) {
   assert.equal(await locator.isDisabled(), true, `${label} should be disabled`);
@@ -41,7 +41,7 @@ export async function run(page, shot, ctx) {
   // A restricted-but-still-view-holding user sees the real table, not the section's
   // processes.view placeholder — this is the disabled-with-a-reason path, not the denied one.
   await assertNeverVisible(
-    section.getByText("Process steps need processes.view access.", { exact: true }),
+    section.getByText("Process steps require the Processes view permission.", { exact: true }),
     "view-denied placeholder should not render for a user who holds processes.view",
     1000,
   );

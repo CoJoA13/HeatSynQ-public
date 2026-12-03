@@ -6,7 +6,9 @@ import { activeManageUsersHolders, LAST_MANAGER_REFUSAL } from "./last-manager";
 import { auditedCreate, auditedUpdate } from "./audit";
 import { currentActor } from "./context";
 import { withDbErrors } from "./db-errors";
-import { IMAGE_UPLOAD_MIME, SIGNATURE_MAX_BYTES, signatureSizeError } from "../lib/upload-limits";
+import {
+  IMAGE_UPLOAD_MIME, SIGNATURE_MAX_BYTES, SIGNATURE_TYPE_REFUSAL, imageContentRefusal, isImageUpload, signatureSizeError,
+} from "../lib/upload-limits";
 import { matchesDeclaredImage } from "./image-sniff";
 
 export async function listUsers() {
@@ -57,10 +59,23 @@ export async function listUsers() {
   }));
 }
 
-export async function createUser(input: { username: string; displayName: string; password: string; roleId?: string }) {
+export async function createUser(
+  input: { username: string; displayName: string; password: string; roleId?: string },
+  // The username exactly as a request sent it, when the caller trimmed it (the Add user route,
+  // owner ruling 3 of 2026-11-27). It widens the duplicate lookup below and goes nowhere else.
+  opts?: { usernameAsSent?: string | null },
+) {
   // select: { id: true } — this is a bare existence check (`if (dupe)`); no reason to pull the
   // full row, signature bytes included, just to learn whether one exists.
-  const dupe = await prisma.user.findUnique({ where: { username: input.username }, select: { id: true } });
+  // The lookup is for the username that will be stored AND as it was sent: a username stored
+  // before Add user trimmed can carry outer spaces, and typing it as it reads was refused here
+  // then and still is. Nothing rewrites that stored username. No `deletedAt` filter, as the
+  // findUnique this replaced had none: the column is plain unique, deleted rows included.
+  const sent = opts?.usernameAsSent ?? null;
+  const dupe = await prisma.user.findFirst({
+    where: { username: { in: sent === null ? [input.username] : [input.username, sent] } },
+    select: { id: true },
+  });
   if (dupe) throw new HttpError(400, "That username is taken");
   // Destructure the plaintext password out before it reaches the audit log: redact() only
   // strips keys containing "passwordhash", so spreading the raw `input` (which carries
@@ -263,14 +278,10 @@ export const SIGNATURE_MIME = IMAGE_UPLOAD_MIME;
 // same magic numbers, same prefix-check rationale (see that file's header).
 
 export async function setSignature(userId: string, data: Buffer, mimeType: string): Promise<void> {
-  if (!(SIGNATURE_MIME as readonly string[]).includes(mimeType)) {
-    throw new HttpError(400, `Signature images must be one of: ${SIGNATURE_MIME.join(", ")}`);
-  }
+  if (!isImageUpload(mimeType)) throw new HttpError(400, SIGNATURE_TYPE_REFUSAL);
   const sizeError = signatureSizeError(data.byteLength, mimeType);
   if (sizeError) throw new HttpError(400, sizeError);
-  if (!matchesDeclaredImage(mimeType, data)) {
-    throw new HttpError(400, `The uploaded file is not a valid ${mimeType} image`);
-  }
+  if (!matchesDeclaredImage(mimeType, data)) throw new HttpError(400, imageContentRefusal(mimeType));
   // No upfront findFirst/existence check: `tx.user.update` on an id that doesn't exist raises
   // Prisma's P2025, which withDbErrors already translates to the same "User not found" 404 —
   // updateUser (above) relies on the identical path rather than a redundant pre-check.

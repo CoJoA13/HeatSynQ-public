@@ -88,12 +88,12 @@ let seq = 0;
 async function seededOrder(options: { loadQty?: number; street?: string; steps?: number } = {}) {
   seq += 1;
   const customer = await prisma.customer.create({
-    data: { code: `SEED${seq}`, name: "Seed Castings Group", phone: "256-555-0199" },
+    data: { code: `SEED${seq}`, name: "Seed Castings Group", phone: "202-555-0199" },
   });
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "RECEIVED_FROM", isDefault: true,
-      street: options.street ?? "200 Demo Drive", city: "Anniston", state: "AL", zip: "36206",
+      street: options.street ?? "200 Demo Drive", city: "Exampleton", state: "ZZ", zip: "00132",
     },
   });
   const code = await prisma.processStepCode.create({ data: { code: `AUS${seq}`, name: "Austemper" } });
@@ -336,7 +336,7 @@ describe("seedCanvasLayout", () => {
     // The paper compared holds every piece the seed places: the header's, the tables', the process
     // pairs' and the sign-off's.
     const printed = textLinesWithY(flow)[0].map((l) => l.text).join("\n");
-    for (const text of ["Seed Castings Group", "200 Demo Drive", "Ph: 256-555-0199", "PO: PO-4471", "PROCESS STEPS:", "RESULTS:", "OK to Ship:"]) {
+    for (const text of ["Seed Castings Group", "200 Demo Drive", "Ph: 202-555-0199", "PO: PO-4471", "PROCESS STEPS:", "RESULTS:", "OK to Ship:"]) {
       expect(printed).toContain(text);
     }
   });
@@ -362,7 +362,7 @@ describe("seedCanvasLayout", () => {
     const { canvas } = await golden(customer.id, order.id, layout, working);
     const printed = textLinesWithY(canvas)[0].map((l) => l.text).join("\n");
     expect(printed).toContain("Cust PO# PO-4471");
-    expect(printed).not.toContain("256-555-0199");
+    expect(printed).not.toContain("202-555-0199");
   });
 
   it("a multi-load order seeds from its first load and prints every load the same", async () => {
@@ -557,13 +557,13 @@ async function ticketShipment(options: {
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   const shipTo = await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "SHIP_TO", name: "Example Coating", street: "88 Dock Rd.",
-      city: "Oxford", state: "AL", zip: "36203", isDefault: true,
+      customerId: customer.id, kind: "SHIP_TO", name: "Example Finishing", street: "88 Dock Rd.",
+      city: "Exampleton", state: "ZZ", zip: "00142", isDefault: true,
     },
   });
   const bin = await prisma.containerType.create({ data: { name: `Bin ${ticketSeq}` } });
@@ -573,8 +573,8 @@ async function ticketShipment(options: {
     ticketSeq += 1;
     const part = await prisma.part.create({
       data: {
-        customerId: customer.id, partNumber: `TSP-${ticketSeq}`, name: "Track Shoe, Vehicular",
-        description: "D-001", eachWeight: "21.5000",
+        customerId: customer.id, partNumber: `TSP-${ticketSeq}`, name: "Link Plate, Conveyor",
+        description: "D-001", eachWeight: "18.5000",
       },
     });
     const code = await prisma.processStepCode.create({ data: { code: `TS-${ticketSeq}`, name: "Austenitize" } });
@@ -583,7 +583,7 @@ async function ticketShipment(options: {
     const lineCount = options.lines ?? 1;
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: `PO-${ticketSeq}`, customerJobNo: "JOB-9",
-      lines: Array.from({ length: lineCount }, () => ({ partId: part.id, qty: 192, weight: "4128.00" })),
+      lines: Array.from({ length: lineCount }, () => ({ partId: part.id, qty: 236, weight: "4366.00" })),
     }));
     orders.push(order);
     const container = await prisma.orderContainer.create({
@@ -599,14 +599,14 @@ async function ticketShipment(options: {
     shipped.push({
       orderId: order.id,
       lines: order.lines.map((line) => ({
-        orderLineId: line.id, qty: complete ? 192 : 100, weight: complete ? "4128.00" : "2150.00", lineComplete: complete,
+        orderLineId: line.id, qty: complete ? 236 : 100, weight: complete ? "4366.00" : "1850.00", lineComplete: complete,
       })),
       containers: [{ orderContainerId: container.id, count: 3 }],
       serials: serial === null ? [] : [{ orderSerialId: serial.id, printOnShipper: true }],
     });
   }
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id, route: "South", orders: shipped,
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id, route: "South", orders: shipped,
   }, { canOverrideCreditHold: false }));
   return { customer, shipper, orders };
 }
@@ -822,8 +822,8 @@ describe("seedTicketLayout: a shipping ticket draft seeds its canvas from today'
     // The paper compared holds every piece the seed places.
     const printed = textLinesWithY(flow)[0].map((l) => l.text).join("\n");
     for (const text of [
-      "Shipping Ticket", `Order No.: ${orders[0].orderNumber}-1`, "Ship Date: 7/29/2026", "Accounts payable", "Example Coating",
-      "Serial Numbers:", "Shipped Complete", "Gross weight:", "Tare:", "Received By:", "Shipped ON: 07/29/2026",
+      "Shipping Ticket", `Order No.: ${orders[0].orderNumber}-1`, "Ship Date: 7/23/2026", "Accounts payable", "Example Finishing",
+      "Serial Numbers:", "Shipped Complete", "Gross weight:", "Tare:", "Received By:", "Shipped ON: 07/23/2026",
     ]) {
       expect(printed).toContain(text);
     }
@@ -1127,13 +1127,13 @@ async function bolShipment(options: { orders?: number; customer?: Customer; po?:
   });
   const shipTo = await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "SHIP_TO", name: "Example Coating", street: "400 Demo Drive",
-      city: "Birmingham", state: "AL", zip: "35217", isDefault: true,
+      customerId: customer.id, kind: "SHIP_TO", name: "Example Finishing", street: "400 Demo Drive",
+      city: "Demoport", state: "ZZ", zip: "00311", isDefault: true,
     },
   });
-  const carrier = await prisma.carrier.create({ data: { name: `Demo Foundry Truck ${bolSeq}` } });
+  const carrier = await prisma.carrier.create({ data: { name: `Demo Line Truck ${bolSeq}` } });
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `BSP-${bolSeq}`, name: "Seed BOL Part", eachWeight: "21.5000" },
+    data: { customerId: customer.id, partNumber: `BSP-${bolSeq}`, name: "Seed BOL Part", eachWeight: "18.5000" },
   });
   const code = await prisma.processStepCode.create({ data: { code: `BS-${bolSeq}`, name: "Normalize" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
@@ -1151,9 +1151,9 @@ async function bolShipment(options: { orders?: number; customer?: Customer; po?:
     });
   }
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id, carrierId: carrier.id,
-    freightTerms: "COLLECT", proNumber: "PRO-4471", scacCode: "GFMC",
-    freightDescription: "Manufactured Castings I/S", freightClass: "70", orders: shipped,
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id, carrierId: carrier.id,
+    freightTerms: "COLLECT", proNumber: "PRO-5517", scacCode: "EXMP",
+    freightDescription: "Machined Steel Parts", freightClass: "65", orders: shipped,
   }, { canOverrideCreditHold: false }));
   return { customer, shipper };
 }
@@ -2071,23 +2071,23 @@ let certSeq = 0;
  *  requirement, the cert suites' shape. */
 async function certPart(customerId: string, options: { inspected?: boolean; scope?: "SHIPMENT" } = {}) {
   certSeq += 1;
-  const material = await prisma.material.create({ data: { name: `steel ${certSeq}` } });
+  const material = await prisma.material.create({ data: { name: `carbon steel ${certSeq}` } });
   const part = await prisma.part.create({
     data: {
-      customerId, partNumber: `SEED-HT-${certSeq}`, name: `Track Shoe ${certSeq}`, description: "D-001",
-      eachWeight: "21.5000", materialId: material.id,
+      customerId, partNumber: `SEED-HT-${certSeq}`, name: `Link Plate ${certSeq}`, description: "D-001",
+      eachWeight: "18.5000", materialId: material.id,
       ...(options.scope !== undefined ? { certRequired: true, certScope: options.scope } : {}),
     },
   });
   if (options.inspected !== false) {
     const scale = await prisma.inspectionScale.create({ data: { name: `HRC${certSeq}` } });
     const code = await prisma.inspectionCode.create({
-      data: { name: `Were heat treated as per P.O. NONE (${certSeq})`, defaultScaleId: scale.id },
+      data: { name: `Hardened per customer drawing (${certSeq})`, defaultScaleId: scale.id },
     });
     await prisma.partInspection.create({
       data: {
         partId: part.id, inspectionCodeId: code.id, scaleId: scale.id,
-        min: "28.0000", max: "32.0000", sampleQty: "9", location: "flange OD", sort: 1,
+        min: "40.0000", max: "45.0000", sampleQty: "9", location: "flange OD", sort: 1,
       },
     });
   }
@@ -2111,14 +2111,14 @@ async function certOrder(options: {
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: options.attn === false ? "" : "Accounts payable",
-      street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   const parts: { id: string }[] = [];
   for (let i = 0; i < (options.parts ?? 1); i++) parts.push(await certPart(customer.id, { inspected: options.inspected }));
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "DEMO-PO-24115",
-    lines: parts.map((p) => ({ partId: p.id, qty: 192, weight: "4128.00" })),
+    customerId: customer.id, poNumber: "DEMO-PO-60418",
+    lines: parts.map((p) => ({ partId: p.id, qty: 236, weight: "4366.00" })),
   }));
   const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
   const readings = options.readings ?? 9;
@@ -2126,7 +2126,7 @@ async function certOrder(options: {
     await asSystem(() => replaceReadings(cert.id, {
       requirements: [{
         id: cert.requirements[0].id,
-        readings: Array.from({ length: readings }, (_, i) => ({ value: (28 + (i % 40) / 10).toFixed(1) })),
+        readings: Array.from({ length: readings }, (_, i) => ({ value: (40 + (i % 40) / 10).toFixed(1) })),
       }],
     }, { afterPrint: false }));
   }
@@ -2309,7 +2309,7 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
     const flow = await certFlowPdf(cert.id, signer.id, config);
     expect(pageCount(flow)).toBe(1);
     const text = drawnText(flow);
-    for (const piece of ["Accounts payable", "SN-1", "SN-2", "FREEFORM BLOCK UNDER TEST", "TYPED statement", "28.0   |   28.1   |   28.2"]) {
+    for (const piece of ["Accounts payable", "SN-1", "SN-2", "FREEFORM BLOCK UNDER TEST", "TYPED statement", "40.0   |   40.1   |   40.2"]) {
       expect(text, piece).toContain(piece);
     }
     const layout = await certSeed(cert.id, config, signer.id);
@@ -2475,7 +2475,7 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
     const { cert } = await certOrder();
     const signer = await certSigner();
     const one = bandItems(await certSeed(cert.id, certCfg(), signer.id));
-    await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+    await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
     const layout = await certSeed(cert.id, certCfg(), signer.id);
     const [address, phone] = bandItems(layout);
     expect(address.box.h).toBeGreaterThan(1.8 * one[0].box.h);
@@ -2516,7 +2516,7 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
   ] as const)("with Page N of M on, %s: the strip seeds at the flow's columns, its tops level and the taller's bottom at the line's foot", async (_name, hidden, strip, twoLines) => {
     const { cert } = await certOrder();
     const signer = await certSigner();
-    if (twoLines) await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+    if (twoLines) await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
     const config = certCfg();
     config.pageFooter = true;
     for (const key of hidden) certFieldOf(config, "footer", key).visible = false;
@@ -2605,7 +2605,7 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
 
   it("a typed label and a hidden field survive the seed and print: the To label, the serials heading, a column label, a hidden quantity column and a hidden title row", async () => {
     const { customer, cert } = await certOrder();
-    const signer = await certSigner({ title: "Production Manager" });
+    const signer = await certSigner({ title: "Quality Manager" });
     const config = certCfg();
     certFieldOf(config, "parties", "to").label = "Sold To:";
     certFieldOf(config, "serials", "serials").label = "Heat lots";
@@ -2623,7 +2623,7 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
     const text = drawnText(canvas);
     expect(text).toContain("Sold To:");
     expect(text).toContain("Heat lots");
-    expect(text).not.toContain("Production Manager");
+    expect(text).not.toContain("Quality Manager");
   }, 60_000);
 
   it("the statement: seeded with the wording empty it prints the flow's paper, and a statement typed later with a blank line moves what is below it as the flow's does", async () => {
@@ -2827,14 +2827,14 @@ describe("seedCertLayout: a certification draft seeds its canvas from a stand-in
     certSeq += 1;
     const customer = await prisma.customer.create({ data: { code: `CR${certSeq}`, name: `Seed Reversal ${certSeq}` } });
     const shipTo = await prisma.customerAddress.create({
-      data: { customerId: customer.id, kind: "SHIP_TO", street: "1 Dock", city: "Anniston", state: "AL", zip: "36201", isDefault: true },
+      data: { customerId: customer.id, kind: "SHIP_TO", street: "1 Dock", city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true },
     });
     const part = await certPart(customer.id, { scope: "SHIPMENT" });
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "PO-R", lines: [{ partId: part.id, qty: 10, weight: "20.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{ orderId: order.id, lines: [{ orderLineId: order.lines[0].id, qty: 10, weight: "20.00", lineComplete: true }], containers: [], serials: [] }],
     }, { canOverrideCreditHold: false }));
     const { shipper: reversal } = await asSystem(() => reverseShipper(shipper.id, { reason: "returned" }));
@@ -3092,7 +3092,7 @@ async function invoiceDraft(options: { parts?: number } = {}) {
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: INV_ATTN, street: "500 Example Street",
-      city: "Columbus", state: "GA", zip: "31902", isDefault: true,
+      city: "Eastside", state: "ZZ", zip: "00211", isDefault: true,
     },
   });
   const gl = await prisma.glAccount.create({ data: { name: `40${invSeq}`, description: "Sales" } });
@@ -3100,7 +3100,7 @@ async function invoiceDraft(options: { parts?: number } = {}) {
   const parts: { id: string }[] = [];
   for (let i = 0; i < (options.parts ?? 1); i++) {
     const part = await prisma.part.create({
-      data: { customerId: customer.id, partNumber: `INV-${invSeq}-${i + 1}`, name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" },
+      data: { customerId: customer.id, partNumber: `INV-${invSeq}-${i + 1}`, name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" },
     });
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
     await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Austemper." } });
@@ -3110,11 +3110,11 @@ async function invoiceDraft(options: { parts?: number } = {}) {
     parts.push(part);
   }
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "89499",
-    lines: parts.map((p) => ({ partId: p.id, qty: 10, weight: "210.00" })),
+    customerId: customer.id, poNumber: "61372",
+    lines: parts.map((p) => ({ partId: p.id, qty: 10, weight: "190.00" })),
   }));
   await createShipper({
-    customerId: customer.id, shipDate: "2026-07-29",
+    customerId: customer.id, shipDate: "2026-07-23",
     orders: [{
       orderId: order.id,
       lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -3146,21 +3146,21 @@ function richOverlay(d: InvoicePdfData, sign = 1): InvoicePdfData {
   const $ = (n: number) => sign * n;
   return {
     ...d,
-    poNumber: "PO-89499-A",
-    materialName: "Ductile Iron",
+    poNumber: "PO-61372-A",
+    materialName: "4140 Steel",
     processNames: "Austemper, Temper, Normalize, Stress relieve, Straighten, Shot blast, Inspect and pack for export",
     parts: [
-      { qty: 144, partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "Cast", eachWeight: 21, totalWeight: 3024 },
+      { qty: 168, partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "Cast", eachWeight: 19, totalWeight: 3192 },
       { qty: 50, partNumber: "DEMO-9002-000", partName: "SPRING SEAT", partDescription: "", eachWeight: 3.2, totalWeight: 160 },
       { qty: 12, partNumber: "DEMO-9003-000", partName: "BRACKET", partDescription: "", eachWeight: 1.5, totalWeight: 18 },
     ],
     priceRows: [
-      { description: "Austemper", pricePerLabel: "Each", unitPrice: $(6.51), minimumCharge: $(600), setupCharge: null, sourceQuoteNumber: 1006, amount: $(937.44), partIndex: 0 },
+      { description: "Austemper", pricePerLabel: "Each", unitPrice: $(5.69), minimumCharge: $(500), setupCharge: null, sourceQuoteNumber: 2418, amount: $(955.92), partIndex: 0 },
       { description: "Temper", pricePerLabel: "Each", unitPrice: null, minimumCharge: null, setupCharge: $(75), amount: $(75), partIndex: 0 },
       { description: "Normalize", pricePerLabel: "Pound", unitPrice: $(0.5), minimumCharge: null, setupCharge: null, amount: $(80), partIndex: 1 },
       { description: "Rework", pricePerLabel: "Each", unitPrice: null, minimumCharge: null, setupCharge: null, amount: $(40), partIndex: null },
     ],
-    surchargeRows: [{ description: "EnergySur", amount: $(37.5) }, { description: "FuelSur", amount: $(12) }],
+    surchargeRows: [{ description: "EnergyFee", amount: $(38.24) }, { description: "FuelSur", amount: $(12) }],
     chargeRows: [{ description: "Expedite", amount: $(25) }, { description: "Handling", amount: $(15) }],
     certRow: { description: "Certification", amount: $(20) },
     freightRow: { description: "Freight", amount: $(40) },
@@ -3365,7 +3365,7 @@ describe("seedInvoiceLayout: an invoice or credit draft seeds its canvas from a 
     const layout = await seedInvoiceLayout(invoice.id, config, undefined);
     const { flow } = await invGolden(richOverlay(data), config, layout);
     const text = drawnText(flow);
-    for (const piece of [INV_ATTN, "Quote #1006", "Setup Charge:", "Minimum Charge:", "Rework", "FuelSur", "Handling", "Sales tax", "Freight"]) {
+    for (const piece of [INV_ATTN, "Quote #2418", "Setup Charge:", "Minimum Charge:", "Rework", "FuelSur", "Handling", "Sales tax", "Freight"]) {
       expect(text, piece).toContain(piece);
     }
     // The strokes compared include the column headers' box, the Remit To box and every #589 rule
@@ -3379,7 +3379,7 @@ describe("seedInvoiceLayout: an invoice or credit draft seeds its canvas from a 
     expect(creditData.title).toBe("Credit");
     const creditLayout = await seedInvoiceLayout(credit.id, config, undefined);
     const papers = await invGolden(richOverlay(creditData, -1), config, creditLayout);
-    expect(drawnText(papers.canvas)).toContain("$-937.44");
+    expect(drawnText(papers.canvas)).toContain("$-955.92");
   }, 120_000);
 
   it("each block at its stand-in's least: an invoice of 40 parts seeds every block as tall as a one-part invoice seeds it", async () => {
@@ -3990,7 +3990,7 @@ describe("seedInvoiceLayout's refusals: a template's settings that the canvas ca
     }, 60_000);
 
     it("the width before the fit: a 564 pt header-left logo over a band raised past the blocks is refused in the header sentence, not the canvas one", async () => {
-      await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+      await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
       const { invoice } = await invoiceDraft();
       const config = invCfg();
       config.logo = { placement: "header-left", width: CONTENT_WIDTH };
@@ -4054,7 +4054,7 @@ describe("seedInvoiceLayout's refusals: a template's settings that the canvas ca
     }, 60_000);
 
     it("a large small size over a two-line company address raises the band past the blocks with the page line on, refused in the canvas sentence", async () => {
-      await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+      await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
       const { invoice } = await invoiceDraft();
       const config = invCfg();
       config.pageFooter = true;

@@ -108,14 +108,17 @@ describe("per-user signature image (Task 12)", () => {
   it("rejects bytes that are not the declared PNG (#49)", async () => {
     const userId = await makeUser();
     await expect(asSystem(() => setSignature(userId, Buffer.from("not a png at all"), "image/png")))
-      .rejects.toThrow(/not a valid/i);
+      .rejects.toMatchObject({ status: 400, message: "The uploaded file is not a valid PNG image." });
+    await expect(asSystem(() => setSignature(userId, JPEG_PREFIX, "image/png")))
+      .rejects.toMatchObject({ status: 400, message: "The uploaded file is not a valid PNG image." });
     expect(await getSignature(userId)).toBeNull(); // nothing poisoned the print path
   });
 
   it("rejects PNG bytes declared as JPEG (#49)", async () => {
     const userId = await makeUser();
     await expect(asSystem(() => setSignature(userId, REAL_PNG, "image/jpeg")))
-      .rejects.toThrow(/not a valid/i);
+      .rejects.toMatchObject({ status: 400, message: "The uploaded file is not a valid JPEG image." });
+    expect(await getSignature(userId)).toBeNull();
   });
 
   it("accepts a real JPEG prefix declared as JPEG (#49)", async () => {
@@ -124,12 +127,16 @@ describe("per-user signature image (Task 12)", () => {
     expect((await getSignature(userId))!.mimeType).toBe("image/jpeg");
   });
 
-  it("rejects a MIME type outside the allowlist, naming the allowed types", async () => {
+  // Ruling 17 of the 2026-11-26 screen review, rows T-170 and T-171: the kinds are named as a
+  // person says them, never as MIME types.
+  it("rejects a MIME type outside the allowlist, naming the allowed kinds in words", async () => {
     const userId = await makeUser();
-    const err = await asSystem(() => setSignature(userId, Buffer.from("x"), "image/svg+xml")).catch((e) => e);
-    expect(err).toBeInstanceOf(HttpError);
-    expect((err as HttpError).status).toBe(400);
-    for (const type of SIGNATURE_MIME) expect((err as Error).message).toContain(type);
+    for (const type of ["image/svg+xml", "image/gif", "application/pdf", ""]) {
+      const err = await asSystem(() => setSignature(userId, Buffer.from("x"), type)).catch((e) => e);
+      expect(err, type).toBeInstanceOf(HttpError);
+      expect({ status: (err as HttpError).status, message: (err as HttpError).message }, type)
+        .toEqual({ status: 400, message: "Signature images must be PNG or JPEG." });
+    }
     expect(await getSignature(userId)).toBeNull();
   });
 
@@ -138,7 +145,21 @@ describe("per-user signature image (Task 12)", () => {
     const err = await asSystem(() => setSignature(userId, Buffer.from("x"), "image/bmp")).catch((e) => e);
     expect(err).toBeInstanceOf(HttpError);
     expect((err as HttpError).status).toBe(400);
+    expect((err as HttpError).message).toBe("Signature images must be PNG or JPEG.");
     expect(await getSignature(userId)).toBeNull();
+  });
+
+  it("the route answers the same two sentences", async () => {
+    const admin = await signInWith(["action.manage_users"], "sentence-manager");
+    const userId = await makeUser();
+    const wrongKind = await putSignatureRoute(
+      uploadReq(`http://t/api/admin/users/${userId}/signature`, admin, "sig.gif", "image/gif", new Uint8Array(Buffer.from("GIF89a"))),
+      withParams({ id: userId }));
+    expect([wrongKind.status, await wrongKind.json()]).toEqual([400, { error: "Signature images must be PNG or JPEG." }]);
+    const lied = await putSignatureRoute(
+      uploadReq(`http://t/api/admin/users/${userId}/signature`, admin, "sig.jpg", "image/jpeg", new Uint8Array(REAL_PNG)),
+      withParams({ id: userId }));
+    expect([lied.status, await lied.json()]).toEqual([400, { error: "The uploaded file is not a valid JPEG image." }]);
   });
 
   it("accepts every allowlisted type", async () => {
@@ -258,7 +279,7 @@ describe("per-user signature image (Task 12)", () => {
         uploadReq(base, manager, "sig.svg", "image/svg+xml", new Uint8Array([1, 2, 3])),
         withParams({ id: userId }));
       expect(badType.status).toBe(400);
-      expect((await badType.json()).error).toMatch(/image\/png/);
+      expect((await badType.json()).error).toBe("Signature images must be PNG or JPEG.");
 
       const tooBig = new Uint8Array(SIGNATURE_MAX_BYTES + 1);
       const capped = await putSignatureRoute(

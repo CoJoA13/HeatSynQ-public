@@ -7,6 +7,7 @@ import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { STEP_FIELD_TYPES, type StepFieldType } from "../lib/step-field-constants";
+import { STEP_CODE_CODE, STEP_CODE_NAME, SUGGESTION_NAME_MAX, SUGGESTION_UNIT } from "../lib/step-code-boxes";
 import { suggestionNameKey } from "../lib/suggestion-names";
 import { normalizeUnit } from "../lib/process-document";
 import { TARGET_LABELS } from "../lib/reference-links";
@@ -30,9 +31,10 @@ const FIELD = z.object({
   id: z.string().optional(),
   // The name's own rules (trimmed, not blank, not one the code already has) need the stored rows,
   // so `syncStepFields` applies them, and only to a name the save adds or changes (#406).
-  label: z.string().max(60),
+  // The limits are the ones the admin page states (src/lib/step-code-boxes.ts; ruling 17).
+  label: z.string().max(SUGGESTION_NAME_MAX),
   type: z.enum(STEP_FIELD_TYPES),
-  unit: z.string().max(20).nullable().optional(),
+  unit: z.string().max(SUGGESTION_UNIT.max).nullable().optional(),
   sort: z.number().int().min(0),
 }).strict();
 
@@ -51,13 +53,33 @@ const FIELDS_ARRAY = z.array(FIELD).superRefine((arr, ctx) => {
   });
 });
 
-const CREATE = z.object({
-  code: z.string().min(1).max(30),
-  name: z.string().min(1).max(100),
+// A code's scalar fields as the EDIT paths take them: Code and Name measured as sent, nothing
+// trimmed, as they always were. Their limits are the admin page's (src/lib/step-code-boxes.ts).
+const FIELDS = {
+  code: z.string().min(1).max(STEP_CODE_CODE.max),
+  name: z.string().min(1).max(STEP_CODE_NAME.max),
   defaultInstruction: z.string().max(4000).optional(),
   glAccountId: z.string().nullable().optional(),
   equipmentTag: z.string().max(60).optional(),
+};
+const EDIT = z.object(FIELDS).partial().extend({ active: z.boolean().optional() }).strict();
+
+// Add trims Code and Name before it measures them (owner ruling 3 of 2026-11-27): the trimmed text
+// is what is stored, and a box of spaces alone is refused as a blank one is. Only Add: an edit that
+// trimmed would rewrite a code stored before this ruling the first time a client sent it back.
+const CREATE = z.object({
+  ...FIELDS,
+  code: z.string().trim().min(1).max(STEP_CODE_CODE.max),
+  name: z.string().trim().min(1).max(STEP_CODE_NAME.max),
 }).strict();
+
+/** The `code` of a create request exactly as it was sent, when it is a string, and null otherwise.
+ *  Read beside the parse and never in place of it: it goes to the duplicate lookup alone and never
+ *  to a write. */
+function codeAsSent(input: unknown): string | null {
+  const code = typeof input === "object" && input !== null ? (input as { code?: unknown }).code : undefined;
+  return typeof code === "string" ? code : null;
+}
 
 /** `FIELDS_ARRAY.parse`, but a rejection (e.g. `.strict()`'s unrecognized-key error) becomes an
  *  ordinary `HttpError(400, ...)` instead of a raw `ZodError`. Routes never need this — `handle()`
@@ -92,12 +114,16 @@ export async function listStepCodes(opts?: { includeInactive?: boolean }): Promi
 }
 
 export async function createStepCode(input: z.input<typeof CREATE>): Promise<{ id: string }> {
+  const sent = codeAsSent(input);
   const data = CREATE.parse(input);
 
   // findFirst, NOT findUnique: `code` is unique only among live rows, but the generated client
   // still types it unique, so findUnique would compile and return the soft-deleted row.
+  // The lookup is for the code trimmed, which is what will be stored, AND as it was sent: a code
+  // stored before the trim can carry outer spaces, and typing it as it reads was refused as a
+  // duplicate then and still is. Nothing rewrites that stored code.
   const existing = await prisma.processStepCode.findFirst({
-    where: { code: data.code, deletedAt: null },
+    where: { code: { in: sent === null ? [data.code] : [data.code, sent] }, deletedAt: null },
     select: { id: true },
   });
   if (existing) throw new HttpError(400, "A process step code with that code already exists");
@@ -118,7 +144,7 @@ export async function createStepCode(input: z.input<typeof CREATE>): Promise<{ i
 }
 
 export async function updateStepCode(id: string, input: Partial<z.input<typeof CREATE>> & { active?: boolean }) {
-  const data = CREATE.partial().extend({ active: z.boolean().optional() }).strict().parse(input);
+  const data = EDIT.parse(input);
   // Same Serializable scoping as createStepCode above — see that comment. Clearing glAccountId
   // to null, or a patch that never touches it, needs neither the check nor Serializable.
   const assignsGlAccount = data.glAccountId != null;
@@ -305,7 +331,7 @@ export type StepCodeUpdateInput = Partial<z.input<typeof CREATE>> & { active?: b
  */
 export async function updateStepCodeWithFields(id: string, input: StepCodeUpdateInput): Promise<void> {
   const { fields, ...rest } = input;
-  const data = CREATE.partial().extend({ active: z.boolean().optional() }).strict().parse(rest);
+  const data = EDIT.parse(rest);
   const parsedFields = fields === undefined ? undefined : parseFields(fields);
 
   // Same Serializable scoping as createStepCode above — see that comment. `parsedFields` adds a

@@ -138,7 +138,7 @@ describe("ProcessStepsSection — a superseded revision is read-only", () => {
 describe("ProcessStepsSection — permissions (spec §4 Permissions)", () => {
   it("without processes.edit every editing control is disabled with the reason, and Preview traveler stays enabled", () => {
     const html = render(baselineFor({ revisions: [{ n: 1 }], permissions: VIEWER }));
-    const reason = "Requires processes.edit";
+    const reason = "Requires the Processes edit permission.";
     for (const element of [
       html.match(/Recipe number<input\b[^>]*>/)![0], button(html, "Save recipe"), button(html, "Discard process changes"), button(html, "Save process steps"),
       html.match(/<textarea\b[^>]*>/)![0], byLabel(html, "Insert a step above step 1"), byLabel(html, "Add a parameter to step 1"), byLabel(html, "Move step 1"),
@@ -148,7 +148,7 @@ describe("ProcessStepsSection — permissions (spec §4 Permissions)", () => {
   });
   it("without processes.view the section shows only its frame and the missing permission", () => {
     const html = render(baselineFor({ revisions: [{ n: 1 }] }), { perms: ["parts.view"] });
-    expect(html).toContain("Process steps need processes.view access."); expect(html).toContain("<h2");
+    expect(html).toContain("Process steps require the Processes view permission."); expect(html).toContain("<h2");
     for (const gone of ["Save process steps", "Discard process changes", "Preview traveler", "<table", "Recipe number<input", 'aria-label="Process revision"', "<dialog"]) expect(html, gone).not.toContain(gone);
   });
   it("...and issues no recovery read at all (the read would only 403); an undecided page still reads", () => {
@@ -227,8 +227,8 @@ describe("ProcessStepsSection — Discard (ruling D-2, #309)", () => {
   it("its reason: the row reason first, then a save in flight (it cannot unsend a request), then nothing to discard", () => {
     const title = (env: Record<string, unknown>) => actual<string | undefined>("discardTitle",
       { rowDisabled: false, rowTitle: undefined, pending: false, sectionDirty: true, DISCARD_PENDING_REASON: "pending-reason", ...env });
-    expect(title({ rowDisabled: true, rowTitle: "Requires processes.edit" })).toBe("Requires processes.edit");
-    expect(title({ rowDisabled: true, rowTitle: "Requires processes.edit", pending: true })).toBe("Requires processes.edit");
+    expect(title({ rowDisabled: true, rowTitle: "Requires the Processes edit permission." })).toBe("Requires the Processes edit permission.");
+    expect(title({ rowDisabled: true, rowTitle: "Requires the Processes edit permission.", pending: true })).toBe("Requires the Processes edit permission.");
     expect(title({ pending: true })).toBe("pending-reason");
     expect(title({ pending: true, sectionDirty: false })).toBe("pending-reason");
     expect(title({ sectionDirty: false })).toBe("No unsaved changes");

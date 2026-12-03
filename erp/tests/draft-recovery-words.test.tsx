@@ -22,7 +22,7 @@ const MODES = [
 
 /** The ten sentences, byte for byte as DraftRecoveryNotice.tsx carried them inline before #483. */
 const SENTENCES: Record<EditorMode, string> = {
-  loading: "Checking access to this editor…", editing: "An earlier copy is retained below.",
+  loading: "Loading…", editing: "An earlier copy is retained below.",
   offer: "Unsaved changes are available in this tab. Restore them to continue editing.",
   conflict: "The saved record changed or is read-only. Review your retained copy before starting fresh.",
   "blocked-two-copies": "Two copies are retained. Dismiss one before starting another copy. Editing is paused.",
@@ -39,7 +39,7 @@ describe("the notice's sentences, stated once", () => {
   });
 
   it("(b) the three modes with no draft to show are built from the four constants", () => {
-    expect(CHECKING_ACCESS).toBe("Checking access to this editor…");
+    expect(CHECKING_ACCESS).toBe("Loading…");
     expect(EDITOR_UNAVAILABLE).toBe("This editor is unavailable.");
     expect(EDITOR_NOT_LOADED).toBe("This editor could not be loaded.");
     expect(RETAINED_VALUES_HIDDEN).toBe("Retained values are hidden until access is confirmed.");

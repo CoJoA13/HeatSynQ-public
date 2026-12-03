@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { login } from "../lib/auth.mjs";
 import { rolePermissions, setRolePermissions } from "../lib/roles.mjs";
 import { createOrderViaUi, hubSection } from "../lib/orders.mjs";
-import { assertNeverVisible, waitForValue, fillReliable, waitForProcessSaveSettled } from "../lib/ui.mjs";
+import { assertNeverVisible, fillReliable, waitForProcessSaveSettled, waitForTitle, waitForValue } from "../lib/ui.mjs";
 import { newProcessStep, saveProcessViaApi } from "../lib/process-document.mjs";
 import { routeRequests } from "../route-keep-alive.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
@@ -289,7 +289,8 @@ export async function run(page, shot, ctx) {
     await openRecordTab(page, "Process recipe");
     await waitForValue(page.getByLabel("Recipe number", { exact: true }), "EMPTY-PENDING");
     assert.equal(await page.getByLabel("Recipe number", { exact: true }).isDisabled(), true);
-    assert.equal(await page.getByRole("button", { name: "Save recipe", exact: true }).getAttribute("title"), "Requires processes.edit");
+    // Ruling 13: Loading… until the permission read lands, then the denial.
+    await waitForTitle(page.getByRole("button", { name: "Save recipe", exact: true }), "Requires the Processes edit permission.", "Save recipe names the missing permission");
     await shot("restricted-process-reader");
     await login(page, ctx.baseURL, f.adminUsername, f.adminPassword);
     // Armed before the write: a narrowing whose answer is lost may still have committed (#321).

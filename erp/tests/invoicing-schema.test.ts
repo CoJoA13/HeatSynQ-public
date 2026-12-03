@@ -18,7 +18,7 @@ async function fixture() {
   });
   const order = await prisma.order.create({
     data: {
-      orderNumber: 92026,
+      orderNumber: 58104,
       customerId: customer.id,
       receivedDate: new Date("2026-08-01"),
       requestDate: new Date("2026-08-05"),
@@ -149,7 +149,7 @@ describe("pricing and invoicing schema", () => {
     expect(back?.status).toBe("DRAFT");
     expect(back?.creditNumber).toBeNull();
     expect(back?.customer.code).toBe("AC");
-    expect(back?.order.orderNumber).toBe(92026);
+    expect(back?.order.orderNumber).toBe(58104);
     expect(Number(back?.taxRate)).toBe(0.065);
     expect(Number(back?.total)).toBe(553);
     expect(Number(back?.certTotal)).toBe(0); // defaults to 0, never null
@@ -209,7 +209,7 @@ describe("pricing and invoicing schema", () => {
     const { order, customer } = await fixture();
     const other = await prisma.order.create({
       data: {
-        orderNumber: 72027, customerId: customer.id,
+        orderNumber: 58107, customerId: customer.id,
         receivedDate: new Date("2026-08-01"), requestDate: new Date("2026-08-05"),
       },
     });

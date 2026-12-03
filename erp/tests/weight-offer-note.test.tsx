@@ -62,11 +62,11 @@ describe("WeightOfferNote", () => {
   });
 
   it("the caller disables the control, and the caller's title says why", () => {
-    const button = control(markup({ disabled: true, title: "Requires orders.edit" }));
+    const button = control(markup({ disabled: true, title: "Requires the Orders edit permission." }));
     expect(button).toContain(' disabled=""');
-    expect(button).toContain('title="Requires orders.edit"');
+    expect(button).toContain('title="Requires the Orders edit permission."');
     // The caller's reason is a title only: nothing is added to the line.
-    expect(texts(markup({ disabled: true, title: "Requires orders.edit" }))).toEqual(["32 × 1.5000 lb = 48.00 lb", "Use 48.00 lb"]);
+    expect(texts(markup({ disabled: true, title: "Requires the Orders edit permission." }))).toEqual(["32 × 1.5000 lb = 48.00 lb", "Use 48.00 lb"]);
   });
 
   it("an enabled control carries the caller's title too", () => {
@@ -87,9 +87,9 @@ describe("WeightOfferNote", () => {
 
   it("a blocked control's title is the same sentence, in place of the caller's", () => {
     expect(control(markup({ offer: BLOCKED }))).toContain('title="Below the 95.00 lb already shipped"');
-    const both = control(markup({ offer: BLOCKED, disabled: true, title: "Requires orders.edit" }));
+    const both = control(markup({ offer: BLOCKED, disabled: true, title: "Requires the Orders edit permission." }));
     expect(both).toContain('title="Below the 95.00 lb already shipped"');
-    expect(both).not.toContain("Requires orders.edit");
+    expect(both).not.toContain("Requires the Orders edit permission.");
   });
 
   it("the word Save never appears: the control is not a save button", () => {
@@ -102,7 +102,7 @@ describe("WeightOfferNote", () => {
 
   it("no element's whole text is Restore", () => {
     // Flows count and click the draft recovery notice by the exact name Restore.
-    for (const html of [markup(), markup({ offer: BLOCKED }), markup({ disabled: true, title: "Requires orders.edit" })]) {
+    for (const html of [markup(), markup({ offer: BLOCKED }), markup({ disabled: true, title: "Requires the Orders edit permission." })]) {
       expect(texts(html).map((text) => text.trim())).not.toContain("Restore");
     }
   });

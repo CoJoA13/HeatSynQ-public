@@ -11,6 +11,12 @@ import { formatDateTime } from "@/lib/format";
 // after); Add order/Remove order/Void are non-optimistic (apply only the server's own fresh
 // response); the three grids per panel keep only what the user actually edited/added/removed,
 // composed with server state at render (`useBulkGrid`, src/lib/bulk-grid.ts).
+//
+// The header's six text boxes (Route, Comments, Freight class, Freight description, Pro number,
+// SCAC) keep a text that is too long (ruling 17, PR 7a; src/lib/held-texts.ts; `holds` and
+// `headerHold` below): nothing is sent, the box reads Not saved with its sentence under it, and
+// `shipper` goes on holding the stored value until the text is shortened and saved, typed back to
+// the stored value, or restored. A box so marked is unsaved work, and closes every print here.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,12 +31,21 @@ import { drainOtherKeys, makeWriteSignals, reReadAfter } from "@/lib/drain-queue
 import { useEditGuard } from "@/lib/use-edit-guard";
 import { HistoryPanel, invalidateHistory } from "@/components/HistoryPanel";
 import { DangerButton } from "@/components/DangerButton";
+import { RefusalText } from "@/components/RefusalText";
 import { FREIGHT_TERMS, FREIGHT_TERMS_LABELS, type FreightTermsValue } from "@/lib/cert-constants";
 import { decimalRefusal } from "@/lib/decimal-entry";
-import { FREIGHT_AMOUNT } from "@/lib/shipment-boxes";
+import {
+  CREDIT_HOLD_OVERRIDE_REASON, FREIGHT_AMOUNT, PACKAGE_COUNT, REVERSE_REASON, SHIPMENT_HEADER_TEXTS, shipDateRefusal,
+  type ShipmentHeaderText,
+} from "@/lib/shipment-boxes";
+import { heldBoxAttributes, heldBoxes, heldFocus, heldSentenceId, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { anyHeld, heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { textRefusal } from "@/lib/text-entry";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 import { ShipmentOrderPanel } from "./ShipmentOrderPanel";
 import { ShipmentTotalsTable } from "@/components/ShipmentTotalsTable";
-import { NO_REPORTS, savedShipmentTotalsInput, shipmentTotals, withReport, type ShipmentReports, type TotalsReport } from "@/lib/shipment-totals";
+import { NO_REPORTS, PIECES_SHIPPED, savedShipmentTotalsInput, shipmentPieces, shipmentTotals, withReport, type ShipmentReports, type TotalsReport } from "@/lib/shipment-totals";
 import { askDiscard, captureDiscardNavigation, useUnsavedPresent } from "@/lib/use-unsaved-section";
 import { askConfirm, askReason } from "@/lib/modal";
 import { PageHeader } from "@/components/PageHeader";
@@ -40,7 +55,8 @@ import { AtAGlance } from "@/components/AtAGlance";
 import { SHIPMENT_TAB_LABEL, shipmentTabs } from "@/lib/shipment-tabs";
 import { shipmentOrderScope, unsavedPresentInScope } from "@/lib/unsaved-guard";
 import {
-  addOrderOptionLabel, addOrderSelect, invoiceNotice, reasonRequiredGate, removeOrderFacts, shipmentFreightGate, shipmentLinesGate,
+  SHIPMENT_PRINT_UNSAVED_TITLE, addOrderOptionLabel, addOrderSelect, invoiceNotice, reasonRequiredGate, removeOrderFacts,
+  shipmentFreightGate, shipmentLinesGate,
   type AddableState,
 } from "@/lib/shipment-gates";
 import type { InvoicedOrder } from "@/lib/invoice-freeze";
@@ -50,6 +66,8 @@ import { addOrderButtonTitle } from "@/lib/waiting-titles";
 import { ListStatus, PageStatus } from "@/components/PageStatus";
 import { useStoredDocuments } from "@/lib/use-stored-documents";
 import { SavedMark } from "@/components/SavedMark";
+import { dateBoxes, dateFocus, useDateEdits } from "@/lib/date-boxes";
+import { HeldLine } from "@/components/HeldMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import {
   BUTTON_NEUTRAL, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE,
@@ -57,6 +75,10 @@ import {
 import { Combobox } from "@/components/Combobox";
 import { labelledOptions } from "@/lib/menu-options";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRowOnceKnown, newRowKey } from "@/lib/focus-new-row";
+import { permissionPhrase } from "@/lib/permission-words";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/shippers.ts's exported row shapes — not imported from
@@ -215,7 +237,7 @@ function pairLocked(g: Gate, freeze: string | null): Gate {
  * ORDER on the shipment, and the below-zero ledger guard — so they stay the server's to report
  * through the error banner rather than becoming a guessed-at disabled title.
  */
-export function reverseGate(perms: string[] | undefined, shipper: ShipperDetail): Gate {
+export function reverseGate(perms: HeldPermissions, shipper: ShipperDetail): Gate {
   if (shipper.deletedAt !== null) {
     return { allowed: false, disabled: true, title: "Shipment is voided" };
   }
@@ -279,7 +301,7 @@ function ShipmentDocumentsList({ shipperId, viewGate, refresh, orders }: {
   // sentence before then, and a read that lands clears an earlier failure.
   const { docs, error: err, status } = useStoredDocuments<StoredDoc>(`/api/shippers/${shipperId}/documents`, viewGate.allowed, refresh);
 
-  if (status !== "rows") return <ListStatus status={status} denied={viewGate.title} error={err} empty="Nothing printed yet." />;
+  if (status !== "rows") return <ListStatus status={status} gate={viewGate} error={err} empty="Nothing printed yet." />;
   return <ShipmentDocumentsTable docs={docs} orders={orders} />;
 }
 
@@ -333,6 +355,9 @@ export function ShipmentDetail({ id }: { id: string }) {
   }, [id]);
 
   const [shipper, setShipper] = useState<ShipperDetail | null>(null);
+  // The orders as the newest render drew them, for Add order's cursor (ruling 3).
+  const ordersNow = useRef<readonly { id: string }[]>([]);
+  useEffect(() => { ordersNow.current = shipper?.orders ?? []; });
   const [warnings, setWarnings] = useState<string[]>([]);
   // R-Q2 (#472): which orders printed paper pins, as the shipment answers this page adopts
   // reported it. It only grows: a stored document is never deleted and its coverage is never
@@ -408,6 +433,17 @@ export function ShipmentDetail({ id }: { id: string }) {
   // notes-clobber trio, of which CertDetail.tsx and customers/[id]/page.tsx carry the same shape).
   const editGuard = useEditGuard();
   const savedMarks = useSavedMarks();
+  // The page's record of whether the Ship date box has the cursor (src/lib/date-boxes.ts).
+  const dateEdits = useDateEdits();
+  // The texts the six header text boxes hold over the shipment (ruling 17, PR 7a;
+  // src/lib/held-texts.ts): a text past its box's limit is kept here, by the field it would have
+  // PATCHed, and drawn over `shipper`, which goes on holding the stored value. Nothing prunes it
+  // here, and nothing needs to: a held text must never outlive the mark that registers it
+  // (held-texts.ts), and on this page the six boxes and their marks are drawn for as long as the
+  // shipment is (every tab's panel stays mounted, and a voided or frozen shipment makes a box
+  // read-only without taking it or its Restore away), while page.tsx's `key={id}` remounts the
+  // page, with a new store, for another shipment.
+  const holds = useHeldTexts();
   // The server's last adopted Package count (#653), noted beside each `applyPayload` adoption and
   // read in `commitPackageCount`'s handler when it refuses a value: the guard's `atFocus` is the
   // box's TEXT, which for a null count is the container sum, and restoring that would turn a
@@ -549,7 +585,7 @@ export function ShipmentDetail({ id }: { id: string }) {
   const held = shipper?.customerCreditHold ?? false;
   const extendGate: Gate = held && editGate.allowed && !overrideGate.allowed
     ? { allowed: false, disabled: true,
-        title: `${shipper?.customerCode} · ${shipper?.customerName} is on credit hold — adding orders or changing lines requires the override_credit_hold action` }
+        title: `${shipper?.customerCode} · ${shipper?.customerName} is on credit hold — adding orders or changing lines requires ${permissionPhrase(["action.override_credit_hold"])}.` }
     : editGate;
   // #472: a finalized invoice on any order of this shipment freezes its lines, added orders and
   // billed freight (`replaceShipperLines`, `addOrderToShipper`, and `updateShipper` for the two
@@ -603,11 +639,20 @@ export function ShipmentDetail({ id }: { id: string }) {
   // operator could permanently file a packing list or bill of lading carrying the pre-edit
   // quantities, containers or serials while the screen shows the edited ones. Same refusal as the
   // invoice and the certification: a discarded edit can be retyped, filed paper cannot be unfiled.
+  // A header box marked Not saved (ruling 17, PR 7a; the owner's answer 10) is unsaved work on the
+  // same registry, read here with no exclusion list, so it closes the same prints. The Route
+  // prints on the shipping ticket, and the freight class, the freight description, the pro number
+  // and the SCAC on the bill of lading (src/server/pdf/shipping-ticket.ts, src/server/pdf/bol.ts),
+  // so the paper would carry the stored value under a box showing another. Comments is on neither
+  // paper and closes them all the same: the answer is that a held text closes the prints on its
+  // page, whichever box holds it. The title is true of a grid and of a box alike
+  // (`SHIPMENT_PRINT_UNSAVED_TITLE`, shipment-gates.ts, stated once): this one gate is what the
+  // ticket, the certifications box, the bill of lading and each order panel's own ticket read.
   const unsavedGrids = useUnsavedPresent();
   const printGate: Gate = voided
     ? { allowed: false, disabled: true, title: "Shipment is voided — stored prints stay available" }
     : unsavedGrids
-      ? { allowed: false, disabled: true, title: "Save the grid changes first — a print archives what the server holds" }
+      ? { allowed: false, disabled: true, title: SHIPMENT_PRINT_UNSAVED_TITLE }
       : docsGate;
   // The cert checkbox (§3.14) needs certs.view on top: the archived paper is certs-area paper
   // (the route enforces the same pair), so the §5.16 tooltip names the missing permission and the
@@ -692,11 +737,27 @@ export function ShipmentDetail({ id }: { id: string }) {
     }
   }, [id]);
 
+  // The prints' own question, asked again AT THE CLICK (the review of PR 7a). `printGate`'s
+  // `disabled` reaches a print control a few steps after a header box is held: the blur's commit
+  // writes the hold store, a render draws the mark, the mark's effect registers the box, and only
+  // the render after that closes the controls. A press on a print straight from a box whose text is
+  // too long takes the cursor out of the box at pointer-down, so the blur's commit has run, and the
+  // store holds the text, before the click is delivered; nothing in this file promises the rest
+  // has. So both print handlers ask the store itself, as it stands (`holds.store.get()`, never the
+  // render's copy), and the render's unsaved answer beside it, and refuse in the controls' own
+  // title sentence, by Print where every print reports, before a tab is opened or anything is
+  // sent. Every print control of the page and of each order panel calls one of the two.
+  const printRefusedAtClick = useCallback((): boolean => {
+    if (!anyHeld(holds.store.get()) && !unsavedGrids) return false;
+    setPrintError(SHIPMENT_PRINT_UNSAVED_TITLE);
+    return true;
+  }, [holds.store, unsavedGrids]);
   const printTicket = useCallback((orderId: string | undefined, certWanted: boolean) => {
+    if (printRefusedAtClick()) return Promise.resolve();
     const query = `doc=ticket${orderId === undefined ? "" : `&order=${orderId}`}${certWanted ? "&cert=1" : ""}`;
     return printDoc(query, "ticket");
-  }, [printDoc]);
-  const printBol = useCallback(() => printDoc("doc=bol", "bill of lading"), [printDoc]);
+  }, [printDoc, printRefusedAtClick]);
+  const printBol = useCallback(() => (printRefusedAtClick() ? Promise.resolve() : printDoc("doc=bol", "bill of lading")), [printDoc, printRefusedAtClick]);
 
   const customerId = shipper?.customerId;
 
@@ -843,9 +904,87 @@ export function ShipmentDetail({ id }: { id: string }) {
     });
   }
 
+  // The Ship date saves when the box is LEFT or on Enter, as every other one-line box here does, and
+  // no longer on each change (the owner's answer 1 of 2026-11-29; the order hub's `commitDate`
+  // says what saving on each change did to a date typed with the keyboard). It is a guard box:
+  // typing writes what the box reports into `shipper` through `patchDraft`, an empty value
+  // included, and sends nothing; the box registers its focus with the guard; and this is its
+  // commit, called on blur and on Enter with the box's value and the last date the box was given,
+  // and only for a value the box was not given. A date picked
+  // from the calendar is saved the same way, when the box is left or on Enter.
+  //
+  // A Ship date left empty, an incomplete one included (the box reports it as empty), is refused
+  // here, in New shipment's own sentence (ruling 17, row T19; `shipDateRefusal`, shipment-boxes.ts),
+  // in the page's banner, where this box's refusal already went. Nothing is sent: `patchHeader`,
+  // its queue, the write `applyMutation` registers (#573) and its rollback read never run. The
+  // shipment is written back to the date the box was given, and the commit answers `false` (the
+  // guard's Enter contract). A date the box does hold is saved by `patchHeader`, unedited.
+  function commitShipDate(value: string, atFocus: string): void | false {
+    const refusal = shipDateRefusal(value);
+    if (refusal !== null) {
+      setError(refusal);
+      patchDraft({ shipDate: atFocus });
+      return false;
+    }
+    void patchHeader({ shipDate: value });
+  }
+  // The box's focus, blur and Enter are the guard's, through src/lib/date-boxes.ts (the order hub's
+  // `dateWiring` says what that adds for a date box). A half-typed or impossible Ship date reads as
+  // empty, so `commitShipDate` refuses it as it refuses an emptied one; a blur that leaves the
+  // cursor in the box while the date is half-typed (the window losing focus) commits nothing, and
+  // the edit goes on. Asked for by each handler as it runs, never built in the render.
+  // `noteDateFocus` is the one piece a render builds, from the half that reaches no save.
+  const dateFocusWiring = { guard: editGuard, edits: dateEdits };
+  const dateWiring = () => dateBoxes<"shipDate">({
+    guard: editGuard, edits: dateEdits, active: () => document.activeElement,
+    commit: (_field, value, atFocus) => commitShipDate(value, atFocus),
+  });
+  const noteDateFocus = dateFocus<"shipDate">(dateFocusWiring);
+  function onBlurDate(e: React.FocusEvent<HTMLInputElement>, field: "shipDate") { dateWiring().onBlur(e, field); }
+  function onEnterDate(e: React.KeyboardEvent<HTMLInputElement>, field: "shipDate") { dateWiring().onEnter(e, field); }
+
   // Blur-save guard and focused-field tracking are both `editGuard`'s (use-edit-guard.ts): the
   // no-op guard is unchanged, and the focus handler now also names which header field is under
   // the cursor so `merge` above can preserve it.
+  //
+  // The six text boxes commit through the hold (ruling 17, PR 7a; src/lib/held-boxes.ts says how a
+  // held box sits over the guard; the order hub's `headerHold` is the same wiring). A text that
+  // fits is saved by `patchHeader`, as it always was, and every refusal of such a text is
+  // `patchHeader`'s own. A text past its box's limit is refused here, before anything is sent: it
+  // is kept in `holds`, `shipper` is written back to the stored value through `patchDraft`, and the
+  // box reads Not saved with its sentence under it until the text is shortened and saved, typed
+  // back to the stored value, or restored. No shipment schema trims these six, so each is measured
+  // as typed. The Ship date, Freight amount and Package count are not texts with a limit: they keep
+  // their own commits (above and below) and go back to the stored value, as before.
+  //
+  // `headerHold` is the two commits, a blur and Enter, and is asked for by each as it runs, never
+  // built in the render: what it closes over, the shipment as this render holds it and this
+  // render's `patchHeader` (which reaches refs), is what a handler of this render should see.
+  // `noteFocus` is the one piece a render builds (`onFocus={noteFocus("route")}`), from the half of
+  // the same wiring that reaches no save. Typing (`typeHeld`) and Restore (`restoreHeld`) are
+  // handed the store alone: neither can send.
+  const heldHeader = {
+    store: holds.store,
+    stored: (key: ShipmentHeaderText) => shipper?.[key] ?? "",
+    focus: (key: ShipmentHeaderText) => editGuard.onFocusField(key),
+  };
+  const headerHold = () => heldBoxes<ShipmentHeaderText>({
+    ...heldHeader,
+    guard: editGuard,
+    box: (key) => SHIPMENT_HEADER_TEXTS[key].box,
+    putBack: (key, stored) => patchDraft({ [key]: stored }),
+    save: (key, text) => void patchHeader({ [key]: text }),
+  });
+  const noteFocus = heldFocus<ShipmentHeaderText>(heldHeader);
+  function onBlurSave(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>, key: ShipmentHeaderText) {
+    headerHold().onBlur(e, key);
+  }
+  // Enter commits a single-line box as its blur does, the cursor kept in it (owner ruling R7): the
+  // same commit, through the guard. An Enter the hold refuses keeps the cursor in the box too,
+  // over the held text.
+  function onEnterSave(e: React.KeyboardEvent<HTMLInputElement>, key: ShipmentHeaderText) {
+    headerHold().onEnter(e, key);
+  }
   // A Freight amount the one rule refuses goes back to the figure the box was given (`atFocus`,
   // the guard's newest snapshot: the stored figure) and is named in the banner; nothing is sent,
   // so `patchHeader`'s optimistic write and its rollback read never run (owner answer 4). A blank
@@ -874,10 +1013,11 @@ export function ShipmentDetail({ id }: { id: string }) {
       return shipper ? String(containerSumOf(shipper.orders)) : "";
     }
     const n = Number(trimmed);
-    if (!Number.isInteger(n) || n < 0) {
+    // The box's own sentence, with both of the column's bounds (ruling 17, T24).
+    if (!Number.isInteger(n) || n < PACKAGE_COUNT.min || n > PACKAGE_COUNT.max) {
       const stored = storedPackageCount.current;
       setShipper((cur) => (cur ? { ...cur, packageCount: stored } : cur));
-      setError("Package count must be a whole number of at least 0.");
+      setError(wholeNumberSentence(PACKAGE_COUNT));
       return false; // the box is back on a value it was given (the guard's Enter contract)
     }
     void patchHeader({ packageCount: n });
@@ -888,15 +1028,25 @@ export function ShipmentDetail({ id }: { id: string }) {
 
   async function addOrder() {
     if (!addOrderChoice) return;
+    // The override reason this add carries: trimmed, and only for a held customer and an actor
+    // who may override. One over the server's limit is refused here, before anything is sent, in
+    // this control's own slot, the page banner (ruling 17; the owner's answer of 2026-11-27). It
+    // is measured as it is sent. The picked order and the typed reason stay as they are.
+    const reason = held && overrideGate.allowed ? creditHoldReason.trim() : "";
+    const reasonRefusal = textRefusal(reason, CREDIT_HOLD_OVERRIDE_REASON);
+    if (reasonRefusal !== null) { setError(reasonRefusal); return; }
     setAddingOrder(true);
+    const before = ordersNow.current.map((o) => o.id);
     try {
       await applyMutation(() => api<ShipperMutationResult>(
         `/api/shippers/${id}/orders`, { method: "POST", body: JSON.stringify({
           orderId: addOrderChoice,
-          ...(held && overrideGate.allowed && creditHoldReason.trim() ? { creditHoldReason: creditHoldReason.trim() } : {}),
+          ...(reason ? { creditHoldReason: reason } : {}),
         }) }));
       setAddOrderChoice("");
       setError(null);
+      // Ruling 3: the cursor goes to the new order's panel, its first box.
+      focusAddedRowOnceKnown(() => newRowKey(before, ordersNow.current.map((o) => o.id)));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -1020,7 +1170,7 @@ export function ShipmentDetail({ id }: { id: string }) {
     // The discard question and the reason through the modal (ruling 5; PR 4): each answer lands
     // a tick later, so the request is proved its own again after each, and a departure meanwhile
     // cancels the attempt. The blank-reason sentence is the server's own (`reverseShipper`), so
-    // the two cannot drift.
+    // the two cannot drift; the too-long one reads the limit the server's schema reads.
     if (!(await askDiscard())) { attempt.cancel(); return; }
     if (!ownRequest()) { attempt.cancel(); return; }
     const reason = await askReason({
@@ -1031,6 +1181,9 @@ export function ShipmentDetail({ id }: { id: string }) {
         "then freeze as a pair until the reversal is voided, and each keeps its own packing-list " +
         "number forever.",
       verb: "reversing", blankRefusal: "A reason is required to reverse a shipment.",
+      // The reason is sent as typed and the server measures it so (ruling 17, T30): one over its
+      // limit is refused here, in the dialog, which stays open on the sentence.
+      refusal: (typed) => textRefusal(typed, REVERSE_REASON),
     });
     if (reason === null) { attempt.cancel(); return; } // cancelled
     if (!ownRequest()) { attempt.cancel(); return; } // left meanwhile
@@ -1098,12 +1251,16 @@ export function ShipmentDetail({ id }: { id: string }) {
   // Every totals table of the page from one call, so an order's table and the shipment's cannot
   // disagree. `totals.orders[i]` is the table of `shipper.orders[i]`: the panels below are drawn
   // from the same list, in the same order.
-  const totals = shipmentTotals(savedShipmentTotalsInput(shipper.orders, reports));
+  const totalsInput = savedShipmentTotalsInput(shipper.orders, reports);
+  const totals = shipmentTotals(totalsInput);
   const containerSum = containerSumOf(shipper.orders);
   const packageCountDisplay = shipper.packageCount === null ? String(containerSum) : String(shipper.packageCount);
   // The Ship-to select's own option and the "Ships to:" line (#484), decided in the leaf.
   const shipTo = shipToChoice({ listed: addresses, setId: shipper.shipToAddressId, answered: shipToAddress });
   const notice = invoiceNotice(shipper);
+  // What each of the six header text boxes shows: its held text, else the stored value. (The order
+  // hub calls its own `shown`; here that name is the print pipeline's flag, in `printDoc`.)
+  const boxShows = (key: ShipmentHeaderText) => shownText(holds.held, key, shipper[key]);
 
   return (
     <div className="min-w-0 p-3 sm:p-6">
@@ -1149,8 +1306,11 @@ export function ShipmentDetail({ id }: { id: string }) {
           </DangerButton>
         </div>} />
 
+      {/* The banner draws through `RefusalText`: Add order's credit-hold refusal shows the
+          customer's record as a link, as New shipment's banner shows it (R5); every other
+          sentence is drawn as it is. */}
       {(error ?? permsError) && (
-        <p className={`${NOTICE.refusal} mb-3`}>{error ?? permsError}</p>
+        <p className={`${NOTICE.refusal} mb-3`}><RefusalText message={error ?? permsError ?? ""} /></p>
       )}
       {initialLoadError && (
         <p className={`${NOTICE.refusal} mb-3`}>{initialLoadError}</p>
@@ -1209,7 +1369,7 @@ export function ShipmentDetail({ id }: { id: string }) {
           <Combobox value={addOrderChoice} onSelect={(v) => setAddOrderChoice(v)}
                     options={addableOrders.map((o) => ({ value: o.id, label: addOrderOptionLabel(o) }))}
                     placeholder={addSelect.placeholder} disabled={addSelect.disabled} title={addSelect.title}
-                    ariaLabel="Add order" className="w-64" />
+                    ariaLabel="Add order" className="w-64" onEnter={(e) => addRowEnter(e, reasonGate.disabled || !addOrderChoice || addingOrder, () => void addOrder())} />
           <button onClick={() => void addOrder()}
                   disabled={reasonGate.disabled || !addOrderChoice || addingOrder}
                   title={addOrderButtonTitle({ gate: reasonGate, listOffers: !addSelect.disabled, choice: addOrderChoice })}
@@ -1218,7 +1378,7 @@ export function ShipmentDetail({ id }: { id: string }) {
           </button>
           {held && overrideGate.allowed && !voided && (
             <input value={creditHoldReason} onChange={(e) => setCreditHoldReason(e.target.value)}
-                   aria-label="Credit hold override reason"
+                   aria-label="Credit hold override reason" onKeyDown={(e) => addRowEnter(e, reasonGate.disabled || !addOrderChoice || addingOrder, () => void addOrder())}
                    placeholder={`${shipper?.customerCode} is on credit hold — override reason (required)`}
                    className={`${INPUT_COMPACT} min-w-72`} />
           )}
@@ -1283,10 +1443,14 @@ export function ShipmentDetail({ id }: { id: string }) {
                 then shows to a holder too, beside the red banner. */}
             {!customersGate.allowed && (<span className="mt-1 block text-xs text-ink-500">{customersGate.title}</span>)}
           </div>
+          {/* Saved when the box is left or on Enter, never on a change (`commitShipDate`). The
+              label holds the box's Saved mark, so the box names itself. */}
           <label className="block">
-            Ship date
-            <input type="date" value={shipper.shipDate} disabled={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => void patchHeader({ shipDate: e.target.value })}
+            Ship date<SavedMark label="Ship date" show={savedMarks.shows("shipDate", shipper.shipDate)} />
+            <input type="date" aria-label="Ship date" value={shipper.shipDate} onFocus={noteDateFocus("shipDate")} disabled={!editGate.allowed} title={editGate.title}
+                   onChange={(e) => patchDraft({ shipDate: e.target.value })}
+                   onBlur={(e) => onBlurDate(e, "shipDate")}
+                   onKeyDown={(e) => onEnterDate(e, "shipDate")}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           <label className="block">
@@ -1301,21 +1465,38 @@ export function ShipmentDetail({ id }: { id: string }) {
               {inMenuOrder(carriers, (r) => r.name).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-          <label className="block">
-            Route<SavedMark label="Route" show={savedMarks.shows("route", shipper.route)} />
-            <input aria-label="Route" value={shipper.route} onFocus={editGuard.onFocusField("route")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ route: e.target.value })}
-                   onBlur={(e) => editGuard.onBlurSave(e, (route) => void patchHeader({ route }))}
-                     onKeyDown={(e) => editGuard.onEnterCommit(e, (route) => void patchHeader({ route }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="col-span-2 block md:col-span-3">
-            Comments
-            <textarea value={shipper.comments} rows={2} onFocus={editGuard.onFocusField("comments")} readOnly={!editGate.allowed} title={editGate.title}
-                      onChange={(e) => patchDraft({ comments: e.target.value })}
-                      onBlur={(e) => editGuard.onBlurSave(e, (comments) => void patchHeader({ comments }))}
-                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
+          {/* Route and Comments here, and Freight class, Freight description, Pro number and SCAC
+              below: each box's mark, Restore and sentence sit after its <label>, never inside it
+              (HeldLine says why), so the <div> around the two is the grid's item and carries the
+              span the label carried. The line takes no gate: a box that became read-only while it
+              held a text (the shipment voided or frozen elsewhere) keeps its Restore. The Saved
+              mark reads the text the box shows and is never drawn for a held box
+              (`savedUnlessHeld`), so no box reads Saved and Not saved together. */}
+          <div>
+            <label className="block">
+              Route<SavedMark label="Route" show={savedUnlessHeld(holds.held, "route", savedMarks.shows("route", boxShows("route")))} />
+              <input aria-label="Route" value={boxShows("route")} onFocus={noteFocus("route")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "route", e.target.value)) patchDraft({ route: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "route")}
+                     onKeyDown={(e) => onEnterSave(e, "route")}
+                     {...heldBoxAttributes(holds.held, "route")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("route")} label={SHIPMENT_HEADER_TEXTS.route.label} sentence={heldSentence(holds.held, "route", SHIPMENT_HEADER_TEXTS.route.box)}
+                      onRestore={() => restoreHeld(holds.store, "route")} />
+          </div>
+          <div className="col-span-2 md:col-span-3">
+            <label className="block">
+              Comments
+              <textarea value={boxShows("comments")} rows={2} onFocus={noteFocus("comments")} readOnly={!editGate.allowed} title={editGate.title}
+                        onChange={(e) => { if (!typeHeld(holds.store, "comments", e.target.value)) patchDraft({ comments: e.target.value }); }}
+                        onBlur={(e) => onBlurSave(e, "comments")}
+                        {...heldBoxAttributes(holds.held, "comments")}
+                        className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("comments")} label={SHIPMENT_HEADER_TEXTS.comments.label} sentence={heldSentence(holds.held, "comments", SHIPMENT_HEADER_TEXTS.comments.box)}
+                      onRestore={() => restoreHeld(holds.store, "comments")} />
+          </div>
         </div>
 
         <div className="mt-4 border-t pt-3">
@@ -1343,22 +1524,32 @@ export function ShipmentDetail({ id }: { id: string }) {
                 {FREIGHT_TERMS.map((t) => <option key={t} value={t}>{FREIGHT_TERMS_LABELS[t]}</option>)}
               </select>
             </label>
-            <label className="block">
-              Freight class<SavedMark label="Freight class" show={savedMarks.shows("freightClass", shipper.freightClass)} />
-              <input aria-label="Freight class" value={shipper.freightClass} onFocus={editGuard.onFocusField("freightClass")} readOnly={!editGate.allowed} title={editGate.title}
-                     onChange={(e) => patchDraft({ freightClass: e.target.value })}
-                     onBlur={(e) => editGuard.onBlurSave(e, (freightClass) => void patchHeader({ freightClass }))}
-                     onKeyDown={(e) => editGuard.onEnterCommit(e, (freightClass) => void patchHeader({ freightClass }))}
-                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-            </label>
-            <label className="col-span-2 block">
-              Freight description<SavedMark label="Freight description" show={savedMarks.shows("freightDescription", shipper.freightDescription)} />
-              <input aria-label="Freight description" value={shipper.freightDescription} onFocus={editGuard.onFocusField("freightDescription")} readOnly={!editGate.allowed} title={editGate.title}
-                     onChange={(e) => patchDraft({ freightDescription: e.target.value })}
-                     onBlur={(e) => editGuard.onBlurSave(e, (freightDescription) => void patchHeader({ freightDescription }))}
-                     onKeyDown={(e) => editGuard.onEnterCommit(e, (freightDescription) => void patchHeader({ freightDescription }))}
-                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-            </label>
+            <div>
+              <label className="block">
+                Freight class<SavedMark label="Freight class" show={savedUnlessHeld(holds.held, "freightClass", savedMarks.shows("freightClass", boxShows("freightClass")))} />
+                <input aria-label="Freight class" value={boxShows("freightClass")} onFocus={noteFocus("freightClass")} readOnly={!editGate.allowed} title={editGate.title}
+                       onChange={(e) => { if (!typeHeld(holds.store, "freightClass", e.target.value)) patchDraft({ freightClass: e.target.value }); }}
+                       onBlur={(e) => onBlurSave(e, "freightClass")}
+                       onKeyDown={(e) => onEnterSave(e, "freightClass")}
+                       {...heldBoxAttributes(holds.held, "freightClass")}
+                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+              </label>
+              <HeldLine id={heldSentenceId("freightClass")} label={SHIPMENT_HEADER_TEXTS.freightClass.label} sentence={heldSentence(holds.held, "freightClass", SHIPMENT_HEADER_TEXTS.freightClass.box)}
+                        onRestore={() => restoreHeld(holds.store, "freightClass")} />
+            </div>
+            <div className="col-span-2">
+              <label className="block">
+                Freight description<SavedMark label="Freight description" show={savedUnlessHeld(holds.held, "freightDescription", savedMarks.shows("freightDescription", boxShows("freightDescription")))} />
+                <input aria-label="Freight description" value={boxShows("freightDescription")} onFocus={noteFocus("freightDescription")} readOnly={!editGate.allowed} title={editGate.title}
+                       onChange={(e) => { if (!typeHeld(holds.store, "freightDescription", e.target.value)) patchDraft({ freightDescription: e.target.value }); }}
+                       onBlur={(e) => onBlurSave(e, "freightDescription")}
+                       onKeyDown={(e) => onEnterSave(e, "freightDescription")}
+                       {...heldBoxAttributes(holds.held, "freightDescription")}
+                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+              </label>
+              <HeldLine id={heldSentenceId("freightDescription")} label={SHIPMENT_HEADER_TEXTS.freightDescription.label} sentence={heldSentence(holds.held, "freightDescription", SHIPMENT_HEADER_TEXTS.freightDescription.box)}
+                        onRestore={() => restoreHeld(holds.store, "freightDescription")} />
+            </div>
             <label className="block">
               Package count<SavedMark label="Package count" show={savedMarks.shows("packageCount", packageCountDisplay)} />
               <input aria-label="Package count" value={packageCountDisplay} inputMode="numeric" onFocus={editGuard.onFocusField("packageCount")}
@@ -1368,22 +1559,32 @@ export function ShipmentDetail({ id }: { id: string }) {
                      onKeyDown={(e) => editGuard.onEnterCommit(e, commitPackageCount)}
                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
             </label>
-            <label className="block">
-              Pro number<SavedMark label="Pro number" show={savedMarks.shows("proNumber", shipper.proNumber)} />
-              <input aria-label="Pro number" value={shipper.proNumber} onFocus={editGuard.onFocusField("proNumber")} readOnly={!editGate.allowed} title={editGate.title}
-                     onChange={(e) => patchDraft({ proNumber: e.target.value })}
-                     onBlur={(e) => editGuard.onBlurSave(e, (proNumber) => void patchHeader({ proNumber }))}
-                     onKeyDown={(e) => editGuard.onEnterCommit(e, (proNumber) => void patchHeader({ proNumber }))}
-                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-            </label>
-            <label className="block">
-              SCAC<SavedMark label="SCAC" show={savedMarks.shows("scacCode", shipper.scacCode)} />
-              <input aria-label="SCAC" value={shipper.scacCode} onFocus={editGuard.onFocusField("scacCode")} readOnly={!editGate.allowed} title={editGate.title}
-                     onChange={(e) => patchDraft({ scacCode: e.target.value })}
-                     onBlur={(e) => editGuard.onBlurSave(e, (scacCode) => void patchHeader({ scacCode }))}
-                     onKeyDown={(e) => editGuard.onEnterCommit(e, (scacCode) => void patchHeader({ scacCode }))}
-                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-            </label>
+            <div>
+              <label className="block">
+                Pro number<SavedMark label="Pro number" show={savedUnlessHeld(holds.held, "proNumber", savedMarks.shows("proNumber", boxShows("proNumber")))} />
+                <input aria-label="Pro number" value={boxShows("proNumber")} onFocus={noteFocus("proNumber")} readOnly={!editGate.allowed} title={editGate.title}
+                       onChange={(e) => { if (!typeHeld(holds.store, "proNumber", e.target.value)) patchDraft({ proNumber: e.target.value }); }}
+                       onBlur={(e) => onBlurSave(e, "proNumber")}
+                       onKeyDown={(e) => onEnterSave(e, "proNumber")}
+                       {...heldBoxAttributes(holds.held, "proNumber")}
+                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+              </label>
+              <HeldLine id={heldSentenceId("proNumber")} label={SHIPMENT_HEADER_TEXTS.proNumber.label} sentence={heldSentence(holds.held, "proNumber", SHIPMENT_HEADER_TEXTS.proNumber.box)}
+                        onRestore={() => restoreHeld(holds.store, "proNumber")} />
+            </div>
+            <div>
+              <label className="block">
+                SCAC<SavedMark label="SCAC" show={savedUnlessHeld(holds.held, "scacCode", savedMarks.shows("scacCode", boxShows("scacCode")))} />
+                <input aria-label="SCAC" value={boxShows("scacCode")} onFocus={noteFocus("scacCode")} readOnly={!editGate.allowed} title={editGate.title}
+                       onChange={(e) => { if (!typeHeld(holds.store, "scacCode", e.target.value)) patchDraft({ scacCode: e.target.value }); }}
+                       onBlur={(e) => onBlurSave(e, "scacCode")}
+                       onKeyDown={(e) => onEnterSave(e, "scacCode")}
+                       {...heldBoxAttributes(holds.held, "scacCode")}
+                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+              </label>
+              <HeldLine id={heldSentenceId("scacCode")} label={SHIPMENT_HEADER_TEXTS.scacCode.label} sentence={heldSentence(holds.held, "scacCode", SHIPMENT_HEADER_TEXTS.scacCode.box)}
+                        onRestore={() => restoreHeld(holds.store, "scacCode")} />
+            </div>
           </div>
           {shipTo.shipsTo !== null && (
             <p className="mt-2 text-xs text-ink-500">
@@ -1412,7 +1613,7 @@ export function ShipmentDetail({ id }: { id: string }) {
       {/* The card reads the totals the page already computes from the grids as typed
           (`shipment-totals.ts`), and holds the print messages beside the header's controls. */}
       <AtAGlance rows={[
-        { label: "Orders", value: String(shipper.orders.length) },
+        { label: PIECES_SHIPPED, value: shipmentPieces(totalsInput) },
         { label: NET_WEIGHT_LB, value: totals.shipment?.net ?? "—" },
         { label: TARE_TOTAL_LB, value: totals.shipment?.tare ?? "—" },
         { label: "Gross weight (lb)", value: totals.shipment?.gross ?? "—" },

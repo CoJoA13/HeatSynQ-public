@@ -76,9 +76,9 @@ describe("the order totals table: the cells and the note", () => {
       view("250", "1,600.00", "252", "127.50", "1,727.50")],
     ["no container rows: Not entered twice, and no gross (W1)",
       order([]), view("250", "1,600.00", "Not entered", "Not entered", "Not available")],
-    ["the owner's 14 bins at 310 lb: 4,340.00 of tare",
-      order([{ count: 14, pieces: null, tareEach: 310, scaleGross: null }]),
-      view("250", "1,600.00", "Not entered", "4,340.00", "5,940.00")],
+    ["the owner's 14 bins at 295 lb: 4,130.00 of tare",
+      order([{ count: 14, pieces: null, tareEach: 295, scaleGross: null }]),
+      view("250", "1,600.00", "Not entered", "4,130.00", "5,730.00")],
     // The owner's example gives pieces, not pounds. The 450.00 lb is this case's own figure.
     ["the owner's 3 skids and 1 wire basket with no Tare each on either: Incomplete (point 1)",
       order([{ count: 3, pieces: 15, tareEach: "", scaleGross: "" }, { count: 1, pieces: 15, tareEach: null, scaleGross: null }],

@@ -233,7 +233,7 @@ describe("a canvas block keeps its columns inside its drawn box (#971)", () => {
     }
     // On paper each word of each document number, date and due date is one run: a row's cells print
     // in order, so after the document number (its words on one line) come the date's words and the
-    // due date's, each whole (pdfmake writes a word as its own run, so "7 - 92026" is three runs).
+    // due date's, each whole (pdfmake writes a word as its own run, so "3 - 58104" is three runs).
     const runs = dump.perPage.flatMap((p) => p.runs).map((r) => ({ ...r, text: r.text.trim() })).filter((r) => r.text !== "");
     const dateOf = (iso: string) => {
       const [y, m, d] = iso.split("-");
@@ -258,7 +258,7 @@ describe("a canvas block keeps its columns inside its drawn box (#971)", () => {
 /** The oracle's long-statement open items (tests/canvas-paper-oracle.test.ts `openItems`). */
 function openItems(n: number): StatementOpenItem[] {
   return Array.from({ length: n }, (_, i) => ({
-    documentNumber: `7 - ${93000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
+    documentNumber: `3 - ${61000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
   }));
 }
 

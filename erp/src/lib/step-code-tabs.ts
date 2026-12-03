@@ -1,8 +1,11 @@
 // The Process step codes page's tabs and words (spec 2026-10-30-ux-redesign-design.md §4.3–§4.4; the
 // UX redesign PR 9, owner 2026-11-01 on #824): Codes, Selected code and History, every panel
-// mounted. No section of this page registers unsaved work (it is blur-saves and row actions), so
-// every tab's `sections` is empty; the ids are what the page's `open` requests name. Client-safe;
-// the E2E helpers read the tabs under plain node.
+// mounted. The page is blur-saves and row actions, and registers no unsaved work but for one case:
+// a saved suggested parameter's Name registers while it holds a text too long to save (ruling 17,
+// PR 7c; src/lib/held-texts.ts), under a name that carries its place (`Suggested parameter 2:
+// Name`). No list here can hold such a name, so every tab's `sections` is empty and the page tells
+// `RecordTabs` itself while a suggestion's box holds a text (`alsoUnsaved`). The ids are what the
+// page's `open` requests name. Client-safe; the E2E helpers read the tabs under plain node.
 import type { RecordTab } from "./record-tabs";
 
 export const STEP_CODE_TAB_LABEL = "Step code sections";

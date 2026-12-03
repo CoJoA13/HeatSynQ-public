@@ -4,7 +4,7 @@ import ts from "typescript";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError } from "../src/lib/fetcher";
 import { acceptPreview } from "../src/lib/process-preview-state";
-import { PreviewDenied, SAMPLE_NO_ORDERS_VIEW, contextKeyOf, readPreviewResponse, type PreviewContext } from "../src/lib/process-preview-plan";
+import { PreviewDenied, SAMPLE_NO_ORDERS_VIEW, contextKeyOf, previewRequestBody, readPreviewResponse, type PreviewContext } from "../src/lib/process-preview-plan";
 import { ProcessPreviewDialog } from "../src/app/parts/[id]/ProcessPreviewDialog";
 
 const document = { expectedBaselineToken: "token", steps: [] };
@@ -39,7 +39,7 @@ describe("ProcessPreviewDialog — static markup (spec 2026-09-26 §5)", () => {
   it("without parts.view or processes.view says what is required, disables Refresh preview and renders nothing", () => {
     for (const permissions of [["processes.view", "orders.view"], ["parts.view", "orders.view"]]) {
       const html = render({ permissions });
-      expect(html).toContain("Preview requires current parts and processes view access.");
+      expect(html).toContain("Preview requires the Parts view and Processes view permissions.");
       expect(html.match(/<button\b[^>]*>Refresh preview<\/button>/)?.[0]).toContain('disabled=""');
       expect(html).not.toContain("Updating preview…");
     }
@@ -110,6 +110,19 @@ describe("ProcessPreviewDialog — the element and the request follow `open`", (
   });
 });
 
+describe("ProcessPreviewDialog — a refused render's sentences", () => {
+  it("the alert that prints the render's refusal keeps its line breaks: one line per unnamed parameter (ruling 17, T-2)", () => {
+    const alerts: ts.JsxElement[] = [];
+    const walk = (n: ts.Node) => { if (ts.isJsxElement(n) && n.children.some(c => ts.isJsxExpression(c) && c.expression && text(c.expression) === "currentState.message")) alerts.push(n); ts.forEachChild(n, walk); }; walk(source);
+    expect(alerts, "one element prints currentState.message").toHaveLength(1);
+    const attribute = (name: string) => { const found = alerts[0].openingElement.attributes.properties.find(p => ts.isJsxAttribute(p) && p.name.getText(source) === name); return found && ts.isJsxAttribute(found) && found.initializer && ts.isStringLiteral(found.initializer) ? found.initializer.text : undefined; };
+    expect(alerts[0].openingElement.tagName.getText(source)).toBe("p");
+    expect(attribute("role")).toBe("alert");
+    expect(attribute("className")?.split(" ")).toContain("whitespace-pre-line");
+    expect(attribute("className")?.split(" ")).toEqual(expect.arrayContaining(["text-sm", "text-red-700"]));
+  });
+});
+
 describe("ProcessPreviewDialog — the context list is read only while open, with orders.view", () => {
   function harness(over: Record<string, unknown> = {}) {
     const timers: Array<() => void> = [];
@@ -173,7 +186,7 @@ describe("ProcessPreviewDialog — one render at a time, only while available, a
     const env = { clearUrl: vi.fn(), queued, expected: { current: null as unknown }, getBrowserDraftSession: () => session, available: true, context: A as PreviewContext | null, dispatch: vi.fn(),
       sequence: { current: 6 }, contextKey: "key", authorizationRevision: 1, acceptPreview, setTimeout: vi.fn((fn: () => void) => { timers.push(fn); return timers.length; }), clearTimeout: vi.fn(),
       trackedFetch: vi.fn(async (): Promise<Response> => pdfResponse(7)), partId: "part", payload: JSON.stringify(document), controller: { current: null as AbortController | null },
-      readPreviewResponse, PreviewDenied, setPreviewDenied: vi.fn(), URL: { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }, objectUrl: { current: null as string | null }, drain,
+      readPreviewResponse, previewRequestBody, PreviewDenied, setPreviewDenied: vi.fn(), URL: { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }, objectUrl: { current: null as string | null }, drain,
       renderedPayload: { current: null as string | null }, ...over };
     return { env, timers, running, run: () => effect(RENDER_DEPS, env)() };
   }
@@ -241,6 +254,33 @@ describe("ProcessPreviewDialog — one render at a time, only while available, a
     const invalid = harness({ trackedFetch: vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })) }); invalid.run(); invalid.timers[0]();
     await vi.waitFor(() => expect(invalid.env.dispatch).toHaveBeenLastCalledWith({ type: "error", identity, message: "The server returned an invalid PDF preview. Retry the preview." }));
     expect(invalid.env.setPreviewDenied).not.toHaveBeenCalled();
+  });
+  // Ruling 17, the lane's choice under the owner's delegation of 2026-11-28: a draft too long to
+  // post is refused in the dialog's own alert, in its sentence, and nothing is sent. The harness
+  // renders around order A at generation 7, and the token is padded so the body is exact.
+  describe("a draft too long to post", () => {
+    const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
+    const steps = Array.from({ length: 250 }, (_, i) => ({ clientId: String(i), stepId: String(i), codeId: "code", instruction: "x".repeat(4000), parameters: [] }));
+    const payloadOf = (total: number) => {
+      const empty = bytes(JSON.stringify({ expectedBaselineToken: "", steps, context: A, generation: 7 }));
+      return JSON.stringify({ expectedBaselineToken: "t".repeat(total - empty), steps });
+    };
+    it("one byte over what the reader accepts: the sentence in the dialog's error, and no request", async () => {
+      const h = harness({ payload: payloadOf(1024 * 1024 + 1) }); h.run(); h.timers[0]();
+      await vi.waitFor(() => expect(h.env.dispatch).toHaveBeenLastCalledWith({ type: "error", identity, message: "The process steps are too long to preview. Shorten the instructions." }));
+      expect(h.env.trackedFetch).not.toHaveBeenCalled(); expect(h.env.setPreviewDenied).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(h.running.current).toBe(false));
+      expect(h.env.controller.current).toBeNull(); expect(h.env.objectUrl.current).toBeNull();
+    });
+    it("exactly what the reader accepts is posted, whole", async () => {
+      const payload = payloadOf(1024 * 1024);
+      const h = harness({ payload }); h.run(); h.timers[0]();
+      await vi.waitFor(() => expect(h.env.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "ready" })));
+      expect(h.env.trackedFetch).toHaveBeenCalledTimes(1);
+      const body = (h.env.trackedFetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string;
+      expect(bytes(body)).toBe(1024 * 1024);
+      expect(body).toBe(JSON.stringify({ ...JSON.parse(payload), context: A, generation: 7 }));
+    });
   });
   it("the queue runs one job at a time and drains the newest queued job after it", async () => {
     const queued = { current: null as (() => Promise<void>) | null }; const running = { current: false };

@@ -297,7 +297,7 @@ export const TRAVELER_CONTRACT: TemplateContract = {
     },
   ],
   textBlocks: [], // the traveler carries no standing paragraph — its texts are all data or labels
-  // `num()` groups thousands ("4,500"); no date and no price ever prints, so those knobs are
+  // `num()` groups thousands ("4,300"); no date and no price ever prints, so those knobs are
   // deliberately off this document's surface.
   formats: { thousandsSeparator: true },
   // The builder's sizes: defaultStyle 8pt; the company name (12pt) is the sheet's heading; 6.5pt

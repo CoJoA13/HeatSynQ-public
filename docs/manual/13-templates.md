@@ -81,6 +81,8 @@ The cycle:
 
 1. **Open draft** — creates a new draft version copied from whatever is published now.
 2. **Edit draft** — opens the editor. **Save draft** as often as you like; nothing prints yet.
+   **Discard**, beside **Save draft** while there are unsaved changes, puts the draft back as you last
+   saved it.
 3. **Publish saved draft** — the last saved draft becomes the published version, and from that moment
    new documents use it. Or **Discard local edits**, which removes the open draft from the server, so
    every saved change in it goes too, and the published version stays as it is.

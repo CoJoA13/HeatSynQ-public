@@ -4,6 +4,7 @@ import { ApiError } from "../src/lib/fetcher";
 import { createDraftStore, type EditorView } from "../src/lib/draft-store";
 import { NewShipment } from "../src/app/shipping/new/NewShipment";
 import { SHIPMENT_BOX, shipmentContainerBoxId, shipmentLineBoxId } from "../src/lib/shipment-box-ids";
+import { jsxTags } from "./helpers/jsx-source";
 import {
   newShipmentDraftFrom, newShipmentBaselineFrom, newShipmentRecoveryAdapter, resetNewShipmentCustomer, removeNewShipmentOrder,
   prepareNewShipmentSave, runNewShipmentSave, runNewShipmentRetry, runNewShipmentRead, readNewShipmentAccess, newShipmentRecoveryPreviews, runNewShipmentCustomer, runNewShipmentAddOrder, runNewShipmentRemoveOrder,
@@ -205,7 +206,7 @@ describe("new shipment attributed creation outcomes", () => {
     expect(prepared({ weight: "40." }).kind).toBe("ready");
     // A refused quantity keeps its words and its place; a blank weight on the same line is listed with it.
     expect(prepared({ qty: "1.5", weight: " " })).toEqual({ kind: "invalid", error: [
-      "Order #701 line 1: ship-now quantity must be a whole number of at least 0.",
+      "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
       "Order #701, Line 1, Ship now net weight (lb): enter a number without $ or commas, such as 0.36.",
     ].join("\n"), fieldIds: [shipmentLineBoxId("order-1", 0, "qty"), shipmentLineBoxId("order-1", 0, "weight")] });
   });
@@ -215,7 +216,7 @@ describe("new shipment attributed creation outcomes", () => {
       h.binding.change(d => ({ ...d, selected: [{ ...selected()[0], containers: [{ ...selected()[0].containers[0], ...patch }] }] }));
       return prepareNewShipmentSave(h.binding, "refused");
     };
-    const containers = { kind: "invalid", error: "Order #701 container 1: containers must be a whole number of at least 1.",
+    const containers = { kind: "invalid", error: "Order #701 container 1: containers must be a whole number from 1 to 2,147,483,647.",
       fieldIds: [shipmentContainerBoxId("order-1", 0, "count")] };
     expect([" ", "0", "1.5"].map(count => prepared({ count }))).toEqual([containers, containers, containers]);
     const tare = (sentence: string) => ({ kind: "invalid", error: `Order #701, Container 1, Tare each (lb): ${sentence}`,
@@ -239,16 +240,16 @@ describe("new shipment attributed creation outcomes", () => {
         containers: [{ ...base.containers[0], count: "0", tareEach: "heavy" }] }] }));
     expect(prepareNewShipmentSave(h.binding, "refused")).toEqual({ kind: "invalid", error: [
       "Enter a ship date.",
-      "Order #701 line 1: ship-now quantity must be a whole number of at least 0.",
+      "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
       "Order #701, Line 1, Ship now net weight (lb): cannot be negative.",
       "Order #701, Line 2, Ship now net weight (lb): use at most 2 digits after the point.",
-      "Order #701 container 1: containers must be a whole number of at least 1.",
+      "Order #701 container 1: containers must be a whole number from 1 to 2,147,483,647.",
       "Order #701, Container 1, Tare each (lb): enter a number without $ or commas, such as 0.36.",
-      "Package count must be a whole number of at least 0.",
       "Freight amount: enter a number without $ or commas, such as 0.36.",
+      "Package count must be a whole number from 0 to 2,147,483,647.",
     ].join("\n"), fieldIds: [SHIPMENT_BOX.shipDate, shipmentLineBoxId("order-1", 0, "qty"), shipmentLineBoxId("order-1", 0, "weight"),
       shipmentLineBoxId("order-1", 1, "weight"), shipmentContainerBoxId("order-1", 0, "count"), shipmentContainerBoxId("order-1", 0, "tareEach"),
-      SHIPMENT_BOX.packageCount, SHIPMENT_BOX.freightAmount] });
+      SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.packageCount] });
   });
   it("names a bad weight, a bad tare and a bad freight amount of one shipment, and reads a freight amount by the rule", () => {
     const h = open();
@@ -281,7 +282,7 @@ describe("new shipment attributed creation outcomes", () => {
       fieldIds: [shipmentLineBoxId("order-1", 0, "qty")] });
     // The quantity is refused, so what the lines add up to is not asked: only the quantity is listed.
     const bad = open(); bad.binding.change(d => ({ ...d, selected: [{ ...base, lines: [{ ...base.lines[0], qty: "-1" }] }] }));
-    expect(prepareNewShipmentSave(bad.binding, "refused")).toEqual({ kind: "invalid", error: "Order #701 line 1: ship-now quantity must be a whole number of at least 0.",
+    expect(prepareNewShipmentSave(bad.binding, "refused")).toEqual({ kind: "invalid", error: "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
       fieldIds: [shipmentLineBoxId("order-1", 0, "qty")] });
     // A credit-held customer and an actor without the override: the missing action is the problem, so the reason is not asked for.
     const held = open(); const heldSource = source();
@@ -290,7 +291,7 @@ describe("new shipment attributed creation outcomes", () => {
     held.binding.acceptRead({ kind: "authorized", readId: heldRead, baseline: heldBaseline, editable: true }, held.clean);
     held.binding.change(d => ({ ...d, selected: selected(), creditHoldReason: "" }));
     // That refusal names no box, so the form holds none to jump to.
-    expect(prepareNewShipmentSave(held.binding, "refused")).toEqual({ kind: "invalid", error: "Saving requires the override_credit_hold action.", fieldIds: [] });
+    expect(prepareNewShipmentSave(held.binding, "refused")).toEqual({ kind: "invalid", error: 'Saving requires the "override credit hold" special action.', fieldIds: [] });
     // With the override, the missing reason names the reason box.
     const reasoned = open(); const reasonSource = source();
     reasoned.detach(); reasoned.binding.attach("return"); const reasonRead = reasoned.binding.beginRead();
@@ -298,6 +299,248 @@ describe("new shipment attributed creation outcomes", () => {
     reasoned.binding.change(d => ({ ...d, selected: selected(), creditHoldReason: " " }));
     expect(prepareNewShipmentSave(reasoned.binding, "refused")).toEqual({ kind: "invalid", error: "A reason is required to override the credit hold.",
       fieldIds: [SHIPMENT_BOX.creditHoldReason] });
+  });
+  // Ruling 17 (the 2026-11-26 screen review; sentences approved 2026-11-27, rows T31 to T40): the
+  // form's whole numbers gained their column's ceiling in their existing sentences, and its texts
+  // are refused by the form before anything is sent. Each refusal names its box (R13).
+  describe("ruling 17: ceilings and text limits", () => {
+    const withLine = (qty: string) => { const h = open(); h.binding.change(d => ({ ...d, selected: [{ ...selected()[0], lines: [{ ...selected()[0].lines[0], qty }] }] })); return h; };
+    const withContainer = (count: string) => { const h = open(); h.binding.change(d => ({ ...d, selected: [{ ...selected()[0], containers: [{ ...selected()[0].containers[0], count }] }] })); return h; };
+    const withHeader = (patch: Partial<NewShipmentDraft>) => { const h = open(); h.binding.change(d => ({ ...d, selected: selected(), ...patch })); return h; };
+    /** The form over a credit-held customer; `override` is whether the actor holds the action. */
+    const held = (reason: string, override = true) => {
+      const h = open(); const src = source();
+      h.detach(); h.binding.attach("return"); const read = h.binding.beginRead();
+      h.binding.acceptRead({ kind: "authorized", readId: read, editable: true, baseline: newShipmentBaselineFrom({ ...src,
+        permissions: override ? src.permissions : src.permissions.filter(p => p !== "action.override_credit_hold"), customer: { ...src.customer, creditHold: true } }) }, h.clean);
+      h.binding.change(d => ({ ...d, selected: selected(), creditHoldReason: reason }));
+      return h;
+    };
+    it.each(["2147483648", " 2147483648 ", "1e10"])("T39: refuses a ship-now quantity of %j, above the column's ceiling, in the line's own sentence, naming its box", (qty) => {
+      expect(prepareNewShipmentSave(withLine(qty).binding, "refused")).toEqual({ kind: "invalid",
+        error: "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.", fieldIds: [shipmentLineBoxId("order-1", 0, "qty")] });
+    });
+    it("T39: sends a ship-now quantity at the column's ceiling", () => {
+      const submission = ready(withLine("2147483647").binding); if (!submission) return;
+      expect(submission.payload.orders[0].lines[0].qty).toBe(2147483647);
+    });
+    it.each(["2147483648", " 2147483648 ", "1e10"])("T40: refuses a number of containers of %j, above the column's ceiling, in the container's own sentence, naming its box", (count) => {
+      expect(prepareNewShipmentSave(withContainer(count).binding, "refused")).toEqual({ kind: "invalid",
+        error: "Order #701 container 1: containers must be a whole number from 1 to 2,147,483,647.", fieldIds: [shipmentContainerBoxId("order-1", 0, "count")] });
+    });
+    it("T40: sends a number of containers at the column's ceiling", () => {
+      const submission = ready(withContainer("2147483647").binding); if (!submission) return;
+      expect(submission.payload.orders[0].containers[0].count).toBe(2147483647);
+    });
+    it.each(["2147483648", " 2147483648 ", "1e10"])("T35: refuses a Package count of %j, above the column's ceiling, naming its box", (packageCount) => {
+      expect(prepareNewShipmentSave(withHeader({ packageCount }).binding, "refused")).toEqual({ kind: "invalid",
+        error: "Package count must be a whole number from 0 to 2,147,483,647.", fieldIds: [SHIPMENT_BOX.packageCount] });
+    });
+    it("T35: sends a Package count at the column's ceiling, and at the floor", () => {
+      const top = ready(withHeader({ packageCount: " 2147483647 " }).binding); if (!top) return;
+      expect(top.payload.packageCount).toBe(2147483647);
+      const zero = ready(withHeader({ packageCount: "0" }).binding); if (!zero) return;
+      expect(zero.payload.packageCount).toBe(0);
+    });
+    const TEXTS = [
+      ["route", 200, "Route must be at most 200 characters.", SHIPMENT_BOX.route],
+      ["comments", 4000, "Comments must be at most 4,000 characters.", SHIPMENT_BOX.comments],
+      ["freightClass", 30, "Freight class must be at most 30 characters.", SHIPMENT_BOX.freightClass],
+      ["freightDescription", 200, "Freight description must be at most 200 characters.", SHIPMENT_BOX.freightDescription],
+      ["proNumber", 30, "Pro number must be at most 30 characters.", SHIPMENT_BOX.proNumber],
+      ["scacCode", 30, "SCAC must be at most 30 characters.", SHIPMENT_BOX.scacCode],
+    ] as const;
+    /** The binding with its `capture` counted. A captured request is the only thing a save can
+     *  dispatch, and the store shows nothing of one until it is dispatched (it is held `queued`,
+     *  which the snapshot's `submitted` leaves out), so the call itself is what is counted. The
+     *  store's methods are closures, so the copy drives the same draft. */
+    const counted = (binding: NewShipmentBinding) => {
+      const capture = vi.fn(binding.capture);
+      return { binding: { ...binding, capture } as NewShipmentBinding, capture };
+    };
+    it.each(TEXTS)("T31 to T37: refuses a %s one character over %i, and one at the limit with a space after it, naming its box; no request is captured", (field, max, sentence, boxId) => {
+      for (const text of ["x".repeat(max + 1), `${"x".repeat(max)} `]) {
+        const h = withHeader({ [field]: text }); const before = h.binding.getSnapshot().current!.data;
+        const c = counted(h.binding);
+        expect(prepareNewShipmentSave(c.binding, "refused")).toEqual({ kind: "invalid", error: sentence, fieldIds: [boxId] });
+        // Refused before any capture, so there is no request for a save to dispatch. The store
+        // agrees: the request id is still free (a captured id refuses a second capture).
+        expect(c.capture).not.toHaveBeenCalled();
+        expect(() => h.binding.capture({} as ShipmentBody, "refused")).not.toThrow();
+        // And the draft is as it was typed.
+        expect(h.binding.getSnapshot().current!.data).toEqual(before);
+      }
+    });
+    it.each(TEXTS)("T31 to T37: sends a %s of exactly %i characters as typed, and that save is captured once", (field, max) => {
+      const text = ` ${"x".repeat(max - 1)}`;
+      const h = withHeader({ [field]: text }); const c = counted(h.binding);
+      const prepared = prepareNewShipmentSave(c.binding, "at-limit");
+      expect(prepared.kind).toBe("ready"); if (prepared.kind !== "ready") return;
+      expect(prepared.submission.payload[field]).toBe(text);
+      // The counter sees a capture when there is one, and the store then holds the id.
+      expect(c.capture).toHaveBeenCalledExactlyOnceWith(prepared.submission.payload, "at-limit");
+      expect(() => h.binding.capture({} as ShipmentBody, "at-limit")).toThrow("Duplicate draft request");
+    });
+    const REASON = "Credit hold override reason must be at most 1,000 characters.";
+    it("T38: refuses an override reason of 1,001 characters for a held customer, naming the reason box", () => {
+      expect(prepareNewShipmentSave(held("r".repeat(1001)).binding, "refused")).toEqual({ kind: "invalid", error: REASON, fieldIds: [SHIPMENT_BOX.creditHoldReason] });
+      expect(prepareNewShipmentSave(held(`  ${"r".repeat(1001)}  `).binding, "refused")).toEqual({ kind: "invalid", error: REASON, fieldIds: [SHIPMENT_BOX.creditHoldReason] });
+    });
+    it("T38: measures the reason as it is sent, trimmed: 1,000 characters inside spaces is sent trimmed", () => {
+      const submission = ready(held(`  ${"r".repeat(1000)}  `).binding); if (!submission) return;
+      expect(submission.payload.creditHoldReason).toBe("r".repeat(1000));
+    });
+    it("T38: a reason that is not sent refuses nothing: a customer not on hold, with a long reason left in the draft", () => {
+      const submission = ready(withHeader({ creditHoldReason: "r".repeat(1001) }).binding); if (!submission) return;
+      expect("creditHoldReason" in submission.payload).toBe(false);
+    });
+    it("T38: an actor without the override is told that alone, whatever the reason holds; a blank reason keeps its own sentence", () => {
+      expect(prepareNewShipmentSave(held("r".repeat(1001), false).binding, "refused")).toEqual({ kind: "invalid", error: 'Saving requires the "override credit hold" special action.', fieldIds: [] });
+      expect(prepareNewShipmentSave(held("   ").binding, "refused")).toEqual({ kind: "invalid", error: "A reason is required to override the credit hold.", fieldIds: [SHIPMENT_BOX.creditHoldReason] });
+    });
+    it("lists the new refusals with the others, each in its place, and names every box in the same order", () => {
+      const h = held("r".repeat(1001)); const base = selected()[0];
+      h.binding.change(d => ({ ...d, shipDate: "", route: "x".repeat(201), comments: "x".repeat(4001), freightClass: "x".repeat(31), freightDescription: "x".repeat(201),
+        packageCount: "2147483648", freightAmount: "bad", proNumber: "x".repeat(31), scacCode: "x".repeat(31),
+        selected: [{ ...base, lines: [{ ...base.lines[0], qty: "2147483648", weight: "-1" }], containers: [{ ...base.containers[0], count: "2147483648", tareEach: "heavy" }] }] }));
+      expect(prepareNewShipmentSave(h.binding, "refused")).toEqual({ kind: "invalid", error: [
+        "Enter a ship date.",
+        "Route must be at most 200 characters.",
+        "Comments must be at most 4,000 characters.",
+        "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
+        "Order #701, Line 1, Ship now net weight (lb): cannot be negative.",
+        "Order #701 container 1: containers must be a whole number from 1 to 2,147,483,647.",
+        "Order #701, Container 1, Tare each (lb): enter a number without $ or commas, such as 0.36.",
+        "Freight amount: enter a number without $ or commas, such as 0.36.",
+        "Freight class must be at most 30 characters.",
+        "Freight description must be at most 200 characters.",
+        "Package count must be a whole number from 0 to 2,147,483,647.",
+        "Pro number must be at most 30 characters.",
+        "SCAC must be at most 30 characters.",
+        "Credit hold override reason must be at most 1,000 characters.",
+      ].join("\n"), fieldIds: [SHIPMENT_BOX.shipDate, SHIPMENT_BOX.route, SHIPMENT_BOX.comments,
+        shipmentLineBoxId("order-1", 0, "qty"), shipmentLineBoxId("order-1", 0, "weight"),
+        shipmentContainerBoxId("order-1", 0, "count"), shipmentContainerBoxId("order-1", 0, "tareEach"),
+        SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.freightClass, SHIPMENT_BOX.freightDescription, SHIPMENT_BOX.packageCount,
+        SHIPMENT_BOX.proNumber, SHIPMENT_BOX.scacCode, SHIPMENT_BOX.creditHoldReason] });
+    });
+    // Review focus 3: the Freight tab's six refusals are listed in the order the tab draws their
+    // boxes, so the cursor (which goes to the first id) lands on the first refused box on the tab.
+    // The order is read from the page's own tags, then spelled out, so a box moved on the page
+    // without its check reds this as a check moved without its box does.
+    it("lists the Freight tab's six refusals in the order the tab draws their boxes, and names the boxes in that order", () => {
+      const FREIGHT_BOXES = ["freightAmount", "freightClass", "freightDescription", "packageCount", "proNumber", "scacCode"] as const;
+      const drawn = jsxTags("src/app/shipping/new/NewShipment.tsx")
+        .map(tag => /^SHIPMENT_BOX\.(\w+)$/.exec(tag.attr("id") ?? "")?.[1])
+        .filter((name): name is string => name !== undefined && (FREIGHT_BOXES as readonly string[]).includes(name));
+      expect(drawn).toEqual(["freightAmount", "freightClass", "freightDescription", "packageCount", "proNumber", "scacCode"]);
+      const h = withHeader({ freightAmount: "bad", freightClass: "x".repeat(31), freightDescription: "x".repeat(201), packageCount: "x",
+        proNumber: "x".repeat(31), scacCode: "x".repeat(31) });
+      const prepared = prepareNewShipmentSave(h.binding, "refused");
+      expect(prepared).toEqual({ kind: "invalid", error: [
+        "Freight amount: enter a number without $ or commas, such as 0.36.",
+        "Freight class must be at most 30 characters.",
+        "Freight description must be at most 200 characters.",
+        "Package count must be a whole number from 0 to 2,147,483,647.",
+        "Pro number must be at most 30 characters.",
+        "SCAC must be at most 30 characters.",
+      ].join("\n"), fieldIds: ["shipment-freight-amount", "shipment-freight-class", "shipment-freight-description", "shipment-package-count",
+        "shipment-pro-number", "shipment-scac"] });
+      // The same order, by the page's own drawing: the first id is the first box on the tab.
+      expect(prepared.kind === "invalid" && prepared.fieldIds).toEqual(drawn.map(name => SHIPMENT_BOX[name as (typeof FREIGHT_BOXES)[number]]));
+    });
+    // Each pair the cursor could be sent wrongly between: the earlier box on the tab is named first.
+    it.each([
+      [{ freightAmount: "-1", freightClass: "x".repeat(31) }, [SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.freightClass]],
+      [{ freightAmount: "-1", packageCount: "-1" }, [SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.packageCount]],
+      [{ freightDescription: "x".repeat(201), packageCount: "1.5" }, [SHIPMENT_BOX.freightDescription, SHIPMENT_BOX.packageCount]],
+      [{ packageCount: "1.5", proNumber: "x".repeat(31) }, [SHIPMENT_BOX.packageCount, SHIPMENT_BOX.proNumber]],
+    ])("of two refused Freight boxes %j, the cursor's box is the one the tab draws first", (patch, ids) => {
+      const prepared = prepareNewShipmentSave(withHeader(patch).binding, "refused");
+      expect(prepared.kind === "invalid" && prepared.fieldIds).toEqual(ids);
+    });
+  });
+  // Owner ruling 6 of 2026-11-27. "A shipment needs at least one line with a positive quantity."
+  // names the first line's quantity box, and used to be listed after every order's rows, so with
+  // it and a refused weight or tare both standing the cursor (the first id) went to the later box.
+  // It is now listed at its box's place: where a refusal of the first line's own quantity would be,
+  // which is ahead of that line's weight, the later lines, the containers and the later orders,
+  // and after everything drawn before the first line (the header's boxes, and an earlier order
+  // that holds no line). Its words, and when it is asked, are as they were.
+  describe("ruling 6: the lines check sits at the first line's quantity box", () => {
+    const LINES = "A shipment needs at least one line with a positive quantity.";
+    const FIRST_QTY = shipmentLineBoxId("order-1", 0, "qty");
+    const base = selected()[0];
+    const line2 = { ...base.lines[0], key: "uuid-line-2", orderLineId: "line-2" };
+    /** The form with `orders` selected and `header` typed over the clean draft. */
+    const form = (orders: NewShipmentDraft["selected"], header: Partial<NewShipmentDraft> = {}) => {
+      const h = open(); h.binding.change(d => ({ ...d, selected: orders, ...header })); return prepareNewShipmentSave(h.binding, "refused");
+    };
+    it("alone, it is the one refusal and names the first line's quantity box, as before", () => {
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0" }] }])).toEqual({ kind: "invalid", error: LINES, fieldIds: [FIRST_QTY] });
+    });
+    it("comes ahead of the first line's own weight refusal, so the cursor goes to the quantity box", () => {
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0", weight: "-1" }] }])).toEqual({ kind: "invalid", error: [
+        LINES,
+        "Order #701, Line 1, Ship now net weight (lb): cannot be negative.",
+      ].join("\n"), fieldIds: [FIRST_QTY, shipmentLineBoxId("order-1", 0, "weight")] });
+    });
+    it("comes ahead of a later line's weight and of a container's count and tare", () => {
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0" }, { ...line2, qty: " 0 ", weight: "heavy" }],
+        containers: [{ ...base.containers[0], count: "0", tareEach: "-1" }] }])).toEqual({ kind: "invalid", error: [
+        LINES,
+        "Order #701, Line 2, Ship now net weight (lb): enter a number without $ or commas, such as 0.36.",
+        "Order #701 container 1: containers must be a whole number from 1 to 2,147,483,647.",
+        "Order #701, Container 1, Tare each (lb): cannot be negative.",
+      ].join("\n"), fieldIds: [FIRST_QTY, shipmentLineBoxId("order-1", 1, "weight"),
+        shipmentContainerBoxId("order-1", 0, "count"), shipmentContainerBoxId("order-1", 0, "tareEach")] });
+    });
+    it("comes ahead of a later order's refusals, and after an earlier order's that holds no line", () => {
+      const before = { orderId: "order-0", lines: [], containers: [{ ...base.containers[0], key: "uuid-container-0", tareEach: "-1" }], serials: [] };
+      const after = { orderId: "order-2", lines: [{ ...line2, key: "uuid-line-9", qty: "0", weight: "1.234" }], containers: [], serials: [] };
+      expect(form([before, { ...base, lines: [{ ...base.lines[0], qty: "0" }] }, after])).toEqual({ kind: "invalid", error: [
+        "Order #order-0, Container 1, Tare each (lb): cannot be negative.",
+        LINES,
+        "Order #order-2, Line 1, Ship now net weight (lb): use at most 2 digits after the point.",
+      ].join("\n"), fieldIds: [shipmentContainerBoxId("order-0", 0, "tareEach"), FIRST_QTY, shipmentLineBoxId("order-2", 0, "weight")] });
+    });
+    it("comes after the header's refusals, which are drawn before the rows, and ahead of the Freight tab's", () => {
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0", weight: "-1" }] }],
+        { shipDate: "", route: "x".repeat(201), comments: "x".repeat(4001), freightAmount: "bad", scacCode: "x".repeat(31) })).toEqual({ kind: "invalid", error: [
+        "Enter a ship date.",
+        "Route must be at most 200 characters.",
+        "Comments must be at most 4,000 characters.",
+        LINES,
+        "Order #701, Line 1, Ship now net weight (lb): cannot be negative.",
+        "Freight amount: enter a number without $ or commas, such as 0.36.",
+        "SCAC must be at most 30 characters.",
+      ].join("\n"), fieldIds: [SHIPMENT_BOX.shipDate, SHIPMENT_BOX.route, SHIPMENT_BOX.comments, FIRST_QTY, shipmentLineBoxId("order-1", 0, "weight"),
+        SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.scacCode] });
+      // With a Freight box alone beside it, the cursor's box is the quantity box, on the earlier tab.
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0" }] }], { freightAmount: "-1" })).toEqual({ kind: "invalid",
+        error: [LINES, "Freight amount: cannot be negative."].join("\n"), fieldIds: [FIRST_QTY, SHIPMENT_BOX.freightAmount] });
+    });
+    it("is not asked where it was not asked before: a refused quantity, the first line's or a later one's, or a line that ships something", () => {
+      // The first line's own quantity refused: its own sentence stands in that place, and this one is not asked.
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "-1", weight: "-1" }, { ...line2, qty: "0" }] }])).toEqual({ kind: "invalid", error: [
+        "Order #701 line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
+        "Order #701, Line 1, Ship now net weight (lb): cannot be negative.",
+      ].join("\n"), fieldIds: [FIRST_QTY, shipmentLineBoxId("order-1", 0, "weight")] });
+      // A later line's quantity refused, every other quantity zero.
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0" }, { ...line2, qty: "1.5" }] }])).toEqual({ kind: "invalid",
+        error: "Order #701 line 2: ship-now quantity must be a whole number from 0 to 2,147,483,647.", fieldIds: [shipmentLineBoxId("order-1", 1, "qty")] });
+      // One line ships something: only the weight is refused.
+      expect(form([{ ...base, lines: [{ ...base.lines[0], qty: "0", weight: "-1" }, { ...line2, qty: "3" }] }])).toEqual({ kind: "invalid",
+        error: "Order #701, Line 1, Ship now net weight (lb): cannot be negative.", fieldIds: [shipmentLineBoxId("order-1", 0, "weight")] });
+    });
+    it("with no line on any order it names no box, and stays where it was: after the rows' refusals, ahead of the Freight tab's", () => {
+      expect(form([{ ...base, lines: [], containers: [{ ...base.containers[0], tareEach: "-1" }] }], { freightAmount: "bad" })).toEqual({ kind: "invalid", error: [
+        "Order #701, Container 1, Tare each (lb): cannot be negative.",
+        LINES,
+        "Freight amount: enter a number without $ or commas, such as 0.36.",
+      ].join("\n"), fieldIds: [shipmentContainerBoxId("order-1", 0, "tareEach"), SHIPMENT_BOX.freightAmount] });
+      expect(form([{ ...base, lines: [] }])).toEqual({ kind: "invalid", error: LINES, fieldIds: [] });
+    });
   });
   it("sends a blank Tare each box as null, and a figure the screen's own check lets through as typed", () => {
     const sent = (tareEach: string) => {
@@ -683,7 +926,7 @@ describe("C2b — Save shipment waits for a customer", () => {
     rendered.view = blankForm(["shipping.view", "customers.view", "orders.view"]).getSnapshot();
     const save = saveButton(renderToStaticMarkup(<NewShipment />));
     expect(save).toContain('disabled=""');
-    expect(save).toContain("shipping.create");
+    expect(save).toContain("Shipping create");
     expect(save).not.toContain("Pick a customer first");
   });
 });

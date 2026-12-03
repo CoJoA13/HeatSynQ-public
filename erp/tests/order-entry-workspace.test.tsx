@@ -253,7 +253,7 @@ describe("workspace details and status", () => {
 function processPanel(allowed: boolean, availability: "ready" | "loading" | "error" = "ready",
   over: { selection?: TravelerSelection; adjustment?: LoadAdjustmentDraft } = {}) {
   return renderToStaticMarkup(<ProcessLoadsPanel leadPartName="DEMO-008 — Tow bracket"
-    processesGate={{ allowed, disabled: !allowed, title: allowed ? undefined : "Requires processes.view" }}
+    processesGate={{ allowed, disabled: !allowed, title: allowed ? undefined : "Requires the Processes view permission." }}
     preview={plan} availability={availability} error={availability === "error" ? "Preview failed" : null}
     adjustment={over.adjustment ?? blankLoadAdjustment()} onAdjustmentChange={() => {}}
     selection={over.selection ?? { mode: "all" }} onSelectionChange={() => {}} onRefresh={() => {}} />);
@@ -298,7 +298,7 @@ describe("coherent read-only process and load display", () => {
 
   it("never renders process content without permission even if a caller supplies it", () => {
     const html = processPanel(false);
-    expect(html).toContain("requires processes.view");
+    expect(html).toContain("it requires the Processes view permission");
     expect(html).not.toContain("Fictional controlled instruction");
     expect(html).not.toContain("DEMO-24001");
     expect(html).not.toContain("1500");

@@ -132,19 +132,19 @@ describe("printInvoice with a canvas template", () => {
       const customer = await prisma.customer.create({ data: { code: `ICF${seq}`, name: "Invoice Canvas Customer" } });
       const address = await prisma.customerAddress.create({
         data: {
-          customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Columbus LLC", street: "500 Example Street",
-          city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+          customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Eastside LLC", street: "500 Example Street",
+          city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
         },
       });
-      const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: "P-CANVAS-1", name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" } });
+      const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: "P-CANVAS-1", name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" } });
       const stepCode = await prisma.processStepCode.create({ data: { code: `HT-${part.id}`, name: "Austemper" } });
       const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
       await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: stepCode.id, instruction: "Austemper at 1650F." } });
       const { order } = await asSystem(() => createOrder({
-        customerId: customer.id, poNumber: "89499", lines: [{ partId: part.id, qty: 10, weight: "210.00" }],
+        customerId: customer.id, poNumber: "61372", lines: [{ partId: part.id, qty: 10, weight: "190.00" }],
       }));
       await createShipper({
-        customerId: customer.id, shipDate: "2026-07-29",
+        customerId: customer.id, shipDate: "2026-07-23",
         orders: [{
           orderId: order.id,
           lines: order.lines.map((l) => ({ orderLineId: l.id, qty: l.qty, weight: l.weight, lineComplete: true })),
@@ -187,7 +187,7 @@ describe("printInvoice with a canvas template", () => {
         const lines = lineTexts(paper);
         const text = lines.join("\n");
         expect(text).toContain("P-CANVAS-1");
-        expect(text).toContain("EQUALIZER-RR SUSP");
+        expect(text).toContain("CROSS ARM-FR ASSY");
         expect(text).toContain("500 Example Street");
         expect(text).toContain("Invoice Canvas Customer");
         expect(lines).toContain("Energy$0.50");

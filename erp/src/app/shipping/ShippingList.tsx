@@ -18,6 +18,9 @@ import {
 } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { shippingEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirror of src/server/shippers.ts's ShipperRow — not imported from src/server/** (CLAUDE.md
 // "Constraints that will bite you": a client component pulling from there drags node:async_hooks
@@ -79,10 +82,10 @@ export function ShippingList() {
   const router = useRouter();
   const { permissions: perms, error: permsError } = usePermissions();
   const [rows, setRows] = useState<ShipperRow[]>([]);
-  // #223 item 5: the empty-state row must not render before the first load resolves (the
-  // CertList `loaded` convention) — `e2e/manual-capture.mjs` documents and works around this
-  // divergence by name. Only ever false→true, so no ticket of its own.
-  const [loaded, setLoaded] = useState(false);
+  // #223 item 5: the empty-state row must not render before the first load resolves. Ruling 7
+  // (WORDING.md 3.2): the query the shown rows were read for, so the empty words name only filters
+  // whose read has answered (`filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -132,13 +135,13 @@ export function ShippingList() {
     try {
       data = await api<ListWindow<ShipperRow>>(`/api/shippers?${query ? `${query}&` : ""}window=1${override !== null ? "&showAll=1" : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setRows(data.rows);
     setCut(data.cut);
-    setLoaded(true);
+    setLandedFor(query);
     setError(null);
   }, [query, showAllState, latest]);
   useEffect(() => { void load(); }, [load]);
@@ -214,6 +217,9 @@ export function ShippingList() {
       )}
 
       <div className={`${CARD_FLUSH} overflow-x-auto`}>
+        <FilteredList state={filteredListState({ landedFor, key: query, failed: error !== null, count: rows.length })}
+                      words={shippingEmptyWords({ ...filters, search: debouncedSearch }, pickedLabel(customerOptions(customers), filters.customerId))}
+                      className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -250,11 +256,9 @@ export function ShippingList() {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && loaded && !error && (
-              <tr><td colSpan={10} className="p-4 text-center text-ink-500">No shipments</td></tr>
-            )}
           </tbody>
         </table>
+        </FilteredList>
       </div>
     </div>
   );

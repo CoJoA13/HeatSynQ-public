@@ -14,7 +14,7 @@ import type { ContainerTypeOption as OrderEntryType } from "@/app/orders/new/ord
 const TYPES = [
   { id: "basket", name: "Steel Basket", tareEach: 42.5 },
   { id: "gaylord", name: "Cardboard Gaylord", tareEach: 60 },
-  { id: "bin", name: "Bin", tareEach: 310 },
+  { id: "bin", name: "Bin", tareEach: 295 },
   { id: "skid", name: "Skid", tareEach: null },
   { id: "bag", name: "Bag", tareEach: 0 },
 ];
@@ -37,7 +37,7 @@ function retype(current: string, from: string | null, to: string | null): string
 
 describe("a tare each as text in a box", () => {
   it.each<[number, string]>([
-    [42.5, "42.5"], [310, "310"], [60, "60"], [0, "0"], [0.1, "0.1"], [9_999_999_999.99, "9999999999.99"],
+    [42.5, "42.5"], [295, "295"], [60, "60"], [0, "0"], [0.1, "0.1"], [9_999_999_999.99, "9999999999.99"],
   ])("spells %d as %j, as the saved order's grid spells a stored figure", (value, text) => {
     expect(tareEachText(value)).toBe(text);
   });
@@ -49,7 +49,7 @@ describe("a tare each as text in a box", () => {
 
 describe("a type's default tare each", () => {
   it("is the figure of the type the row names", () => {
-    expect(typeDefaultTare(TYPES, "bin")).toBe(310);
+    expect(typeDefaultTare(TYPES, "bin")).toBe(295);
     expect(typeDefaultTare(TYPES, "basket")).toBe(42.5);
     expect(typeDefaultTare(TYPES, "gaylord")).toBe(60);
   });
@@ -76,15 +76,15 @@ describe("a type's default tare each", () => {
   });
 
   it("reads a list that holds an id and a figure and nothing else", () => {
-    const bare: readonly ContainerTypeTare[] = [{ id: "bin", tareEach: 310 }];
-    expect(typeDefaultTare(bare, "bin")).toBe(310);
+    const bare: readonly ContainerTypeTare[] = [{ id: "bin", tareEach: 295 }];
+    expect(typeDefaultTare(bare, "bin")).toBe(295);
   });
 });
 
 describe("order entry's Tare each box", () => {
   it("shows the type's default while the box was never typed in", () => {
     expect(entryTareEach(null, 42.5)).toBe("42.5");
-    expect(entryTareEach(null, 310)).toBe("310");
+    expect(entryTareEach(null, 295)).toBe("295");
     expect(entryTareEach(null, 0)).toBe("0");
   });
 
@@ -123,7 +123,7 @@ describe("the saved order's grid, when a row's type is changed", () => {
     it("takes the new type's default", () => {
       expect(after({ current: "", oldDefault: 42.5, newDefault: 60 })).toBe("60");
       expect(after({ current: "", oldDefault: 60, newDefault: 42.5 })).toBe("42.5");
-      expect(after({ current: "", oldDefault: null, newDefault: 310 })).toBe("310");
+      expect(after({ current: "", oldDefault: null, newDefault: 295 })).toBe("295");
     });
 
     it("takes a default of 0", () => {
@@ -137,7 +137,7 @@ describe("the saved order's grid, when a row's type is changed", () => {
     });
 
     it("reads a box of spaces as a box that holds nothing", () => {
-      expect(after({ current: "   ", oldDefault: null, newDefault: 310 })).toBe("310");
+      expect(after({ current: "   ", oldDefault: null, newDefault: 295 })).toBe("295");
     });
 
     it("is left alone when the new type has no default", () => {
@@ -150,7 +150,7 @@ describe("the saved order's grid, when a row's type is changed", () => {
   describe("the box holds a figure equal to the old type's default (W3)", () => {
     it("is replaced by the new type's default", () => {
       expect(after({ current: "42.5", oldDefault: 42.5, newDefault: 60 })).toBe("60");
-      expect(after({ current: "310", oldDefault: 310, newDefault: 42.5 })).toBe("42.5");
+      expect(after({ current: "295", oldDefault: 295, newDefault: 42.5 })).toBe("42.5");
     });
 
     it.each(["42.50", " 42.5 ", "042.5"])("compares amounts, not text: %j equals a default of 42.5", (current) => {
@@ -221,9 +221,9 @@ describe("the saved order's grid, when a row's type is changed", () => {
     });
 
     it("does so through a row with no type picked", () => {
-      const there = retype("310", "bin", "");
+      const there = retype("295", "bin", "");
       expect(there).toBe("");
-      expect(retype(there, "", "bin")).toBe("310");
+      expect(retype(there, "", "bin")).toBe("295");
     });
 
     it("leaves a typed figure where it was, both ways", () => {

@@ -10,12 +10,15 @@
 // tested pure functions — `apply` is the orchestrator's `setConfig(fn(config))`, so the panels are
 // the "thin wrappers proven in E2E" the brief calls for, and every rule they enforce (a locked
 // element cannot be hidden, a reorder cannot cross a pin) is the pure layer's, unit-tested directly.
-// The one exception is view state, never config: which clause Wording's list shows (PR 13).
+// The exceptions are view state, never config: which clause Wording's list shows (PR 13), and which
+// size boxes Typography is being typed in, so a refused size's line waits for its box to be left.
 import { useState, type ReactNode } from "react";
 import {
   CONTENT_WIDTH,
   DATE_FORMATS,
   FONT_FAMILIES,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
   LABEL_SIZES,
   NEGATIVE_STYLES,
   PRICE_DECIMALS,
@@ -52,6 +55,10 @@ import {
   toggleFieldVisible,
   toggleSectionVisible,
 } from "@/lib/template-editor";
+import {
+  columnWidthLabel, columnWidthRefusals, fontSizeInBounds, fontSizeLines, sizeTypingAfter,
+  type FontSizeKey, type SizeBoxEvent,
+} from "@/lib/template-boxes";
 import { ActionMenu } from "@/components/ActionMenu";
 import { PanelMessage } from "@/components/PanelMessage";
 import { DESIGNER_WORDS } from "@/lib/canvas-designer";
@@ -244,6 +251,9 @@ export function WidthsPanel({ contract, config, apply, disabled, editTitle }: Pa
   if (tables.length === 0) return null; // a document with no column tables (rare) shows no panel
   const budgets = new Map(tableBudgets(contract, config).map((b) => [b.table, b]));
   const printedRefusals = printedBudgetRefusals(contract, config);
+  // A width the config schema's own bounds refuse (ruling 17, T-169), which closes Save draft ahead
+  // of the budget: named under its table, above the budget's lines.
+  const widthRefusals = columnWidthRefusals(contract, config);
   return (
     <Panel title="Column widths"
            hint={`Widths are in points. Each table's visible columns must total no more than its budget (the ${CONTENT_WIDTH}pt letter content width, or less where a table shares the page), and, with their cell padding and rules and 4.5pt for a flexible column, print within it.`}>
@@ -271,6 +281,11 @@ export function WidthsPanel({ contract, config, apply, disabled, editTitle }: Pa
                   {total} / {budget}pt{over ? " — over budget" : ""}
                 </span>
               </div>
+              {widthRefusals.filter((r) => r.table === table).map((r) => (
+                <p key={r.fieldKey} className="mb-1 rounded bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">
+                  {r.sentence}
+                </p>
+              ))}
               {over && (
                 <p className="mb-1 rounded bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">
                   The visible columns of “{table}” total {total}pt, past the {budget}pt budget. Narrow a
@@ -319,7 +334,7 @@ export function WidthsPanel({ contract, config, apply, disabled, editTitle }: Pa
                                apply((c) => setFieldWidth(c, sectionKey, field.key,
                                  next === null || Number.isNaN(next) ? null : next));
                              }}
-                             aria-label={`Width for ${field.name}`}
+                             aria-label={columnWidthLabel(field.name)}
                              className={`w-24 rounded border px-2 py-0.5 text-xs disabled:bg-surface-50${unset ? " italic" : ""}`} />
                       <span className="text-xs text-ink-500">
                         {flexNow ? "flex column (fills remaining width)"
@@ -422,19 +437,47 @@ export function FormatsPanel({ contract, config, apply, disabled, editTitle }: P
 // Fonts — the curated 4-family list + the three role sizes.
 // ------------------------------------------------------------------------------------------------
 
-export function FontsPanel({ contract, config, apply, disabled, editTitle }: PanelProps) {
+/** Typography, with the one piece of view state it needs: the size boxes being typed in
+ *  (`sizeTypingAfter`), which no config holds. */
+export function FontsPanel(props: PanelProps) {
+  const [typing, setTyping] = useState<ReadonlySet<FontSizeKey>>(() => new Set());
+  return <TypographyCard {...props} typing={typing}
+                         onSizeBox={(key, event, inBounds) => setTyping((cur) => sizeTypingAfter(cur, key, event, inBounds))} />;
+}
+
+/** The Typography card itself, stateless: `typing` is the size boxes being typed in, and
+ *  `onSizeBox` is told of each box's focus, keystroke and blur with whether its figure is in bounds. */
+export function TypographyCard({ contract, config, apply, disabled, editTitle, typing, onSizeBox }: PanelProps & {
+  typing: ReadonlySet<FontSizeKey>;
+  onSizeBox: (key: FontSizeKey, event: SizeBoxEvent, inBounds: boolean) => void;
+}) {
   const fonts = config.fonts;
   const withholds = editorWithholds(contract);
   const num = "w-20 rounded border px-2 py-1 text-sm disabled:bg-surface-50";
-  const sizeRow = (label: string, key: "baseSize" | "headingSize" | "smallSize") => (
-    <Row label={label}>
-      <input type="number" min={4} max={72} step={0.5} value={fonts[key]} disabled={disabled} title={editTitle}
-             aria-label={label} className={num}
-             onChange={(e) => {
-               const n = Number(e.target.value);
-               if (!Number.isNaN(n)) apply((c) => setFonts(c, { [key]: n }));
-             }} />
-    </Row>
+  // A size the config schema's own bounds refuse (ruling 17, T-166 to T-168) closes Save draft at
+  // once, on every keystroke (`boxBoundsError`). Its line under the row waits until the box has been
+  // left holding it, and goes as soon as the figure is in bounds again (`fontSizeLines`): typing 12
+  // passes through 1. The box keeps showing the figure the config holds.
+  const refused = new Map(fontSizeLines(contract, config, typing).map((r) => [r.key, r.sentence]));
+  const sizeRow = (label: string, key: FontSizeKey) => (
+    <div>
+      <Row label={label}>
+        {/* The blur saves nothing (listed in tests/enter-commit-census.test.ts): the commit is onChange's. */}
+        <input type="number" min={FONT_SIZE_MIN} max={FONT_SIZE_MAX} step={0.5} value={fonts[key]} disabled={disabled} title={editTitle}
+               aria-label={label} className={num}
+               onFocus={() => onSizeBox(key, "focus", fontSizeInBounds(fonts[key]))}
+               onBlur={() => onSizeBox(key, "blur", fontSizeInBounds(fonts[key]))}
+               onChange={(e) => {
+                 const n = Number(e.target.value);
+                 if (Number.isNaN(n)) return;
+                 onSizeBox(key, "change", fontSizeInBounds(n));
+                 apply((c) => setFonts(c, { [key]: n }));
+               }} />
+      </Row>
+      {refused.has(key) && (
+        <p className="mb-1 rounded bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">{refused.get(key)}</p>
+      )}
+    </div>
   );
   return (
     <Panel title="Typography" hint="One family for the whole document, from the bundled set.">

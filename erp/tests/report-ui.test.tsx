@@ -51,4 +51,12 @@ describe("ExportLink — its words and its href", () => {
       expect(markup).toContain(">Export to PDF</span>");
     }
   });
+
+  it("fades nothing: the inert form carries no opacity, with a class or without (ruling 4)", () => {
+    for (const className of [undefined, "x"]) {
+      expect(renderToStaticMarkup(
+        <ExportLink base="/api/invoices/export" query={null} ready={false} className={className} />,
+      )).not.toContain("opacity");
+    }
+  });
 });

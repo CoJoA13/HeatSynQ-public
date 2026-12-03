@@ -220,7 +220,7 @@ describe("the statement's canvas floors (design 2026-11-11 §4.1)", () => {
     // "typical": three invoices, each the long document number, a long-month date ("September 30,
     // 2026") and a seven-figure original and open, under the default formats.
     const item = {
-      documentNumber: "7 - 92026", date: "2026-09-30", dueDate: "2026-09-30", kind: "INVOICE" as const,
+      documentNumber: "3 - 58104", date: "2026-09-30", dueDate: "2026-09-30", kind: "INVOICE" as const,
       original: 1234567.89, open: 1234567.89,
     };
     const invoices = () => [item, { ...item }, { ...item }];

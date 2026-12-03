@@ -3,8 +3,10 @@ import { z } from "zod";
 import { handle, requireUser, reasonFromBody } from "@/server/http";
 import { mustCan } from "@/server/permissions";
 import { getTemplate, renameTemplate, deleteTemplate } from "@/server/templates";
+import { TEMPLATE_NAME } from "@/lib/template-boxes";
 
-const RENAME = z.object({ name: z.string().min(1).max(200) }).strict();
+// The name's limit is `TEMPLATE_NAME`'s (ruling 17), as the service's own schema reads it.
+const RENAME = z.object({ name: z.string().min(1).max(TEMPLATE_NAME.max) }).strict();
 
 export const GET = handle(async (_req, { params }) => {
   mustCan(requireUser(), "templates", "view");

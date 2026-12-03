@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma, truncateAll } from "./helpers/db";
 import { listViews, createView, updateView, deleteView } from "@/server/saved-views";
+import { VIEW_NAME } from "@/lib/saved-view-boxes";
 import * as audit from "@/server/audit";
 const { readAudit } = audit;
 
@@ -35,6 +36,23 @@ describe("saved views", () => {
     const row = await prisma.savedView.findUnique({ where: { id: view.id } });
     expect(row).not.toBeNull();
     expect(row?.deletedAt).not.toBeNull();
+  });
+
+  // Ruling 17, row T18: the board refuses an over-long name before it sends, from `VIEW_NAME`, and
+  // the schema reads the same box, so the screen's sentence is true of what the server refuses.
+  it("stores a name of the box's limit, trimmed as the box says, and refuses one character more on create and on rename", async () => {
+    const u = await user("op1");
+    expect(VIEW_NAME.trim).toBe(true);
+    const at = "v".repeat(VIEW_NAME.max);
+    const tooBig = { name: "ZodError", issues: [expect.objectContaining({ code: "too_big", path: ["name"], maximum: VIEW_NAME.max })] };
+    const view = await createView(u.id, { name: `  ${at}  `, config: {} });
+    expect(view.name).toBe(at);
+    await expect(createView(u.id, { name: `${at}x`, config: {} })).rejects.toMatchObject(tooBig);
+    const other = await createView(u.id, { name: "Short", config: {} });
+    await expect(updateView(u.id, other.id, { name: `${at}x` })).rejects.toMatchObject(tooBig);
+    expect((await listViews(u.id)).map((r) => r.name).sort()).toEqual(["Short", at].sort());
+    await deleteView(u.id, view.id);
+    expect((await updateView(u.id, other.id, { name: at })).name).toBe(at);
   });
 
   it("lets two different users use the exact same view name", async () => {

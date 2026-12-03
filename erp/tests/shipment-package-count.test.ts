@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { all, run } from "./helpers/source-lift";
+import { PACKAGE_COUNT } from "@/lib/shipment-boxes";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 import { jsxTags } from "./helpers/jsx-source";
 
 const RELATIVE = "src/app/shipping/[id]/ShipmentDetail.tsx";
@@ -33,7 +35,7 @@ function blur(value: string, stored: number | null) {
   const setError = vi.fn(); const patchHeader = vi.fn(async () => true);
   const storedPackageCount = { current: stored };
   const fn = run<(value: string) => void>(commit.getText(file), {
-    setShipper, setError, patchHeader, storedPackageCount,
+    setShipper, setError, patchHeader, storedPackageCount, PACKAGE_COUNT, wholeNumberSentence,
     // What a blank box answers the guard's Enter (the container sum it then shows); not judged here.
     shipper: { orders: [] }, containerSumOf: () => 0,
   });
@@ -45,9 +47,27 @@ describe("ShipmentDetail: the Package count box on blur", () => {
   it.each([["2.5", 3], ["-3", 3], ["abc", 0]])("refuses %j: the box goes back to the stored count %j, the banner says so, and nothing is sent", (value, stored) => {
     const done = blur(value, stored);
     expect(done.patchHeader).not.toHaveBeenCalled();
-    expect(done.setError.mock.calls).toEqual([["Package count must be a whole number of at least 0."]]);
+    expect(done.setError.mock.calls).toEqual([["Package count must be a whole number from 0 to 2,147,483,647."]]);
     expect(done.setShipper).toHaveBeenCalledOnce();
     expect(done.shipper).toEqual({ id: "ship-1", packageCount: stored, route: "R-1" });
+  });
+
+  // Ruling 17 (T24): the box's existing sentence gained the column's ceiling, and a figure above it
+  // is refused by the page as any other refused figure is: rolled back to the stored count, named in
+  // the banner, nothing sent. The page's own reading (`Number`) is as it was, so `1e10` is a figure.
+  it.each([["2147483648", 3], [" 2147483648 ", 0], ["1e10", 7]])("refuses %j, above the column's ceiling: back to the stored count %j, the same sentence, and nothing is sent", (value, stored) => {
+    const done = blur(value, stored);
+    expect(done.patchHeader).not.toHaveBeenCalled();
+    expect(done.setError.mock.calls).toEqual([["Package count must be a whole number from 0 to 2,147,483,647."]]);
+    expect(done.setShipper).toHaveBeenCalledOnce();
+    expect(done.shipper).toEqual({ id: "ship-1", packageCount: stored, route: "R-1" });
+  });
+
+  it("saves a count at the column's ceiling", () => {
+    const done = blur("2147483647", 3);
+    expect(done.patchHeader.mock.calls).toEqual([[{ packageCount: 2147483647 }]]);
+    expect(done.setError).not.toHaveBeenCalled();
+    expect(done.setShipper).not.toHaveBeenCalled();
   });
 
   it("a refused value over a null count restores the null, so the box shows the container sum again", () => {

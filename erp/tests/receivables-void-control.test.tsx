@@ -19,7 +19,7 @@ import { OpenItemRow, closedPeriodTitle, type CustomerOpenItem } from "@/app/cus
 
 const gate = (allowed: boolean, title?: string) => ({ allowed, disabled: !allowed, title });
 const ALLOWED = gate(true);
-const DENIED = gate(false, "Requires receivables.delete");
+const DENIED = gate(false, "Requires the Receivables delete permission.");
 
 function row(voidable: boolean): CustomerOpenItem {
   return {
@@ -77,13 +77,13 @@ describe("the Void control on a closed-month write-off (#174)", () => {
   it("names the PERMISSION when both blockers apply, because that is what a click would hit", () => {
     const tag = voidButtonTag(render(row(false), DENIED));
     expect(isDisabled(tag)).toBe(true);
-    expect(tag).toContain("Requires receivables.delete");
+    expect(tag).toContain("Requires the Receivables delete permission.");
     expect(tag).not.toContain("accounting period");
   });
 
   it("names the permission when only the permission is missing", () => {
     const tag = voidButtonTag(render(row(true), DENIED));
     expect(isDisabled(tag)).toBe(true);
-    expect(tag).toContain("Requires receivables.delete");
+    expect(tag).toContain("Requires the Receivables delete permission.");
   });
 });

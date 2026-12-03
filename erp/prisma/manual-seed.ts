@@ -755,7 +755,7 @@ async function partsFor(env: Env, cust: Cust) {
     processStepCodeId: env.scAustemper, position: 0, unitPrice: "24.0000",
     minimumCharge: "480.00", pricePer: "EACH",
   })).id;
-  await addPriceBreak(tdDie, tdDiePrice, { threshold: "50.00", price: "21.5000" });
+  await addPriceBreak(tdDie, tdDiePrice, { threshold: "50.00", price: "22.7500" });
   await addPartPrice(tdDie, {
     processStepCodeId: env.scStraighten, position: 1, unitPrice: "6.0000", pricePer: "EACH",
   });
@@ -774,7 +774,7 @@ async function partsFor(env: Env, cust: Cust) {
   await appendProcessStep(hmShaft, { codeId: env.scHarden, instruction: "Solution treat 1900°F, age 1025°F 4 hr." });
   await addPartPrice(hmShaft, {
     processStepCodeId: env.scHarden, position: 0, unitPrice: "38.0000",
-    minimumCharge: "600.00", pricePer: "EACH",
+    minimumCharge: "550.00", pricePer: "EACH",
   });
   await addPartSpec(hmShaft, env.specMil);
   await addPartInspection(hmShaft, {
@@ -947,7 +947,7 @@ async function quoteSet(env: Env, cust: Cust, parts: Parts) {
     lines: [{
       partId: parts.hmShaft, quotedQty: 12,
       prices: [{
-        processStepCodeId: env.scHarden, unitPrice: "36.5000", minimumCharge: "600.00",
+        processStepCodeId: env.scHarden, unitPrice: "36.5000", minimumCharge: "550.00",
         pricePer: "EACH",
       }],
     }],
@@ -1282,7 +1282,7 @@ async function shippingAndCerts(
   // container rows (`orderContainerId` + a count), never invented at shipment time.
   await createShipper({
     customerId: cust.titan, shipDate: d(44), carrierId: env.carrierFedex,
-    billFreight: true, freightAmount: "210.00", freightTerms: "PREPAID", freightClass: "70",
+    billFreight: true, freightAmount: "210.00", freightTerms: "PREPAID", freightClass: "65",
     freightDescription: "Tool steel punches, crated", packageCount: 3,
     proNumber: "PRO-880142", scacCode: "FXFE", route: "CLE → YNG",
     orders: [{

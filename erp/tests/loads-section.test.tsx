@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TravelerProvider } from "@/app/orders/[id]/DocumentsSection";
 import { LoadsSection } from "@/app/orders/[id]/LoadsSection";
 import { decimalRefusal, decimalSentence } from "@/lib/decimal-entry";
-import { LOAD_NET_WEIGHT } from "@/lib/order-boxes";
+import { LOAD_NET_WEIGHT, LOAD_QUANTITY } from "@/lib/order-boxes";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 import { createOrderBulkSource } from "@/lib/order-bulk-recovery";
 import { jsxTags } from "./helpers/jsx-source";
 import { headingRowsOf } from "./helpers/markup";
@@ -88,7 +89,7 @@ function saveCheck(rows: LoadRow[]): { payload: unknown; said: (string | null)[]
   const said: (string | null)[] = [];
   const payload = run<() => unknown>(found[0].getText(source), {
     rows, onError: (message: string | null) => { said.push(message); },
-    decimalRefusal, decimalSentence, LOAD_NET_WEIGHT,
+    decimalRefusal, decimalSentence, LOAD_NET_WEIGHT, LOAD_QUANTITY, wholeNumberSentence,
   })();
   return { payload, said };
 }
@@ -138,12 +139,27 @@ describe("LoadsSection: the weight words (weights design §11)", () => {
     expect(payload).toBeNull();
     expect(said).toEqual([[
       "Load 1: load # must be a whole number of at least 1.",
-      "Load 1: quantity must be a whole number of at least 1.",
+      "Load 1: quantity must be a whole number from 1 to 2,147,483,647.",
       "Load 1, Net weight (lb): cannot be negative.",
       "Load 2, Net weight (lb): must be greater than zero.",
       "Load 3: needs a quantity, a net weight, or both.",
       "Load numbers must be 1..N with no gaps or repeats — try Renumber.",
     ].join("\n")]);
+  });
+
+  // Ruling 17, T16: a load's quantity has its column's ceiling, the server's own, and the page
+  // refuses one past it in the box's existing sentence. Before, it came back as the schema path.
+  it.each<[string, LoadRow[], string]>([
+    ["a quantity of 0", [loadRow({ qty: "0" })], "Load 1: quantity must be a whole number from 1 to 2,147,483,647."],
+    ["a quantity one past the column", [loadRow({ qty: "2147483648" })], "Load 1: quantity must be a whole number from 1 to 2,147,483,647."],
+    ["a second load's quantity one past the column", [loadRow(), loadRow({ loadNumber: "2", qty: "2147483648" })],
+      "Load 2: quantity must be a whole number from 1 to 2,147,483,647."],
+  ])("refuses %s in the box's sentence with its ceiling, and answers no payload", (_what, rows, sentence) => {
+    expect(saveCheck(rows)).toEqual({ payload: null, said: [sentence] });
+  });
+
+  it("passes a quantity at the column's ceiling", () => {
+    expect(saveCheck([loadRow({ qty: "2147483647" })])).toEqual({ payload: [{ loadNumber: 1, qty: 2147483647, weight: "540" }], said: [] });
   });
 
   it("passes a load with a quantity and a weight, and hands the banner nothing", () => {

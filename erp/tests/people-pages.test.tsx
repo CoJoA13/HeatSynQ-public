@@ -15,10 +15,12 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(`../src/${path
 describe("the Users page", () => {
   const src = read("app/admin/users/page.tsx");
 
-  it("names its two tabs, none registering unsaved work", () => {
+  it("names its two tabs, one registering unsaved work: the selected user's Display name or Title while it holds a text too long to save", () => {
     expect(userTabs().map((t) => [t.key, t.label])).toEqual([["list", "User list"], ["selected", "Selected user"]]);
     expect(USER_TAB_LABEL).toBe("User sections");
-    expect(userTabs().every((t) => t.sections.length === 0)).toBe(true);
+    // Ruling 17, PR 7c, and the owner's answer 4 of 2026-11-29 for Display name: only a held box
+    // registers, under its bare label, so its tab badges. Listed in the order the card draws them.
+    expect(userTabs().map((t) => t.sections)).toEqual([[], ["Display name", "Title"]]);
     expect(tabForLocation(userTabs(), "", "#new-user")).toBe("list");
     expect(tabForLocation(userTabs(), "", "#selected-user")).toBe("selected");
   });
@@ -79,7 +81,7 @@ describe("the Roles page", () => {
 
   it("closes Delete unused role until a role is picked, the permission's reason winning", () => {
     const open = { disabled: false, title: undefined };
-    const denied = { disabled: true, title: "Requires manage_users" };
+    const denied = { disabled: true, title: "Requires the \"manage users\" special action." };
     expect(NO_ROLE_DELETE).toBe("Select a role first.");
     expect(deleteRoleGate(open, false)).toEqual({ disabled: true, title: NO_ROLE_DELETE });
     expect(deleteRoleGate(denied, false)).toEqual(denied);

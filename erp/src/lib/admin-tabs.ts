@@ -1,8 +1,15 @@
 // The Configuration screens' tabs (spec 2026-10-30-ux-redesign-design.md §4.4; the UX redesign PR 11,
 // owner 2026-11-01 on #826): every panel stays mounted, and none of these sections registers unsaved
 // work (they are blur-saves and row actions, and the template editor's one Save draft sits in its
-// header), so every `sections` is empty. A Settings tab is a server group, so a new group shows up
-// without a list here. Client-safe; the E2E helpers read the labels from the page.
+// header) but for one case: a text box that holds a text too long to save registers under its own
+// name (ruling 17, PR 7c; src/lib/held-texts.ts). The Selected surcharge's Name registers as
+// `Name`, which its tab lists, so the tab badges; the name is typed here, not imported (the leaf
+// stays plain for a reader under plain node), and tests/surcharge-held-boxes.test.tsx holds it to
+// `SURCHARGE_NAME` (src/lib/surcharge-boxes.ts). A part field's Name registers under a name that
+// carries its row (`Heat lot: Name`), which no list here can hold, so Field definitions lists none:
+// the page tells `RecordTabs` itself while a row's box holds a text (`alsoUnsaved`). Every other
+// `sections` is empty. A Settings tab is a server group, so a new group shows up without a list
+// here. Client-safe; the E2E helpers read the labels from the page.
 import type { RecordTab } from "./record-tabs";
 
 export const SETTINGS_TAB_LABEL = "Settings categories";
@@ -29,7 +36,7 @@ export function accountingTabs(): RecordTab[] {
 export function surchargeTabs(): RecordTab[] {
   return [
     { key: "list", label: "Surcharge list", sections: [], ids: ["surcharge-list", "new-surcharge"] },
-    { key: "selected", label: "Selected surcharge", sections: [], ids: ["selected-surcharge"] },
+    { key: "selected", label: "Selected surcharge", sections: ["Name"], ids: ["selected-surcharge"] },
     { key: "history", label: "History", sections: [], ids: ["surcharge-history"] },
   ];
 }

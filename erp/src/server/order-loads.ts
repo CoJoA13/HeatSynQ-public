@@ -5,9 +5,8 @@ import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedUpdate } from "./audit";
 import { decimalBoxField } from "./decimal-field";
-import { LOAD_NET_WEIGHT } from "@/lib/order-boxes";
+import { LOAD_NET_WEIGHT, LOAD_QUANTITY } from "@/lib/order-boxes";
 import { MAX_LOADS } from "../lib/load-split";
-import { INT4_MAX } from "../lib/order-constants";
 import {
   type OrderDetail,
   readDetail, trafficSettings, lineTotals, runSplitLoads,
@@ -51,10 +50,12 @@ const MAX_LOADS_MESSAGE =
 // ceiling escaped this schema's field-anchored 400 as an unmapped numeric-overflow 500 from
 // inside the transaction. The auto-split path could never produce one (splitLoads divides a
 // bounded line qty), so the hole was only ever reachable through this manual editor. Same bound,
-// same reasoning, as orders.ts's own container count/pieces fields.
+// same reasoning, as orders.ts's own container count/pieces fields. The bounds are read from
+// `LOAD_QUANTITY` (src/lib/order-boxes.ts), which the Loads grid's own refusal states (ruling 17,
+// T16), so the screen's sentence and this schema cannot name different figures.
 const LOAD_ITEM = z.object({
   loadNumber: z.number().int().min(1),
-  qty: z.number().int().min(1).max(INT4_MAX).nullable().optional(),
+  qty: z.number().int().min(LOAD_QUANTITY.min).max(LOAD_QUANTITY.max).nullable().optional(),
   weight: decimalBoxField(LOAD_NET_WEIGHT.box),
 }).strict().superRefine((row, ctx) => {
   if (row.qty == null && row.weight == null) {

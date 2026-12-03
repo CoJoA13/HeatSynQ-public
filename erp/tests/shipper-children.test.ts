@@ -18,6 +18,7 @@ import {
   type ShipperDetail, type ShipperOrderDetail,
 } from "@/server/shippers";
 import { removeOrderRefusal, type RemoveOrderFacts } from "@/lib/shipment-remove-order";
+import { readCreditHoldRefusal } from "@/lib/credit-hold-refusal";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
 
 // House-legal module-boundary mock (CLAUDE.md: never `vi.spyOn` a Prisma delegate — this wraps a
@@ -901,9 +902,9 @@ describe("a shipment container row's tare each: both saves store the figure a ro
     await replaceShipperContainers(shipper.id, so.id, { containers: [
       { orderContainerId: withTare.id, count: 3, tareEach: 0 },
       { orderContainerId: zeroTare.id, count: 2, tareEach: null },
-      { orderContainerId: noTare.id, count: 1, tareEach: "310" },
+      { orderContainerId: noTare.id, count: 1, tareEach: "295" },
     ] });
-    expect(await storedTareEach(so.id)).toEqual(["0.00", null, "310.00"]);
+    expect(await storedTareEach(so.id)).toEqual(["0.00", null, "295.00"]);
   });
 
   // The other door. Was "refuses a figure sent with a container row of a new shipment too". A new
@@ -1292,7 +1293,7 @@ describe("listShippers / exportShippers / shipmentsForOrder", () => {
     expect(rows[0].deletedAt).not.toBeNull();
   });
 
-  // Task 17 (order hub Shipments section): the hub row shows THIS order's own label (`92036-3`),
+  // Task 17 (order hub Shipments section): the hub row shows THIS order's own label (`58217-3`),
   // its own quantities, and whether its lines shipped complete — none of which the shipment-wide
   // totals can answer for a multi-order shipment. The per-order breakdown is additive on
   // `ShipperRow`, in print (position) order like `orderLabels`.
@@ -1422,9 +1423,25 @@ describe("credit hold gates shipment extension", () => {
     return { shipper, orderB };
   }
 
-  it("addOrderToShipper refuses on a held customer without the override, naming the customer", async () => {
+  // R5 (the 2026-11-26 screen review's wording): the sentence is the transport the pages read. It
+  // names the customer and carries the path to their record, which `RefusalText` draws as a link;
+  // each real refusal is fed through the leaf's reader here, so the two ends cannot drift.
+  async function heldCustomerOf(shipperId: string) {
+    const { customerId } = await prisma.shipper.findUniqueOrThrow({ where: { id: shipperId } });
+    return prisma.customer.findUniqueOrThrow({ where: { id: customerId } });
+  }
+
+  it("addOrderToShipper refuses on a held customer without the override, naming the customer and their record", async () => {
     const { shipper, orderB } = await heldShipmentPlusSpare();
-    await expect(addOrderToShipper(shipper.id, orderB.id)).rejects.toThrow(/credit hold/i);
+    const customer = await heldCustomerOf(shipper.id);
+    const refusal = await addOrderToShipper(shipper.id, orderB.id).then(() => null, (e: unknown) => e);
+    expect(refusal).toMatchObject({
+      status: 400,
+      message: `${customer.code} · ${customer.name} is on credit hold — see /customers/${customer.id} to lift it`,
+    });
+    expect(readCreditHoldRefusal((refusal as Error).message))
+      .toEqual({ lead: `${customer.code} · ${customer.name} is on credit hold`, href: `/customers/${customer.id}` });
+    expect(await prisma.shipperOrder.count({ where: { shipperId: shipper.id } })).toBe(1);
   });
 
   it("addOrderToShipper proceeds with the override and records the reason in the audit entry", async () => {
@@ -1445,9 +1462,16 @@ describe("credit hold gates shipment extension", () => {
   it("replaceShipperLines refuses on a held customer without the override", async () => {
     const { shipper } = await heldShipmentPlusSpare();
     const so = shipper.orders[0];
-    await expect(replaceShipperLines(shipper.id, so.id,
-      [{ orderLineId: so.lines[0].orderLineId!, qty: 9, weight: "9.00", lineComplete: false }]))
-      .rejects.toThrow(/credit hold/i);
+    const customer = await heldCustomerOf(shipper.id);
+    const refusal = await replaceShipperLines(shipper.id, so.id,
+      [{ orderLineId: so.lines[0].orderLineId!, qty: 9, weight: "9.00", lineComplete: false }])
+      .then(() => null, (e: unknown) => e);
+    expect(refusal).toMatchObject({
+      status: 400,
+      message: `${customer.code} · ${customer.name} is on credit hold — see /customers/${customer.id} to lift it`,
+    });
+    expect(readCreditHoldRefusal((refusal as Error).message))
+      .toEqual({ lead: `${customer.code} · ${customer.name} is on credit hold`, href: `/customers/${customer.id}` });
   });
 
   it("replaceShipperLines proceeds with the override + reason, recording it", async () => {

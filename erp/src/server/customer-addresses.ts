@@ -5,6 +5,7 @@ import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { ADDRESS_KINDS, type AddressKind } from "../lib/customer-constants";
+import { ADDRESS_CITY, ADDRESS_NAME, ADDRESS_STATE, ADDRESS_STREET, ADDRESS_ZIP } from "../lib/customer-boxes";
 
 export type AddressRow = {
   id: string; kind: AddressKind; name: string; street: string;
@@ -13,11 +14,13 @@ export type AddressRow = {
 
 const FIELDS = {
   kind: z.enum(ADDRESS_KINDS),
-  name: z.string().max(200).optional(),
-  street: z.string().max(200).optional(),
-  city: z.string().max(100).optional(),
-  state: z.string().max(50).optional(),
-  zip: z.string().max(20).optional(),
+  // Each limit is src/lib/customer-boxes.ts's, which the Add address row reads before it sends
+  // (ruling 17, T-77 to T-81). None is trimmed.
+  name: z.string().max(ADDRESS_NAME.max).optional(),
+  street: z.string().max(ADDRESS_STREET.max).optional(),
+  city: z.string().max(ADDRESS_CITY.max).optional(),
+  state: z.string().max(ADDRESS_STATE.max).optional(),
+  zip: z.string().max(ADDRESS_ZIP.max).optional(),
   isDefault: z.boolean().optional(),
   active: z.boolean().optional(),
 };

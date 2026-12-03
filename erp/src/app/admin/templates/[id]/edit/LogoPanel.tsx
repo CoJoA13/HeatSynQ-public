@@ -17,8 +17,9 @@ import { useRef, useState } from "react";
 import { logoSizeError } from "@/lib/upload-limits";
 import { ApiError, trackedFetch } from "@/lib/fetcher";
 import { FileChooser } from "@/components/FileChooser";
-import { CONTENT_WIDTH, LOGO_PLACEMENTS, type LogoPlacement, type TemplateConfig } from "@/lib/template-contracts";
+import { CONTENT_WIDTH, LOGO_PLACEMENTS, type LogoConfig, type LogoPlacement, type TemplateConfig } from "@/lib/template-contracts";
 import { clearLogoPlacement, setLogoPlacement, setLogoWidth } from "@/lib/template-editor";
+import { boxTypingAfter, logoWidthLine, pointsWidthInBounds, type BoxEvent } from "@/lib/template-boxes";
 import { DESIGNER_WORDS } from "@/lib/canvas-designer";
 import { INPUT_COMPACT } from "@/lib/ui-classes";
 
@@ -27,6 +28,42 @@ const PLACEMENT_LABELS: Record<LogoPlacement, string> = {
   "header-center": "Header — center",
   "header-right": "Header — right",
 };
+
+/** The Width (pt) box, stateless. It reads a typed figure as it always has (any number, a blank as
+ *  0, the top held to 564) and puts it straight into the working config; `onBox` is told of its
+ *  focus, each keystroke and its blur with whether the figure is in bounds, so the panel can hold
+ *  its refusal line until the box is left (`boxTypingAfter`). The blur saves nothing (listed in
+ *  tests/enter-commit-census.test.ts): the commit is onChange's. */
+export function LogoWidthBox({ logo, apply, disabled, editTitle, onBox }: {
+  logo: LogoConfig | null;
+  apply: (fn: (c: TemplateConfig) => TemplateConfig) => void;
+  disabled: boolean;
+  editTitle: string | undefined;
+  onBox: (event: BoxEvent, inBounds: boolean) => void;
+}) {
+  const held = logo === null || pointsWidthInBounds(logo.width);
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-ink-500">Width (pt)</span>
+      <input type="number" min={1} max={CONTENT_WIDTH} value={logo?.width ?? ""}
+             disabled={disabled || logo === null}
+             title={logo === null ? "Choose a placement first" : editTitle}
+             aria-label="Logo width"
+             onFocus={() => onBox("focus", held)}
+             onBlur={() => onBox("blur", held)}
+             onChange={(e) => {
+               const n = Number(e.target.value);
+               if (Number.isNaN(n)) return;
+               // Clamp to the input's max (Task 18 minor) so a typed over-max value doesn't rely
+               // on the server refusal; the config schema caps logo width at CONTENT_WIDTH.
+               const width = Math.min(CONTENT_WIDTH, n);
+               onBox("change", pointsWidthInBounds(width));
+               apply((c) => setLogoWidth(c, width));
+             }}
+             className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
+    </label>
+  );
+}
 
 export function LogoPanel({ templateId, logoMimeType, config, apply, disabled, editTitle, onLogoChanged, placementWithheld = false }: {
   templateId: string;
@@ -41,6 +78,10 @@ export function LogoPanel({ templateId, logoMimeType, config, apply, disabled, e
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Whether the Width (pt) box is being typed in: its refusal line waits for the box to be left
+  // (`logoWidthLine`). Save draft closes at once all the same (`boxBoundsError`).
+  const [typingWidth, setTypingWidth] = useState(false);
+  const widthLine = logoWidthLine(config, typingWidth);
   const fileRef = useRef<HTMLInputElement>(null);
   const path = `/api/templates/${templateId}/logo`;
   const logo = config.logo;
@@ -120,6 +161,7 @@ export function LogoPanel({ templateId, logoMimeType, config, apply, disabled, e
       {/* 2. Placement + width (config). A canvas template places its logo by the Logo item on the
           Design tab (PR C of #926), so the two boxes give way to the sentence that says so. */}
       {config.layout !== null ? <p className="text-sm text-ink-500">{DESIGNER_WORDS.logoPlaced}</p> : placementWithheld ? null : (
+      <>
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-ink-500">Placement</span>
@@ -133,21 +175,15 @@ export function LogoPanel({ templateId, logoMimeType, config, apply, disabled, e
             {LOGO_PLACEMENTS.map((p) => <option key={p} value={p}>{PLACEMENT_LABELS[p]}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <span className="text-ink-500">Width (pt)</span>
-          <input type="number" min={1} max={CONTENT_WIDTH} value={logo?.width ?? ""}
-                 disabled={disabled || logo === null}
-                 title={logo === null ? "Choose a placement first" : editTitle}
-                 aria-label="Logo width"
-                 onChange={(e) => {
-                   const n = Number(e.target.value);
-                   // Clamp to the input's max (Task 18 minor) so a typed over-max value doesn't rely
-                   // on the server refusal; the config schema caps logo width at CONTENT_WIDTH.
-                   if (!Number.isNaN(n)) apply((c) => setLogoWidth(c, Math.min(CONTENT_WIDTH, n)));
-                 }}
-                 className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
-        </label>
+        <LogoWidthBox logo={logo} apply={apply} disabled={disabled} editTitle={editTitle}
+                      onBox={(event, inBounds) => setTypingWidth((cur) => boxTypingAfter(cur, event, inBounds))} />
       </div>
+      {/* A width the config schema's bounds refuse (owner ruling 1 of 2026-11-27), under the row its
+          box stands in, as a type size's line stands under its row. */}
+      {widthLine !== null && (
+        <p className="mt-2 rounded bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">{widthLine}</p>
+      )}
+      </>
       )}
 
       {error && <p className="mt-2 text-xs text-red-700" role="alert">{error}</p>}

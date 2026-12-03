@@ -143,13 +143,13 @@ describe("the picker asks its leaf (#1056)", () => {
     expect(callsIn("openFresh")).toContain("openHighlight");
   });
 
-  it("typing filters through filterOptions, the arrows step through stepHighlight, Enter picks through enterPick, and the list is placed by listPlacement", () => {
+  it("typing filters through filterOptions, the arrows step through stepHighlight, Enter goes through enterAction (a pick through enterPick, ruling 3), and the list is placed by listPlacement", () => {
     const called = new Set<string>();
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) called.add(node.expression.text);
       ts.forEachChild(node, visit);
     };
     visit(sf);
-    for (const name of ["filterOptions", "stepHighlight", "listPlacement", "openHighlight", "enterPick"]) expect([...called]).toContain(name);
+    for (const name of ["filterOptions", "stepHighlight", "listPlacement", "openHighlight", "enterAction"]) expect([...called]).toContain(name);
   });
 });

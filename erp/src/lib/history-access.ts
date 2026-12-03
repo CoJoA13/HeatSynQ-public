@@ -5,15 +5,14 @@
 // then read "History could not be loaded." for what is a missing permission. The decision lives
 // here, pure, so tests/history-access.test.ts can pin it without a renderer; HistoryPanel asks it
 // before its fetch effect and before it subscribes to invalidations.
-import { gate, permissionsPending } from "./permission-ui";
+import { gate, permissionsFailed, permissionsPending } from "./permission-ui";
+import type { HeldPermissions } from "./permission-ui";
 
 export type HistoryAccess =
-  /** The permission read is still out: show "Loading history…" and send nothing. `gate()` reads
-   *  an unlanded array as no grants, so asking it now would flash "Requires admin.view" at an
-   *  admin before `/api/auth/me` lands. */
+  /** The permission read is still out: the panel shows `Loading…` (the one permission notice) and
+   *  sends nothing. */
   | { kind: "pending" }
-  /** The permission read failed: the panel keeps its failure sentence, since a failed read is
-   *  not a denial and the page's banner carries the error. */
+  /** The permission read failed: the panel shows the notice's failure, never a denial. */
   | { kind: "failed" }
   /** `admin.view` is not held: show the gate's own title and send nothing. */
   | { kind: "denied"; title: string }
@@ -21,10 +20,10 @@ export type HistoryAccess =
 
 /** The order matters: a landed array decides, whatever error an earlier attempt left; with no
  *  array, an error is a failure and no error is a read still out. */
-export function historyAccess(perms: string[] | undefined, error: string | null): HistoryAccess {
-  if (perms !== undefined) {
+export function historyAccess(perms: HeldPermissions, error: string | null): HistoryAccess {
+  if (perms !== undefined && !permissionsFailed(perms)) {
     const g = gate(perms, "admin.view");
-    return g.allowed ? { kind: "allowed" } : { kind: "denied", title: g.title ?? "Requires admin.view" };
+    return g.allowed ? { kind: "allowed" } : { kind: "denied", title: g.title ?? "" };
   }
   if (permissionsPending(perms, error)) return { kind: "pending" };
   return { kind: "failed" };

@@ -30,12 +30,12 @@ describe("part prices", () => {
     await asSystem(() => addPartPrice(partId, {
       processStepCodeId: straighten.id, position: 2, unitPrice: "1.0000", pricePer: "EACH" }));
     await asSystem(() => addPartPrice(partId, {
-      processStepCodeId: austemper.id, position: 1, unitPrice: "6.5100",
-      minimumCharge: "600.00", pricePer: "EACH" }));
+      processStepCodeId: austemper.id, position: 1, unitPrice: "5.6900",
+      minimumCharge: "500.00", pricePer: "EACH" }));
     const rows = await listPartPrices(partId);
     expect(rows.map((r) => r.stepCode)).toEqual(["AUST", "STRT"]);
-    expect(rows[0].unitPrice).toBe(6.51);
-    expect(rows[0].minimumCharge).toBe(600);
+    expect(rows[0].unitPrice).toBe(5.69);
+    expect(rows[0].minimumCharge).toBe(500);
   });
 
   it("refuses a second live price row for the same operation", async () => {
@@ -58,13 +58,13 @@ describe("part prices", () => {
     const { id: lotId } = await asSystem(() => addPartPrice(partId, {
       processStepCodeId: austemper.id, position: 1, pricePer: "LOT", unitPrice: "500.0000" }));
     await expect(asSystem(() => addPriceBreak(partId, lotId, { threshold: 500, price: "0.95" })))
-      .rejects.toThrow("A LOT-priced operation cannot carry price breaks");
+      .rejects.toMatchObject({ status: 400, message: "An operation priced per Lot (flat) cannot carry price breaks." });
 
     const { id: eachId } = await asSystem(() => addPartPrice(partId, {
       processStepCodeId: straighten.id, position: 2, pricePer: "EACH", unitPrice: "1.0000" }));
     await asSystem(() => addPriceBreak(partId, eachId, { threshold: 500, price: "0.95" }));
     await expect(asSystem(() => updatePartPrice(partId, eachId, { pricePer: "LOT" })))
-      .rejects.toThrow("A LOT-priced operation cannot carry price breaks");
+      .rejects.toMatchObject({ status: 400, message: "An operation priced per Lot (flat) cannot carry price breaks." });
   });
 
   it("refuses a soft-deleted step code", async () => {
@@ -86,7 +86,7 @@ describe("part prices", () => {
   it("audits a price row create/update/delete with a real diff", async () => {
     const { partId, austemper } = await fixture();
     const { id } = await asSystem(() => addPartPrice(partId, {
-      processStepCodeId: austemper.id, position: 1, unitPrice: "6.5100" }));
+      processStepCodeId: austemper.id, position: 1, unitPrice: "5.6900" }));
     await asSystem(() => updatePartPrice(partId, id, { unitPrice: "7.0000" }));
     await asSystem(() => deletePartPrice(partId, id));
     const entries = await prisma.auditLog.findMany({
@@ -94,7 +94,7 @@ describe("part prices", () => {
     expect(entries.map((e) => e.action)).toEqual(["create", "update", "delete"]);
     const before = entries[1].before as { unitPrice: string };
     const after = entries[1].after as { unitPrice: string };
-    expect(Number(before.unitPrice)).toBe(6.51);
+    expect(Number(before.unitPrice)).toBe(5.69);
     expect(Number(after.unitPrice)).toBe(7);
   });
 

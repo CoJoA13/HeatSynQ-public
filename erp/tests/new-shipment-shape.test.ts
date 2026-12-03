@@ -51,6 +51,23 @@ describe("New shipment's shape (PR 4)", () => {
     expect(src).toContain("focusWhenShown(() => refusedBox(document, refused.ids[0])");
   });
 
+  // Ruling 17 (T31 to T37): a refused Save names a too-long header text's box by its id, so the
+  // box each id sits on must be the one that holds that field, or the cursor and the mark land
+  // elsewhere. Read from the page's own tags: the id, then the field its onChange writes.
+  it("puts each header text box's id on the box that holds that field", () => {
+    const boxOf = (id: string) => tags.filter((t) => (t.name === "input" || t.name === "textarea") && t.attr("id") === id)
+      .map((t) => [t.name, t.attr("value"), /changeField\("(\w+)"/.exec(t.attr("onChange") ?? "")?.[1]]);
+    expect(boxOf("SHIPMENT_BOX.route")).toEqual([["input", "route", "route"]]);
+    expect(boxOf("SHIPMENT_BOX.comments")).toEqual([["textarea", "comments", "comments"]]);
+    expect(boxOf("SHIPMENT_BOX.freightClass")).toEqual([["input", "freightClass", "freightClass"]]);
+    expect(boxOf("SHIPMENT_BOX.freightDescription")).toEqual([["input", "freightDescription", "freightDescription"]]);
+    expect(boxOf("SHIPMENT_BOX.proNumber")).toEqual([["input", "proNumber", "proNumber"]]);
+    expect(boxOf("SHIPMENT_BOX.scacCode")).toEqual([["input", "scacCode", "scacCode"]]);
+    // The boxes that already had one, by the same reading.
+    expect(boxOf("SHIPMENT_BOX.packageCount")).toEqual([["input", "packageCount", "packageCount"]]);
+    expect(boxOf("SHIPMENT_BOX.creditHoldReason")).toEqual([["input", "creditHoldReason", "creditHoldReason"]]);
+  });
+
   it("asks the two questions through the modal", () => {
     expect(src).not.toMatch(/\bconfirm\(/);
     expect(src).not.toMatch(/\bconfirmDiscard\(/);
@@ -67,5 +84,15 @@ describe("New shipment's shape (PR 4)", () => {
     expect(jsxTexts(GRIDS, "th")).toContain("Close line short");
     expect(jsxTexts(GRIDS, "th")).not.toContain("Close short");
     expect(jsxTexts(GRIDS, "h4")).toEqual(["Lines", "Containers", "Shipment serials"]);
+  });
+
+  // The sticky banner (R13) is the shared composite the quote page reads too (owner, 2026-11-28).
+  it("draws its banner through the shared sticky composite, with the alert role it had", () => {
+    const banners = named("p").filter((t) => t.attr("className") === "REFUSAL_BANNER");
+    expect(banners.map((t) => t.text)).toEqual(['<p role="alert" className={REFUSAL_BANNER}>']);
+    expect(squash(src)).toContain(
+      '{(error ?? permsError) && ( <p role="alert" className={REFUSAL_BANNER}><RefusalText message={error ?? permsError ?? ""} /></p> )}');
+    // The page spells the composite's classes nowhere of its own.
+    expect(src).not.toMatch(/\bsticky\b|max-h-\[33vh\]/);
   });
 });

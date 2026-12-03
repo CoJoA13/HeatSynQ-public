@@ -15,11 +15,20 @@ import { focusWhenShown } from "@/lib/focus-when-shown";
 import { NO_ROLE_SELECTED, ROLE_TAB_LABEL, deleteRoleGate, roleTabs, specialActionName } from "@/lib/role-tabs";
 import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
+import { addRoleRefusal } from "@/lib/user-boxes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusPanelFirstBox } from "@/lib/focus-new-row";
+import { areaWord } from "@/lib/permission-words";
+import { LoadedList } from "@/components/PageStatus";
 
 type Role = { id: string; name: string; permissions: string[]; userCount: number };
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
+  // Whether a read of the list has landed (ruling 7: Loading… until then, never a bare header).
+  const [rolesLoaded, setRolesLoaded] = useState(false);
+  // A failed first read: the page's line says why, and the list says nothing (not `Loading…` for good).
+  const [rolesFailed, setRolesFailed] = useState(false);
   const [selected, setSelected] = useState<Role | null>(null);
   const [newName, setNewName] = useState("");
   // The page's line is the list read's. A role's own writes report beside it (owner ruling R1, P6
@@ -64,12 +73,13 @@ export default function RolesPage() {
       const data = await api<Role[]>("/api/admin/roles");
       if (rolesRefGate.accept(ticket)) rolesRef.current = data;
       if (!latest.isCurrent(ticket)) return false; // a slower, now-superseded load lost the state race
-      setRoles(data);
+      setRoles(data); setRolesLoaded(true); setRolesFailed(false);
       setSelected((cur) => (cur ? data.find((r) => r.id === cur.id) ?? null : null));
       return true;
     } catch (e) {
       // F7 (customers/page.tsx): a superseded load's rejection must not clobber current state.
       if (!latest.isCurrent(ticket)) return false;
+      setRolesFailed(true); // a current read failed: the list stops saying Loading…, whichever read it was
       throw e;
     }
   }, [latest, rolesRefGate]);
@@ -94,12 +104,20 @@ export default function RolesPage() {
   }
 
   async function create() {
+    // An empty name is refused before a request (ruling 17; `user-boxes.ts`), under the Add row.
+    const refused = addRoleRefusal(newName);
+    if (refused) { setAddMessage(refused); return; }
     await createHold.run(async () => {
-      try { await api("/api/admin/roles", { method: "POST", body: JSON.stringify({ name: newName }) }); }
+      let created: { id: string };
+      try { created = await api<{ id: string }>("/api/admin/roles", { method: "POST", body: JSON.stringify({ name: newName }) }); }
       catch (e) { setAddMessage((e as Error).message); return; }
       setNewName(""); setAddMessage(null);
       // The refresh after the write: its failure is the page's line, and one that landed clears it.
       try { if (await load()) setError(null); } catch (e) { setError((e as Error).message); }
+      // Ruling 3 (the owner's answer 1): the new role opens in Area permissions, the cursor in that
+      // tab's first box. A role the refresh did not bring opens nothing.
+      const role = rolesRef.current.find((r) => r.id === created.id);
+      if (role) { openRole(role); focusPanelFirstBox("area"); }
     });
   }
 
@@ -173,6 +191,7 @@ export default function RolesPage() {
         roles: (
           <>
             <div id="role-list" className={`${CARD_FLUSH} mb-3 overflow-x-auto`}>
+              <LoadedList loaded={rolesLoaded} failed={rolesFailed} count={roles.length} empty="No roles yet." className="p-3">
               <table className="w-full text-sm">
                 <thead><tr className="border-b text-left">
                   <th className={`${TABLE_HEAD} p-2`}>Role</th><th className={`${TABLE_HEAD} p-2`}>Users</th>
@@ -194,11 +213,12 @@ export default function RolesPage() {
                   ))}
                 </tbody>
               </table>
+              </LoadedList>
             </div>
             <div id="new-role" className={CARD}>
               <div className="flex max-w-md gap-2">
                 <input ref={nameRef} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New role name"
-                       disabled={canEdit.disabled} title={canEdit.title}
+                       disabled={canEdit.disabled} title={canEdit.title} onKeyDown={(e) => addRowEnter(e, canEdit.disabled || creating, create)}
                        className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
                 <button onClick={create} disabled={canEdit.disabled || creating} title={canEdit.title}
                         className={BUTTON_PRIMARY_COMPACT}>
@@ -223,7 +243,8 @@ export default function RolesPage() {
                   <tbody>
                     {AREAS.map((area) => (
                       <tr key={area} className="border-t">
-                        <td className={`${TABLE_CELL} capitalize`}>{area}</td>
+                        {/* The area's word, as every denial sentence names it (`permission-words.ts`). */}
+                        <td className={TABLE_CELL}>{areaWord(area)}</td>
                         {CRUD_ACTIONS.map((action) => {
                           const key = `${area}.${action}`;
                           return (

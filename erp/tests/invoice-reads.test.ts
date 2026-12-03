@@ -240,7 +240,7 @@ describe("invoice: applyMutation registers each dispatch (#573, the hub's #550 r
       new ApiError("The invoice's shipments changed since it was calculated. Recalculate it first.", 409),
       new ApiError("Request failed (500)", 500),
       new ApiError("Not signed in", 401),
-      new ApiError("You do not have permission for that", 403),
+      new ApiError("Requires the Invoicing edit permission.", 403),
       new TypeError("Failed to fetch"),
       new UnreadableAnswerError(WRITE_ANSWER_UNREADABLE, { cause: new SyntaxError("Unexpected end of JSON input") }),
     ];

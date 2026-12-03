@@ -246,7 +246,7 @@ describe("snapshot + release: order corrections after shipment references", () =
     const withRider = await addRiderLine(order, { qty: 5, weight: "10.00" });
     const rider = withRider.lines[1];
     const code = await prisma.inspectionCode.create({ data: { name: "SSR-Hardness" } });
-    await asSystem(() => addPartInspection(rider.partId, { inspectionCodeId: code.id, sort: 0, min: 28, max: 32 }));
+    await asSystem(() => addPartInspection(rider.partId, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
     expect(cert.requirements.some((r) => r.orderLineId === rider.id)).toBe(true);
 
@@ -707,13 +707,13 @@ describe("snapshot + release: order corrections after shipment references", () =
     it("when its container type's default is changed, and through the shipment's own save with no figure named", async () => {
       const { basket, bin, shipper, so } = await shippedBasketRow();
 
-      await prisma.containerType.update({ where: { id: basket.id }, data: { tareEach: "310.00" } });
+      await prisma.containerType.update({ where: { id: basket.id }, data: { tareEach: "295.00" } });
       expect((await getShipper(shipper.id)).orders[0].containers[0].tareEach).toBe(7.25);
       expect(await storedTareEach(so.id)).toEqual(["7.25"]);
 
       // Saving the shipment's Containers with no figure named re-creates its linked row with the
       // figure the shipment held. The order's row still holds 42.50 and the type's default is now
-      // 310.00: neither is taken.
+      // 295.00: neither is taken.
       await replaceShipperContainers(shipper.id, so.id, [{ orderContainerId: bin.id, count: 1 }]);
       expect(await storedTareEach(so.id)).toEqual(["7.25"]);
     });

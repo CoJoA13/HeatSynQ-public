@@ -35,15 +35,15 @@ export async function run(page, shot, ctx) {
   await openRecordTab(page, "Customer & route"); // the hold's notice and reason box sit there (PR 4)
   await page.getByText(/is on credit hold/).first().waitFor({ state: "visible" });
   await page.getByRole("link", { name: "see their record", exact: true }).first().waitFor({ state: "visible" });
-  await page.getByText(/requires the/).waitFor({ state: "visible" });
-  await page.getByText("override_credit_hold", { exact: true }).waitFor({ state: "visible" });
+  // Ruling 13: the permission is named in the Roles page's words.
+  await page.getByText('Saving a shipment for them requires the "override credit hold" special action.', { exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByLabel("Credit hold override reason", { exact: true }).count(), 0,
     "an actor without the override action must not be offered a reason field");
 
   const saveButton = page.getByRole("button", { name: "Save shipment", exact: true });
   assert.equal(await saveButton.isDisabled(), true, "Save must be disabled for a held customer without the override action");
   assert.match((await saveButton.getAttribute("title")) ?? "",
-    /is on credit hold — saving requires the override_credit_hold action$/);
+    /is on credit hold — saving requires the "override credit hold" special action\.$/);
   await shot("clerk-blocked");
 
   // --- Re-login as the admin (holds action.override_credit_hold) for the override half. ---

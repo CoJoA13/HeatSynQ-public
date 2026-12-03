@@ -144,3 +144,34 @@ describe("confirmDiscard is the Shell's alone (ruling 5)", () => {
     expect(callers).toEqual(["components/Shell.tsx"]);
   });
 });
+
+// Owner ruling 17 of the 2026-11-26 screen review (row T30): the reason form takes one optional
+// check of the typed reason (`refusal`, src/lib/modal.ts), and the saved shipment's Reverse is the
+// one dialog handed one, because its reason is the one a schema limits and the dialog can exceed.
+// Every other reason dialog is as it was: a census of the whole of src/, so a second site that
+// passes a check is a decision, and Reverse losing its own reds this.
+describe("the reason form's own check is Reverse's alone (ruling 17)", () => {
+  const SRC = fileURLToPath(new URL("../src", import.meta.url));
+  const sources = (readdirSync(SRC, { recursive: true }) as string[])
+    .filter((file) => /\.tsx?$/.test(file) && !/\.d\.ts$/.test(file));
+  const asks = sources.flatMap((file) => calls(readFileSync(`${SRC}/${file}`, "utf8"), "askReason").map((ask) => ({ file: file.split("\\").join("/"), ask })));
+
+  it("finds the reason dialogs", () => {
+    expect(asks.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("only the shipment's Reverse passes a check, and it measures the reason as typed against the Reverse reason's box", () => {
+    const checked = asks.filter(({ ask }) => /\brefusal\s*:/.test(ask));
+    expect(checked.map(({ file }) => file)).toEqual(["app/shipping/[id]/ShipmentDetail.tsx"]);
+    expect(checked[0].ask).toContain('verb: "reversing", blankRefusal: "A reason is required to reverse a shipment."');
+    expect(checked[0].ask).toContain("refusal: (typed) => textRefusal(typed, REVERSE_REASON)");
+  });
+
+  it("the shipment's Void asks with no check", () => {
+    const shipment = asks.filter(({ file }) => file === "app/shipping/[id]/ShipmentDetail.tsx").map(({ ask }) => ask);
+    expect(shipment).toHaveLength(2);
+    const voiding = shipment.find((ask) => ask.includes('verb: "voiding"'));
+    expect(voiding).toBeDefined();
+    expect(voiding).not.toMatch(/\brefusal\s*:/);
+  });
+});

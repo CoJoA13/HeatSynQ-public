@@ -89,7 +89,7 @@ export type BolData = {
 // (the traveler's own rule) so output never tracks the server's.
 // ---------------------------------------------------------------------------------------------
 
-/** Thousands-separated per the knob, at most 2 decimals, trailing zeros dropped — "11,415". */
+/** Thousands-separated per the knob, at most 2 decimals, trailing zeros dropped — "12,630". */
 function makeNum(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping });
@@ -101,7 +101,7 @@ const MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 
 /**
  * The ship-from line's date, driven by the contract's ONE date knob (default "MMM - DD - YYYY" —
- * the sample's own "Jul - 06 - 2026"). The paper's ONLY date slot — see the header comment's
+ * e.g. "Jul - 09 - 2026"). The paper's ONLY date slot — see the header comment's
  * no-trap note. Pure string work — parsing to a Date would drag a timezone into a date-only
  * value (src/lib/business-days.ts's whole point).
  */
@@ -577,7 +577,7 @@ const CONSIGNEE_LABEL: LabelStyle = { fontSize: 9, bold: true };
 export const BOL_CARRIER_LABEL: LabelStyle = CONSIGNEE_LABEL;
 
 /** Consigned to / Destination, from the ship-to address — how a third-party consignee like the
- *  sample's "Example Coating" is expressed (spec §10.2, §3's closing note). Hand-laid: each field
+ *  fixture's "Example Finishing" is expressed (spec §10.2, §3's closing note). Hand-laid: each field
  *  keeps the sample's fixed position and drops its label+rule pair when hidden (config order
  *  does not rearrange within this block); the captions are furniture riding with their rows. */
 function consignedBlock(ctx: Ctx, d: BolData): Content[] {

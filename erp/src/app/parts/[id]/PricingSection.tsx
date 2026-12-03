@@ -23,6 +23,9 @@ import { isEnterCommit, type EnterKeyEvent } from "@/lib/enter-commit";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { labelledOptions } from "@/lib/menu-options";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow } from "@/lib/focus-new-row";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 // Local mirrors of src/server/part-prices.ts's PartPriceRow/PartBreakRow — not imported from
 // src/server/**, since a client component pulling from there drags node:async_hooks and Prisma
@@ -52,7 +55,7 @@ export function PricingSection({
   partId, perms, onOptionsError, editGuard,
 }: {
   partId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
   onOptionsError: (message: string) => void;
   /** The page's one edit guard (#652): the three money boxes of each row register as keyed cells
    *  of the "prices" collection and every landing of `rows` goes through `applyRows`, so a reload
@@ -70,7 +73,7 @@ export function PricingSection({
   // all) and change_prices (can they touch pricing specifically), spec §7. Computed once and
   // reused rather than re-derived per control. The title favors whichever is actually the
   // blocker: a user who holds change_prices but not parts.edit sees the edit gate's reason
-  // instead of "Requires change_prices" for a control they were never going to be allowed to
+  // instead of `Requires the "change prices" special action.` for a control they were never going to be allowed to
   // touch regardless. (Carried over from the pre-Phase-5A PricingSection.)
   const disabled = canEdit.disabled || priceGate.disabled;
   const title = canEdit.disabled ? canEdit.title : priceGate.title;
@@ -85,6 +88,8 @@ export function PricingSection({
   // flight OR had already failed — a failed load is the steady state on an error, not a
   // transient race, so without this a duplicate position-0 could sit there indefinitely.
   const [rowsReady, setRowsReady] = useState(false);
+  // A failed first read shows no Loading…: its sentence is the red line at the foot (ruling 7).
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [codes, setCodes] = useState<StepCodeOption[]>([]);
   const [codesRead, setCodesRead] = useState<OptionsRead>("loading");
   const [addCodeId, setAddCodeId] = useState("");
@@ -132,8 +137,9 @@ export function PricingSection({
         setRows(editGuard.applyRows("prices", data));
         setBreakTexts((cur) => retainBreakTexts(cur, data.flatMap((r) => r.breaks.map((b) => b.id))));
         setRowsReady(true);
+        setRowsFailed(false);
       },
-    ),
+    ).catch((e: unknown) => { setRowsFailed(true); throw e; }),
     [partId, saveScope, editGuard],
   );
   useEffect(() => { load().catch((e) => onError((e as Error).message)); }, [load, onError]);
@@ -294,13 +300,14 @@ export function PricingSection({
       // The highest position actually present, plus one — not rows.length, which duplicates a
       // position after a mid-list delete (the InspectionsSection F6 fix).
       const nextPosition = rows.length ? Math.max(...rows.map((r) => r.position)) + 1 : 0;
-      await api(`/api/parts/${partId}/prices`, {
+      const created = await api<{ id: string }>(`/api/parts/${partId}/prices`, {
         method: "POST", body: JSON.stringify({ processStepCodeId: addCodeId, position: nextPosition }),
       });
       setAddCodeId("");
       onError(null);
       invalidateHistory(); // #14 item 1
       await load();
+      focusAddedRow(created.id); // ruling 3: the cursor goes to the new operation's first box
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -391,13 +398,14 @@ export function PricingSection({
     }
     setAddingBreak(true);
     try {
-      await api(`/api/parts/${partId}/prices/${priceId}/breaks`, {
+      const created = await api<{ id: string }>(`/api/parts/${partId}/prices/${priceId}/breaks`, {
         method: "POST", body: JSON.stringify({ threshold: draft.threshold, price: draft.price }),
       });
       setBreakDrafts((cur) => ({ ...cur, [priceId]: { threshold: "", price: "" } }));
       onError(null);
       invalidateHistory(); // #14 item 1
       await load();
+      focusAddedRow(created.id); // ruling 3: the cursor goes to the new break's first box
     } catch (e) { onError((e as Error).message); }
     finally { setAddingBreak(false); }
   }
@@ -417,7 +425,10 @@ export function PricingSection({
     <section className={`${CARD} mb-6`}>
       <h2 className="mb-2 font-medium">Operation prices</h2>
 
-      {rows.length === 0 && (
+      {/* Only once a read has landed: before it, and after it fails (the red line at the foot),
+          the section does not know that the part has no priced operations. */}
+      {!rowsReady && !rowsFailed && <p className="mb-3 text-sm text-ink-500">Loading…</p>}
+      {rowsReady && rows.length === 0 && (
         <p className="mb-3 text-sm text-ink-500">No priced operations yet — add one below.</p>
       )}
 
@@ -461,7 +472,9 @@ export function PricingSection({
                 </div>
               </div>
 
-              <div className="mb-3 grid grid-cols-4 gap-3">
+              {/* The new operation's first box is its Setup charge (ruling 3): the code picker above was
+                  what the operation was added from, and focusing it would open its list again. */}
+              <div data-row-first={row.id} className="mb-3 grid grid-cols-4 gap-3">
                 <label className="block text-sm">
                   {SETUP_CHARGE.label}
                   <input aria-label={SETUP_CHARGE.label} value={row.setupCharge ?? ""} inputMode="decimal"
@@ -514,7 +527,7 @@ export function PricingSection({
                 </thead>
                 <tbody>
                   {row.breaks.map((b) => (
-                    <tr key={b.id} className="border-t">
+                    <tr key={b.id} data-row-first={b.id} className="border-t">
                       <td className="py-1">
                         <input value={breakText(b, "threshold")} inputMode="decimal"
                                readOnly={disabled} title={title}
@@ -549,10 +562,12 @@ export function PricingSection({
                 <input value={draftFor(row.id).threshold} placeholder={BREAK_THRESHOLD.label} inputMode="decimal"
                        disabled={disabled} title={title}
                        onChange={(e) => setBreakDraft(row.id, "threshold", e.target.value)}
+                       onKeyDown={(e) => addRowEnter(e, disabled || !draftFor(row.id).threshold || !draftFor(row.id).price || addingBreak, () => addBreak(row.id))}
                        className={`${INPUT_COMPACT} w-24`} />
                 <input value={draftFor(row.id).price} placeholder={BREAK_PRICE.label} inputMode="decimal"
                        disabled={disabled} title={title}
                        onChange={(e) => setBreakDraft(row.id, "price", e.target.value)}
+                       onKeyDown={(e) => addRowEnter(e, disabled || !draftFor(row.id).threshold || !draftFor(row.id).price || addingBreak, () => addBreak(row.id))}
                        className={`${INPUT_COMPACT} w-24`} />
                 <button onClick={() => addBreak(row.id)}
                         disabled={disabled || !draftFor(row.id).threshold || !draftFor(row.id).price || addingBreak}
@@ -571,7 +586,8 @@ export function PricingSection({
                   title={optionsSelectTitle(priceEdit, codesRead)}
                   onSelect={(v) => setAddCodeId(v)}
                   options={labelledOptions(codes.filter((c) => c.active), (c) => c.name, { blank: "Add operation: code…" })}
-                  ariaLabel="Add operation: code" className="w-72" />
+                  ariaLabel="Add operation: code" className="w-72"
+                  onEnter={(e) => addRowEnter(e, disabled || !addCodeId || addingRow || !rowsReady, addRow)} />
         <button onClick={addRow} disabled={disabled || !addCodeId || addingRow || !rowsReady}
                 title={!rowsReady ? "Price rows have not finished loading yet — reload the page and try again."
                   : addingRow ? "Adding…" : title}

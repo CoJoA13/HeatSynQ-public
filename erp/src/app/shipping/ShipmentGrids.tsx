@@ -18,7 +18,7 @@ import { pickerEmptySentence } from "@/lib/shipment-gates";
 // `onPatch(row, field, value)`, `onRemove(row)`, `onAddRows(fields[])` — batch-shaped for the same
 // reason `useBulkGrid.addRows` is (fix-wave R4 finding 7: "Add all remaining" appends the whole
 // batch in ONE state update).
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Gate } from "@/lib/permission-ui";
 import { pickerAddTitle } from "@/lib/waiting-titles";
 import { shipRemainder } from "@/lib/ship-remainder";
@@ -29,6 +29,8 @@ import { TARE_EACH_LB, TARE_TOTAL_LB } from "@/lib/weight-terms";
 import { SHIP_NOW_NET_WEIGHT } from "@/lib/shipment-boxes";
 import { WeightOfferNote } from "@/components/WeightOfferNote";
 import { INPUT_COMPACT, LINK } from "@/lib/ui-classes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRowOnceKnown, newRowKey } from "@/lib/focus-new-row";
 
 /** How a view names a row back to its owner: the owner's own key (a server row id on the edit
  *  page's existing rows, a client-generated id everywhere else) plus which kind it is — exactly
@@ -91,7 +93,7 @@ export function LinesGridView({
   onAddRows: (rows: LineFields[]) => void;
   footer?: ReactNode;
   /** Why the add picker is empty, when the reason is not that everything is on the shipment
-   *  already. The saved page passes "Requires orders.view" for a viewer whose order catalog was
+   *  already. The saved page passes "Requires the Orders view permission." for a viewer whose order catalog was
    *  never read (#472), and, while its grid has no baseline, the grid's recovery notice's first
    *  sentence in loading, unavailable and error (`pickerEmptyReason`, #483). Text beside the
    *  picker, never an option. */
@@ -102,10 +104,16 @@ export function LinesGridView({
 }) {
   const [pick, setPick] = useState("");
 
+  // The rows as the newest render drew them, for an add's cursor (ruling 3).
+  const rowsNow = useRef(rows);
+  useEffect(() => { rowsNow.current = rows; });
   function addPicked() {
     const c = candidates.find((x) => x.id === pick);
     if (!c) return;
+    const before = rowsNow.current.map((r) => r.key);
     onAddRows([prefillLineRow(c, shippedByLineId.get(c.id))]);
+    // Ruling 3: the cursor goes to the new row's first box, once the grid draws it.
+    focusAddedRowOnceKnown(() => newRowKey(before, rowsNow.current.map((r) => r.key)));
     setPick("");
   }
   function addAllRemaining() {
@@ -169,7 +177,7 @@ export function LinesGridView({
               // appear or go, and the box would lose focus mid-number.
               return (
                 <Fragment key={row.key}>
-                  <tr className="border-t align-top">
+                  <tr data-row-first={row.key} className="border-t align-top">
                     <td className="py-1">
                       <div className="font-mono">{info?.partNumber ?? row.orderLineId}</div>
                       {info && <div className="text-xs text-ink-500">{info.partName}</div>}
@@ -235,6 +243,7 @@ export function LinesGridView({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={!gate.allowed || candidates.length === 0}
+                onKeyDown={(e) => addRowEnter(e, !gate.allowed || !pick, addPicked)}
                 title={gate.title} aria-label="Add line" className={`${INPUT_COMPACT} disabled:cursor-not-allowed disabled:bg-surface-50`}>
           {/* C7a (#239): the empty option used to double as a status sentence — "Every order line
               is on this shipment" sat inside a picker, reading as something you could choose, in a
@@ -330,10 +339,16 @@ export function ContainersGridView({
   // tests/shipment-containers-grid.test.tsx lifts `addPicked` and `addAllRemaining` out of this
   // view and runs them by their free names: `candidates`, `pick`, `onAddRows`, `setPick` and
   // `prefillContainerRow`.
+  // The rows as the newest render drew them, for an add's cursor (ruling 3).
+  const rowsNow = useRef(rows);
+  useEffect(() => { rowsNow.current = rows; });
   function addPicked() {
     const c = candidates.find((x) => x.id === pick);
     if (!c) return;
+    const before = rowsNow.current.map((r) => r.key);
     onAddRows([prefillContainerRow(c)]);
+    // Ruling 3: the cursor goes to the new row's first box, once the grid draws it.
+    focusAddedRowOnceKnown(() => newRowKey(before, rowsNow.current.map((r) => r.key)));
     setPick("");
   }
   function addAllRemaining() {
@@ -377,7 +392,7 @@ export function ContainersGridView({
               const keptInfo = keptByKey?.get(row.key);
               const info = kept ? keptInfo : infoById.get(row.orderContainerId);
               return (
-                <tr key={row.key} className="border-t">
+                <tr key={row.key} data-row-first={row.key} className="border-t">
                   <td className="break-words py-1">{info?.typeName ?? row.orderContainerId}</td>
                   <td className="break-words text-ink-500">{info?.customerContainerId || "—"}</td>
                   <td className="pr-2">
@@ -412,6 +427,7 @@ export function ContainersGridView({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={!gate.allowed || candidates.length === 0}
+                onKeyDown={(e) => addRowEnter(e, !gate.allowed || !pick, addPicked)}
                 title={gate.title} aria-label="Add container" className={`${INPUT_COMPACT} disabled:cursor-not-allowed disabled:bg-surface-50`}>
           {/* C7a (#239) — see the Lines grid above for the reasoning. */}
           <option value="">Add container…</option>
@@ -475,10 +491,16 @@ export function SerialsGridView({
 }) {
   const [pick, setPick] = useState("");
 
+  // The rows as the newest render drew them, for an add's cursor (ruling 3).
+  const rowsNow = useRef(rows);
+  useEffect(() => { rowsNow.current = rows; });
   function addPicked() {
     const s = candidates.find((x) => x.id === pick);
     if (!s) return;
+    const before = rowsNow.current.map((r) => r.key);
     onAddRows([prefillSerialRow(s)]);
+    // Ruling 3: the cursor goes to the new row's first box, once the grid draws it.
+    focusAddedRowOnceKnown(() => newRowKey(before, rowsNow.current.map((r) => r.key)));
     setPick("");
   }
   function addAllRemaining() {
@@ -506,7 +528,7 @@ export function SerialsGridView({
             {rows.map((row, i) => {
               const info = infoById.get(row.orderSerialId);
               return (
-                <tr key={row.key} className="border-t">
+                <tr key={row.key} data-row-first={row.key} className="border-t">
                   <td className="py-1 font-mono">{info?.serial ?? row.orderSerialId}</td>
                   <td className="text-ink-500">{info?.description || "—"}</td>
                   <td className="text-center">
@@ -528,6 +550,7 @@ export function SerialsGridView({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={!gate.allowed || candidates.length === 0}
+                onKeyDown={(e) => addRowEnter(e, !gate.allowed || !pick, addPicked)}
                 title={gate.title} aria-label="Add serial" className={`${INPUT_COMPACT} disabled:cursor-not-allowed disabled:bg-surface-50`}>
           {/* C7a (#239) — see the Lines grid above for the reasoning. */}
           <option value="">Add serial…</option>

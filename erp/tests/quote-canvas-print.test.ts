@@ -187,7 +187,7 @@ describe("printQuote with a canvas template", () => {
     for (const [name, quoteId] of [["closed", closed.quote.id], ["expired", expired.quote.id]] as const) {
       const stored = await storedPrint((await asSystem(() => printQuote(quoteId))).documentId);
       expect(stored.templateVersionId, name).toBe(versionId);
-      expect(lineTexts(stored.bytes), name).toContain("Customer part name");
+      expect(lineTexts(stored.bytes), name).toContain("Sample bracket");
     }
   }, 60_000);
 
@@ -215,8 +215,8 @@ describe("printQuote with a canvas template", () => {
   // same `readQuotePdfData`, so a customer taking Admin's surcharge prints its row under each line's
   // last price row, and an opted-out customer prints none. The rows are a pin (the canvas adds no
   // read); the stamps are mutation 3's witness.
-  it("the customer's surcharge settings reach the canvas: a customer taking EnergySur prints its estimate under each line, one opted out prints none", async () => {
-    await makeSurcharge("EnergySur", "0.040000");
+  it("the customer's surcharge settings reach the canvas: a customer taking EnergyFee prints its estimate under each line, one opted out prints none", async () => {
+    await makeSurcharge("EnergyFee", "0.040000");
     const taking = await quotedCustomer({ lines: 2 });
     const optedOut = await quotedCustomer({ lines: 2, surchargeOptOut: true });
     const versionId = await publishQuoteTemplate(
@@ -226,12 +226,12 @@ describe("printQuote with a canvas template", () => {
     const stored = await storedPrint((await asSystem(() => printQuote(taking.quote.id))).documentId);
     expect(stored.templateVersionId).toBe(versionId);
     const [page] = textLinesWithY(stored.bytes);
-    const estimates = page.filter((l) => l.text.startsWith("EnergySur 4% (estimate):"));
-    expect(estimates.map((l) => l.text)).toEqual(["EnergySur 4% (estimate):$4.08", "EnergySur 4% (estimate):$4.08"]);
-    // Each line's one price row (its step, Bake) prints above its own estimate, and the second line's
+    const estimates = page.filter((l) => l.text.startsWith("EnergyFee 4% (estimate):"));
+    expect(estimates.map((l) => l.text)).toEqual(["EnergyFee 4% (estimate):$5.00", "EnergyFee 4% (estimate):$5.00"]);
+    // Each line's one price row (its step, Stress Relieve) prints above its own estimate, and the second line's
     // price row below the first line's estimate: price 1, estimate 1, price 2, estimate 2, top down
     // (a PDF's y grows upward, so the baselines fall).
-    const prices = page.filter((l) => l.text.startsWith("Bake"));
+    const prices = page.filter((l) => l.text.startsWith("Stress Relieve"));
     expect(prices).toHaveLength(2);
     const ys = [prices[0].y, estimates[0].y, prices[1].y, estimates[1].y];
     expect([...ys].sort((a, b) => b - a)).toEqual(ys);
@@ -239,8 +239,8 @@ describe("printQuote with a canvas template", () => {
 
     const none = await storedPrint((await asSystem(() => printQuote(optedOut.quote.id))).documentId);
     expect(none.templateVersionId).toBe(versionId);
-    expect(lineTexts(none.bytes).filter((l) => l.includes("EnergySur"))).toEqual([]);
-    expect(lineTexts(none.bytes).filter((l) => l.startsWith("Bake"))).toHaveLength(2);
+    expect(lineTexts(none.bytes).filter((l) => l.includes("EnergyFee"))).toEqual([]);
+    expect(lineTexts(none.bytes).filter((l) => l.startsWith("Stress Relieve"))).toHaveLength(2);
   }, 60_000);
 
   // The quote is live paper on a canvas as in the flow: the second print reads the customer's current
@@ -254,7 +254,7 @@ describe("printQuote with a canvas template", () => {
     const first = await storedPrint((await asSystem(() => printQuote(quote.id))).documentId);
     expect(first.templateVersionId).toBe(versionId);
     expect(lineTexts(first.bytes)).toContain("700 Demo Drive");
-    expect(lineTexts(first.bytes)).toContain("Our terms are net 30");
+    expect(lineTexts(first.bytes)).toContain("Payment terms: net 30 days.");
 
     // A test write of the default bill-to's street, and the quote's notes through its own mutator.
     await prisma.customerAddress.updateMany({
@@ -268,7 +268,7 @@ describe("printQuote with a canvas template", () => {
     expect(lines).toContain("12 New Street");
     expect(lines).not.toContain("700 Demo Drive");
     expect(lines).toContain("Prices firm for 60 days");
-    expect(lines).not.toContain("Our terms are net 30");
+    expect(lines).not.toContain("Payment terms: net 30 days.");
 
     // The flow's paper of the same moment prints the same two lines.
     const settings = await quotePrintSettings();
@@ -359,7 +359,7 @@ describe("the quote canvas print's budget (design 2026-11-12 §5.4)", () => {
 
   it.skipIf(process.env.CANVAS_TIMING !== "1")("CANVAS timing: a quote canvas print at 1, 40 and 200 lines", async () => {
     // The one data set.
-    await makeSurcharge("EnergySur", "0.040000");
+    await makeSurcharge("EnergyFee", "0.040000");
     const customer = await makeCustomer();
     await makeBillTo(customer.id);
     const quotes: { lines: number; id: string }[] = [];
@@ -477,7 +477,7 @@ describe("the quote canvas print's budget (design 2026-11-12 §5.4)", () => {
       const stored = await storedPrint(d.documentId);
       expect(stored.templateVersionId, label).toBe(d.pass === "C" ? canvas : standard);
       if (d.print === 1) {
-        expect(lineTexts(stored.bytes).filter((l) => l.startsWith("EnergySur 4% (estimate):")), label).toHaveLength(d.lines);
+        expect(lineTexts(stored.bytes).filter((l) => l.startsWith("EnergyFee 4% (estimate):")), label).toHaveLength(d.lines);
       }
     }
     for (const p of previews) expect(p.measured, `preview ${p.pass}; ${p.lines} line(s)`).toBe(p.pass === "C");

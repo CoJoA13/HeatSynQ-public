@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enterPick, filterOptions, listPlacement, openHighlight, pickAction, stepHighlight, type ComboboxOption } from "@/lib/combobox";
+import { enterAction, enterPick, filterOptions, listPlacement, openHighlight, pickAction, stepHighlight, type ComboboxOption } from "@/lib/combobox";
 
 const options: ComboboxOption[] = [
   { value: "", label: "All customers" },
@@ -99,5 +99,23 @@ describe("listPlacement", () => {
     const low = { top: 160, bottom: 190, left: 0, width: 100 };
     expect(listPlacement(low, 300)).toEqual({ left: 0, width: 100, bottom: 144, maxHeight: 156 });
     expect(listPlacement({ top: 10, bottom: 40, left: 0, width: 100 }, 60)).toEqual({ left: 0, width: 100, top: 44, maxHeight: 96 });
+  });
+});
+
+// Ruling 3 of the 2026-11-26 screen review, the owner's answer 3 of 2026-11-30: in an Add row's
+// picker, Enter picks while the list is open and adds once it is closed.
+describe("enterAction", () => {
+  const opts: ComboboxOption[] = [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }];
+  it("with the list open, Enter picks the highlighted row", () => {
+    expect(enterAction(true, true, opts, 1)).toEqual({ kind: "pick", option: opts[1] });
+  });
+  it("with the list open and no row highlighted, Enter does nothing", () => {
+    expect(enterAction(true, true, opts, -1)).toEqual({ kind: "none" });
+  });
+  it("with the list open but hidden by a query that matches nothing, Enter does nothing (never the earlier pick's Add)", () => {
+    expect(enterAction(true, false, [], 0)).toEqual({ kind: "none" });
+  });
+  it("with the list closed, Enter is the row's Add", () => {
+    expect(enterAction(false, false, opts, 1)).toEqual({ kind: "add" });
   });
 });

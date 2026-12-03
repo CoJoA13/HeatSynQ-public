@@ -1076,8 +1076,8 @@ model Shipper {
   billFreight        Boolean          @default(false)
   freightAmount      Decimal?         @db.Decimal(12, 2)
   freightTerms       FreightTerms     @default(PREPAID)
-  freightClass       String           @default("") // NMFC class, e.g. "70" or "92.5" — text, never math
-  freightDescription String           @default("") // "Manufactured Castings I/S"
+  freightClass       String           @default("") // NMFC class, e.g. "65" or "92.5" — text, never math
+  freightDescription String           @default("") // "Machined Steel Parts"
   packageCount       Int? // prefilled from the container sum, editable
   proNumber          String           @default("")
   scacCode           String           @default("")
@@ -1113,7 +1113,7 @@ model ShipperOrder {
   shipper    Shipper            @relation(fields: [shipperId], references: [id])
   orderId    String
   order      Order              @relation(fields: [orderId], references: [id])
-  sequence   Int // the "-3" in "92036-3": this order's Nth shipment, never reused
+  sequence   Int // the "-3" in "58217-3": this order's Nth shipment, never reused
   position   Int // print order of the tickets within one shipment
   lines      ShipperLine[]
   containers ShipperContainer[]
@@ -1251,7 +1251,7 @@ enum SurchargeScope {
 /// listed; `EXCLUDE` bills every operation line whose step code is not listed (§4.2).
 model Surcharge {
   id            String              @id @default(cuid())
-  name          String // prints on the invoice, e.g. "EnergySur"
+  name          String // prints on the invoice, e.g. "EnergyFee"
   kind          SurchargeKind       @default(PERCENT)
   rate          Decimal?            @db.Decimal(9, 6) // PERCENT: 0.040000 = 4%
   amount        Decimal?            @db.Decimal(12, 2) // FLAT
@@ -1824,7 +1824,7 @@ model QuotePrice {
   unitPrice         Decimal?          @db.Decimal(12, 4)
   minimumCharge     Decimal?          @db.Decimal(12, 2)
   pricePer          PricePer          @default(EACH)
-  notes             String            @default("") // the sample's per-row "Quote Notes" — prints under the step name
+  notes             String            @default("") // the per-row notes line — prints under the step name
   deletedAt         DateTime?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt

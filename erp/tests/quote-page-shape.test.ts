@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { quoteTabs } from "@/lib/quote-tabs";
+import { REFUSAL_BANNER } from "@/lib/ui-classes";
 import { jsxTags, jsxTexts, mentions } from "./helpers/jsx-source";
 
 // How the quote page is shaped since PR 3 of the UX redesign (spec §4.4; the owner's rulings of
@@ -99,5 +100,94 @@ describe("the quote page's shape (PR 3)", () => {
   it("registers its two halves as two sections", () => {
     expect(src).toContain("useUnsavedSection(Object.keys(patch).length > 0, QUOTE_DETAILS_SECTION, undefined, { recoverable: true })");
     expect(src).toContain("useUnsavedSection(linesDirty || breakDraftStarted, QUOTE_LINES_SECTION, undefined, { recoverable: true })");
+  });
+
+  // Owner ruling 7 of 2026-11-27: a refused Save quote opens the tab of its first refused box and
+  // puts the cursor there. The ids a refusal answers are `src/lib/quote-box-ids.ts`'s; nothing but
+  // this proves each id sits on the box that holds that field, and on the tab the leaf names.
+  it("asks RecordTabs to open the refused box's tab", () => {
+    expect(named("RecordTabs")[0].attr("open")).toBe("refusedOpen");
+    expect(src).toContain("const [refusedOpen, setRefusedOpen] = useState<{ id: string; key: string } | null>(null);");
+  });
+
+  it("puts each refusable box's id on the box that holds that field, and on no other", () => {
+    const boxes = tags.filter((t) => t.attr("id") !== undefined && ["input", "textarea", "select"].includes(t.name))
+      .map((t) => `${t.attr("id")} = ${t.name} ${t.attr("value")}`);
+    expect(boxes).toEqual([
+      // A line's card, in the order the file draws it: the free-text line's four, then every line's quantity.
+      'quoteLineBoxId(line.key, "partNumber") = input line.partNumberText',
+      'quoteLineBoxId(line.key, "name") = input line.partNameText',
+      'quoteLineBoxId(line.key, "eachWeight") = input line.eachWeight',
+      'quoteLineBoxId(line.key, "description") = input line.partDescriptionText',
+      'quoteLineBoxId(line.key, "quotedQty") = input line.quotedQty',
+      // An operation's three charges and its notes, then a break's two cells.
+      'quoteOperationBoxId(price.key, "setupCharge") = input price.setupCharge',
+      'quoteOperationBoxId(price.key, "unitPrice") = input price.unitPrice',
+      'quoteOperationBoxId(price.key, "minimumCharge") = input price.minimumCharge',
+      'quoteOperationBoxId(price.key, "notes") = input price.notes',
+      'quoteBreakBoxId(b.key, "threshold") = input b.threshold',
+      'quoteBreakBoxId(b.key, "price") = input b.price',
+      // The header's three dates and three texts.
+      "QUOTE_BOX.quoteDate = input header.quoteDate",
+      "QUOTE_BOX.effectiveDate = input header.effectiveDate",
+      "QUOTE_BOX.expiryDate = input header.expiryDate",
+      "QUOTE_BOX.rfqNumber = input header.rfqNumber",
+      "QUOTE_BOX.notes = textarea header.notes",
+      "QUOTE_BOX.internalNotes = textarea header.internalNotes",
+    ]);
+  });
+
+  it("draws the header's boxes in the Details & wording panel and the rows' boxes in Parts & pricing", () => {
+    const at = (text: string) => { const i = src.indexOf(text); expect(i, text).toBeGreaterThan(-1); expect(src.indexOf(text, i + 1), text).toBe(-1); return i; };
+    const [lines, header, documents] = ['<section id="lines"', '<section id="header"', '<section id="documents"'].map(at);
+    expect(lines < header && header < documents).toBe(true);
+    for (const key of ["quoteDate", "effectiveDate", "expiryDate", "rfqNumber", "notes", "internalNotes"]) {
+      const i = at(`id={QUOTE_BOX.${key}}`);
+      expect(i > header && i < documents, key).toBe(true);
+    }
+    // Every row's box is drawn by `lineCard`, which only the Lines section calls.
+    const card = at("function lineCard(line: LineForm, index: number) {"); const cardEnd = at("<PageHeader");
+    for (const id of ["quoteLineBoxId(line.key,", "quoteOperationBoxId(price.key,", "quoteBreakBoxId(b.key,"]) {
+      let i = src.indexOf(`id={${id}`); expect(i, id).toBeGreaterThan(-1);
+      for (; i !== -1; i = src.indexOf(`id={${id}`, i + 1)) expect(i > card && i < cardEnd, id).toBe(true);
+    }
+    const call = at("{lines.map((line, i) => lineCard(line, i))}");
+    expect(call > lines && call < header).toBe(true);
+  });
+
+  // Owner ruling of 2026-11-28: after a refused Save jumps to its first refused box the banner is
+  // still in view, as New shipment's is (R13). Both pages read the one composite
+  // (`REFUSAL_BANNER`, pinned in ui-classes.test.ts); this pins the quote page to it.
+  it("draws its banner through the shared sticky composite, and only while there is something to show", () => {
+    const banners = named("p").filter((t) => t.attr("className") === "REFUSAL_BANNER");
+    expect(banners.length).toBe(1);
+    // The paragraph is as it was but for its classes: no role, the same text, the same condition.
+    expect(banners[0].text).toBe("<p className={REFUSAL_BANNER}>");
+    expect(squash(src)).toContain("{(error ?? permsError) && ( <p className={REFUSAL_BANNER}>{error ?? permsError}</p> )}");
+    // Nothing else on the page sticks, so with no banner nothing sticky is left behind.
+    expect(src).not.toMatch(/\bsticky\b/);
+    expect(mentions(PAGE, "REFUSAL_BANNER")).toBe(2); // the import and the banner
+  });
+
+  it("keeps the banner where it sat: under the title row and the recovery notice, above the tabs", () => {
+    const at = (text: string) => { const i = src.indexOf(text); expect(i, text).toBeGreaterThan(-1); return i; };
+    const banner = at("<p className={REFUSAL_BANNER}>");
+    expect(at("      {notice}\n") < banner).toBe(true);
+    expect(banner < at("{printError && <p")).toBe(true);
+    expect(banner < at("<RecordTabs ")).toBe(true);
+    expect(at("<PageHeader") < banner).toBe(true);
+  });
+
+  it("is still the paragraph the E2E reader finds: `redLine`'s selector matches the composite", () => {
+    const reader = readFileSync(fileURLToPath(new URL("../e2e/lib/refusal-lines.mjs", import.meta.url)), "utf8");
+    const selector = /export function redLine\(page\) \{\s*return page\.locator\("([^"]+)"\);/.exec(reader)?.[1];
+    expect(selector).toBe("p.whitespace-pre-line.bg-red-50");
+    const [tag, ...classes] = selector!.split(".");
+    const banner = named(tag).filter((t) => t.attr("className") === "REFUSAL_BANNER");
+    expect(banner.length).toBe(1);
+    expect(classes.length).toBe(2);
+    for (const token of classes) expect(REFUSAL_BANNER.split(" "), token).toContain(token);
+    // No other paragraph on the page keeps line breaks, so the reader finds the banner alone.
+    expect(named("p").filter((t) => (t.attr("className") ?? "").includes("whitespace-pre-line")).map((t) => t.text)).toEqual([]);
   });
 });

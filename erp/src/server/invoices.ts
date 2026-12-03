@@ -7,7 +7,10 @@ import { withDbErrors, retryAllocation, isDuplicateClientRequestId, retryOnSeria
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalField, decimalBoxField } from "./decimal-field";
-import { INVOICE_LINE_NET_WEIGHT, INVOICE_LINE_AMOUNT } from "../lib/money-boxes";
+import {
+  INVOICE_BILL_TO, INVOICE_LINE_NET_WEIGHT, INVOICE_LINE_AMOUNT, INVOICE_LINE_DESCRIPTION, INVOICE_LINE_QUANTITY, INVOICE_PO_NUMBER,
+  INVOICE_SHIP_TO, INVOICE_TERMS,
+} from "../lib/money-boxes";
 import { claimOrder } from "./order-locks";
 import { hasReceivableActivity, applicationVoidHint } from "./invoice-guards";
 import { assertPeriodOpen } from "./period-locks";
@@ -1384,11 +1387,11 @@ async function claimLiveInvoice(tx: Db, id: string): Promise<{ invoice: DetailRo
 // -------------------------------------------------------------------------------------------
 
 const UPDATE_INVOICE = z.object({
-  poNumber: z.string().max(200).optional(),
+  poNumber: z.string().max(INVOICE_PO_NUMBER.max).optional(),
   invoiceDate: z.string().min(1).optional(),
-  termsName: z.string().max(200).optional(),
-  billTo: z.string().max(4000).optional(),
-  shipTo: z.string().max(4000).optional(),
+  termsName: z.string().max(INVOICE_TERMS.max).optional(),
+  billTo: z.string().max(INVOICE_BILL_TO.max).optional(),
+  shipTo: z.string().max(INVOICE_SHIP_TO.max).optional(),
 }).strict();
 
 /**
@@ -1443,9 +1446,9 @@ const LINE_INPUT = z.object({
   partNumber: z.string().max(200).optional(),
   partName: z.string().max(200).optional(),
   partDescription: z.string().max(4000).optional(),
-  description: z.string().max(4000).optional(),
+  description: z.string().max(INVOICE_LINE_DESCRIPTION.max).optional(),
   glAccountName: z.string().max(200).optional(),
-  qty: z.number().int().nullable().optional(),
+  qty: z.number().int().min(INVOICE_LINE_QUANTITY.min).max(INVOICE_LINE_QUANTITY.max).nullable().optional(),
   weight: decimalBoxField(INVOICE_LINE_NET_WEIGHT.box),
   eachWeight: decimalField(10, 4),
   pricePer: z.enum(PRICE_PER).nullable().optional(),

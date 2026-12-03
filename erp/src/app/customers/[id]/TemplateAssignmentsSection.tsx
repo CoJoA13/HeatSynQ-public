@@ -11,6 +11,7 @@ import {
   buildPickerRow, type AssignmentDisplay, type TemplateNameRow,
 } from "@/lib/template-assignment-picker";
 import { CARD, INPUT_COMPACT } from "@/lib/ui-classes";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 /**
  * The per-document-type template-assignment picker (spec §5.2, §5.5, §5.15, §5.16) — Task 20.
@@ -32,7 +33,7 @@ export function TemplateAssignmentsSection({
   customerId, perms, onOptionsError,
 }: {
   customerId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
   /** The mount fetch's own failure channel (the SurchargeOverridesSection precedent): `onOptionsError`
    *  is the page's `optionsError` channel, which no unrelated refresh clears. `onError` was the
    *  page's shared banner until P6 step 5c, which the page's own `load()` cleared on its unrelated

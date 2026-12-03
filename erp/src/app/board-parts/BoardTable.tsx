@@ -26,10 +26,8 @@ export type BoardRow = {
 
 type Props = {
   rows: BoardRow[];
-  /** #223 item 4: has the first load resolved? The empty-state row must not render before it
-   *  (the board makes two sequential round trips per visit), and "no rows yet" is not "no
-   *  match". Owned by the parent, which owns the fetch. */
-  loaded: boolean;
+  /** Rows the parent has read. Its empty and loading states are the parent's (`FilteredList`,
+   *  ruling 7), which draws this table only once a read has landed with rows. */
   visibleDefs: ColumnDef[];
   sort: SortState;
   onToggleSort: (col: ColumnDef) => void;
@@ -70,7 +68,7 @@ function renderCell(row: BoardRow, key: ColumnKey) {
   }
 }
 
-export function BoardTable({ rows, loaded, visibleDefs, sort, onToggleSort, onOpenOrder }: Props) {
+export function BoardTable({ rows, visibleDefs, sort, onToggleSort, onOpenOrder }: Props) {
   function sortArrow(col: ColumnDef): string {
     if (!col.sortKey || sort.sort !== col.sortKey) return "";
     return sort.dir === "asc" ? " ▲" : " ▼";
@@ -97,13 +95,6 @@ export function BoardTable({ rows, loaded, visibleDefs, sort, onToggleSort, onOp
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && loaded && (
-            <tr>
-              <td colSpan={visibleDefs.length || 1} className="p-4 text-center text-ink-500">
-                No orders match these filters.
-              </td>
-            </tr>
-          )}
           {rows.map((row) => (
             <tr key={row.id} onClick={() => onOpenOrder(row.id)}
                 className={`cursor-pointer border-t hover:bg-surface-50 ${row.voided ? "[&>td]:text-ink-500" : ""}`}>

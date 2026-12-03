@@ -134,7 +134,7 @@ export const SNAPSHOT_INCLUDE: Record<AuditableModel, object | undefined> = {
   order: {
     // `quoteLine` (Phase 6 Task 5): `OrderLine.quoteLineId` is written by createOrder/addLine/
     // updateLine, and the scalar alone would diff as a bare cuid — the quote NUMBER rides along
-    // so a link/unlink/re-pick reads "Quote 1006 → 1008" in history (the same rule that pulls
+    // so a link/unlink/re-pick reads "Quote 2418 → 2420" in history (the same rule that pulls
     // each line's live part number). Live join is safe: §5.14 refuses deleting a quote (or line)
     // any order line references, so a stored link always resolves.
     lines: {

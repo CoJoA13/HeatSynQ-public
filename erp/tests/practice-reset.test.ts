@@ -53,6 +53,6 @@ describe("practice reset (Phase 8B §5.3)", () => {
     expect(res.status).toBe(403);
     // The permission wording, NOT "Reset is only available on the practice copy." — delete the
     // `mustCan` and this reddens, which the old status-only assertion could not do.
-    expect((await res.json()).error).toBe("You do not have permission for that");
+    expect((await res.json()).error).toBe("Requires the Admin edit permission.");
   });
 });

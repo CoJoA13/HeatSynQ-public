@@ -6,6 +6,7 @@ import { applyPayment, voidApplication } from "@/server/applications";
 import { reopenPeriod, preliminaryReport } from "@/server/close-periods";
 import { parseDateOnly, formatDateOnly, todayDateOnly, addDays } from "@/lib/business-days";
 import type { Customer, PaymentType } from "../prisma/generated/prisma/client";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 // Task 6 (P5B §4.1/§4.2): a ReceiptBatch is a deposit session holding Payments. `enteredTotal`
 // is the live sum, `balance` is what's left to foot against the operator's controlTotal — or NULL
@@ -118,6 +119,22 @@ describe("addPayment — live balance", () => {
     expect(after.controlTotal).toBeNull();
     expect(after.enteredTotal).toBe(75);
     expect(after.balance).toBeNull();
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, row T60. Add payment refuses a Check # past
+  // its limit under its form (BatchDetail's addPayment), and that figure is the one this schema
+  // reads from src/lib/money-boxes.ts. Spelled out here, never read from the leaf. The schema does
+  // not trim, so a text at the limit is stored as sent and one more space is refused.
+  it("Check # is stored at 200 characters as sent, and refused at 201 (ruling 17, T60)", async () => {
+    const batch = await openBatch();
+    const customer = await makeCustomer();
+    const paymentType = await makePaymentType();
+    const add = (reference: string) => asSystem(() => addPayment(batch.id, { ...paymentInput(customer, paymentType, 10), reference }));
+    const atLimit = ` ${"9".repeat(199)}`;
+    expect((await add(atLimit)).payments.map((p) => p.reference)).toEqual([atLimit]);
+    await refusedTooBig(() => add("9".repeat(201)), ["reference"], 200);
+    await refusedTooBig(() => add(`${"9".repeat(200)} `), ["reference"], 200);
+    expect(await prisma.payment.count()).toBe(1);
   });
 
   it("refuses an unregistered customer — the FK-writer pattern (assertRefExists)", async () => {
@@ -268,7 +285,7 @@ describe("postBatch — locks payment entry", () => {
       });
 
     await expect(asSystem(() => postBatch(batch.id)))
-      .rejects.toMatchObject({ status: 400, message: "already posted" });
+      .rejects.toMatchObject({ status: 400, message: "This batch is already posted." });
   });
 
   it("audits the post with the status before/after", async () => {
@@ -422,7 +439,7 @@ describe("reopenBatch — POSTED -> OPEN (#68)", () => {
   it("refuses an already-OPEN batch — the postBatch idempotent-refusal shape, never a second write", async () => {
     const batch = await openBatch();
     await expect(asSystem(() => reopenBatch(batch.id, "why")))
-      .rejects.toMatchObject({ status: 400, message: "already open" });
+      .rejects.toMatchObject({ status: 400, message: "This batch is already open." });
     // No empty-diff audit row for a refused no-op.
     expect(await prisma.auditLog.count({
       where: { entity: "receiptBatch", entityId: batch.id, action: "update" } })).toBe(0);

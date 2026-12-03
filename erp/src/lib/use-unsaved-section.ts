@@ -30,8 +30,15 @@ import { askConfirm } from "./modal";
  * shown by the order; after a save the server did not answer, when a later save of that box
  * lands, and not before. A line that leaves the order stops counting either way. The section
  * registers under the same label while a line's Remove got no answer (`anyRemovalUnconfirmed` in
- * line-removals.ts, #475), until a payload no longer lists that line. The hub's Overview and Notes
- * fields roll back to the stored value on a refusal and register nothing.
+ * line-removals.ts, #475), until a payload no longer lists that line. A record page's header
+ * fields roll back to the stored value on a refusal and register nothing, but for a text that is
+ * too long to save (ruling 17, PR 7a): that text is kept in its box, and the box registers under
+ * its own label through `HeldMark` (src/components/HeldMark.tsx) until it is saved, typed back to
+ * the stored value, or restored. Six pages hold a text so (the part page is the sixth): the order hub (PO number, VS
+ * reference, Customer job, Order notes), the saved shipment (Route, Comments, Freight class,
+ * Freight description, Pro number, SCAC), the certification (Certification text, Internal notes),
+ * the invoice or credit (PO number, Terms, Bill to, Ship to) and the customer page (its eight
+ * header texts, and a saved address's or contact's texts, each under a name that carries its row).
  *
  * The key is a `useId`, so two instances of the same section on one page (a multi-order shipment
  * panel, say) register independently and one going clean cannot clear the other.
@@ -123,6 +130,23 @@ export async function askDiscard({ action, allDrafts = false }: { action?: strin
     confirm: nothingLost ? "Leave" : "Discard",
     danger: !nothingLost,
   });
+}
+
+/**
+ * The ask for a control that would stop drawing boxes marked Not saved (the hold, ruling 17; the
+ * owner's answers 1 and 4 of 2026-11-29): the same sentence and the same modal as `askDiscard`
+ * with an `action`, over the labels the CALLER names and no others. `askDiscard` names every label
+ * the registry holds, which here would promise that a text held in another box of the page is
+ * discarded too, when the control touches only the rows it stops drawing. The caller builds the
+ * labels from its hold's store at the click (`store.get()`), never from the registry, which hears
+ * of a held box an effect later. Resolves true without opening when no label is named.
+ *
+ * The answer lands a tick later with the page still running: the caller proves itself current
+ * after it, reads its store again, and only then drops the entries and acts.
+ */
+export async function askDiscardNamed({ labels, action }: { labels: readonly string[]; action: string }): Promise<boolean> {
+  if (labels.length === 0) return true;
+  return askConfirm({ title: action, body: confirmMessage([...labels], writesInFlight() > 0, action), confirm: "Discard", danger: true });
 }
 
 function discardLabels(allDrafts: boolean): string[] {

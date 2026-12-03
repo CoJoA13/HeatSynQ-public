@@ -53,7 +53,7 @@ const PAGE_HEIGHT = CANVAS_PAGE.height;
 const MARGIN = CANVAS_PAGE.margin;
 const COMPANY = "Example Supplier Inc.";
 const ONE_LINE = "600 Example Street";
-const TWO_LINES = "600 Example Street\nCrystal Lake IL 60014";
+const TWO_LINES = "600 Example Street\nExample Falls ZZ 00411";
 const BLOCKS = ["parties", "intro", "column_header", "lines", "closing", "liability"];
 const SECTIONS = ["header", ...BLOCKS];
 const HEADER_FIELDS = ["title", "company_name", "company_address", "quote_number"];
@@ -462,7 +462,7 @@ describe("seedQuoteLayout (design 2026-11-12 §5.3)", () => {
       const data = await rich(config);
       expect(data.lines[0].surcharges.length).toBeGreaterThan(0);
       const { canvas } = await golden(data, config, layout);
-      expect(rawLines(canvas, 0).some((l) => l.text.includes("EnergySur"))).toBe(false);
+      expect(rawLines(canvas, 0).some((l) => l.text.includes("EnergyFee"))).toBe(false);
     }, 60_000);
 
     it("the parties' and the closing's rows reordered are seeded in that order and print in it", async () => {
@@ -830,7 +830,7 @@ async function continuationPage(config: TemplateConfig, layout: CanvasLayout | n
   const blockTopId = layout === null ? QUOTE_SEED_IDS.start("lines") : CANVAS_IDS.regionEnd("column_header");
   const blockTop = groups[0].positions.find((n) => n.id === blockTopId && n.page === 1)!.top;
   const pdf = await renderPdf(buildQuoteDefinition(data, printed, logo));
-  const isRow = (text: string) => /^100 P-\d{4}/.test(text);
+  const isRow = (text: string) => /^80 P-\d{4}/.test(text);
   const offset = rawLines(pdf, 0).find((l) => isRow(l.text))!.top - blockTop;
   const rows = rawLines(pdf, 1).filter((l) => isRow(l.text));
   const definition = buildQuoteDefinition(data, printed, logo);

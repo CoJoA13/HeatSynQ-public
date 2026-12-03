@@ -26,27 +26,30 @@ vi.mock("@/lib/use-permissions", () => ({
 // read outside `next dev` and returns null there. The pathname is irrelevant to formatting; this
 // just supplies one so the bar renders. (`new-shipment-recovery.test.tsx` mocks the same module.)
 vi.mock("next/navigation", () => ({ usePathname: () => "/reports" }));
+// A fixture is a result that was read, and the reports ask the one leaf whether a result is on
+// screen (`exportable`) before they draw its totals or the scoreboard's values. The query a real
+// read records (`appliedQuery`) is never set here, so the leaf answers for the fixture.
+vi.mock("@/lib/report-export-state", () => ({
+  exportState: () => ({ exportable: fixture.report !== null, showingStale: false }),
+}));
+// A fixture is a result that was read for the filters on screen: the shared list state is asked as
+// though its read had landed for them (ruling 7's `filteredListState`), so the table is drawn.
+vi.mock("@/lib/list-filters", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/list-filters")>();
+  return { ...actual, filteredListState: (a: Parameters<typeof actual.filteredListState>[0]) => actual.filteredListState({ ...a, landedFor: a.key }) };
+});
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
     ...actual,
-    // Supply a fetched result and its completed-load flag to the real component's initial
-    // render. Each report declares loaded immediately after its result state. Check that
-    // shape explicitly instead of silently returning an impossible result-with-loaded=false.
-    // All other React state and hooks remain real. Effects do not run in SSR.
+    // Supply a fetched result to the real component's initial render; whether it has landed is the
+    // shared list state's, mocked above. All other React state and hooks remain real. Effects do
+    // not run in SSR.
     useState: (initial: unknown) => {
       const value = typeof initial === "function" ? initial() : initial;
       const resultState = value && typeof value === "object" &&
         (("groupBy" in value && "rows" in value) || ("window" in value && "invoiced" in value));
-      if (resultState && fixture.report) {
-        fixture.pendingLoaded = true;
-        return actual.useState(fixture.report);
-      }
-      if (fixture.pendingLoaded) {
-        fixture.pendingLoaded = false;
-        if (value !== false) throw new Error("Report loaded state must follow its result fixture");
-        return actual.useState(true);
-      }
+      if (resultState && fixture.report) return actual.useState(fixture.report);
       if (Array.isArray(value) && fixture.arrays?.length) return actual.useState(fixture.arrays.shift());
       return actual.useState(Array.isArray(value) && fixture.audit ? fixture.audit : value);
     },
@@ -125,7 +128,10 @@ describe("report display formatting", () => {
     ["shipped, by customer", <ShippedReport key="shipped-customer" />, { groupBy: "customer", rows: [] },
       ["Customer", "Shipments", "Quantity", "Net weight (lb)"]],
   ])("%s: heads its table with every column, the net weight named", (_view, component, report, headings) => {
-    expect(headingRowsOf(render(component as ReactElement, report as object))).toEqual([headings]);
+    // One row, so the table is drawn: an empty report says its sentence in place of the table
+    // (ruling 7's `FilteredList`).
+    const shown = { ...report as object, rows: [{ ...identity, key: "k", label: "k" }] };
+    expect(headingRowsOf(render(component as ReactElement, shown))).toEqual([headings]);
   });
 
   it.each([

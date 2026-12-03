@@ -65,7 +65,7 @@ async function makeCustomer(withTerms = true): Promise<Customer> {
     ? await prisma.terms.create({ data: { name: "Net 30", netDays: 30 } })
     : null;
   return prisma.customer.create({
-    data: { code: `QPD${seq}`, name: `Demo Tractor Parts ${seq}`, termsId: terms?.id ?? null },
+    data: { code: `QPD${seq}`, name: `Demo Harvester Supply ${seq}`, termsId: terms?.id ?? null },
   });
 }
 
@@ -73,21 +73,21 @@ async function makeBillTo(customerId: string, name = "") {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name, street: "700 Demo Drive",
-      city: "Chicago", state: "IL", zip: "12345", isDefault: true,
+      city: "Quoteville", state: "ZZ", zip: "00412", isDefault: true,
     },
   });
 }
 
 async function makeContact(customerId: string) {
   return prisma.customerContact.create({
-    data: { customerId, name: "Casey Example", phone: "312.555.0102" },
+    data: { customerId, name: "Jordan Example", phone: "312.555.0102" },
   });
 }
 
-async function makeQuotedBy(title = "V.P. Sales"): Promise<User> {
+async function makeQuotedBy(title = "Sales Manager"): Promise<User> {
   seq += 1;
   return prisma.user.create({
-    data: { username: `sales${seq}`, displayName: "Mr. Johnathen Smith", passwordHash: "x", title },
+    data: { username: `sales${seq}`, displayName: "Morgan Example", passwordHash: "x", title },
   });
 }
 
@@ -100,68 +100,68 @@ async function makeStep(name: string) {
  *  needs a shape TypeScript will pass through. */
 type LineOverride = Record<string, unknown>;
 
-/** One quote shaped after the sample: free-text part, qty 100 at 10 lb each, one EACH row
- *  (0.15 / min 100 / setup 2 — the minimum-floor case: 100 × $0.15 = $15 → floor $100 → + $2). */
+/** The fixture quote: free-text part, qty 80 at 12 lb each, one EACH row
+ *  (0.20 / min 120 / setup 5 — the minimum-floor case: 80 × $0.20 = $16 → floor $120 → + $5). */
 async function sampleFixture(opts: { lines?: LineOverride[]; title?: string; billToName?: string } = {}) {
   await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
-  await asSystem(() => setSetting("company_address", "600 Example Street\nCrystal Lake IL 60014"));
+  await asSystem(() => setSetting("company_address", "600 Example Street\nExample Falls ZZ 00411"));
   await asSystem(() => setSetting("company_phone", "312.555.0100"));
   const customer = await makeCustomer();
   const billTo = await makeBillTo(customer.id, opts.billToName ?? "");
   const contact = await makeContact(customer.id);
-  const quotedBy = await makeQuotedBy(opts.title ?? "V.P. Sales");
-  const step = await makeStep("Bake");
+  const quotedBy = await makeQuotedBy(opts.title ?? "Sales Manager");
+  const step = await makeStep("Stress Relieve");
   const lines = opts.lines ?? [{
-    partNumberText: "Customer Part ID", partNameText: "Customer part name",
-    partDescriptionText: "Description of Part", materialText: "Customer Material",
-    eachWeight: "10", quotedQty: 100,
+    partNumberText: "DEMO-Q-100", partNameText: "Sample bracket",
+    partDescriptionText: "Bracket, welded", materialText: "1018 Steel",
+    eachWeight: "12", quotedQty: 80,
     prices: [{
-      processStepCodeId: step.id, setupCharge: "2.00", unitPrice: "0.1500",
-      minimumCharge: "100.00", pricePer: "EACH", notes: "Quote Notes",
+      processStepCodeId: step.id, setupCharge: "5.00", unitPrice: "0.2000",
+      minimumCharge: "120.00", pricePer: "EACH", notes: "See drawing notes",
     }],
   }];
   const quote = await asSystem(() => createQuote({
-    customerId: customer.id, contactId: contact.id, rfqNumber: "12345",
-    quotedById: quotedBy.id, notes: "Our terms are net 30",
+    customerId: customer.id, contactId: contact.id, rfqNumber: "48213",
+    quotedById: quotedBy.id, notes: "Payment terms: net 30 days.",
     lines,
   }));
   return { quote, customer, contact, quotedBy, step, billTo };
 }
 
-/** A hand-built QuotePdfData carrying the owner sample's demo content, for the pure-builder
+/** A hand-built QuotePdfData carrying the fixture's demo content, for the pure-builder
  *  assertions (the invoice-pdf sampleData shape). */
 function sampleData(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
   return {
-    company: { name: "Example Supplier Inc.", address: "600 Example Street\nCrystal Lake IL 60014", phone: "312.555.0100" },
-    quoteNumber: 1006,
-    effectiveDate: "2018-06-30",
-    expiryDate: "2018-07-10",
+    company: { name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100" },
+    quoteNumber: 2418,
+    effectiveDate: "2018-06-23",
+    expiryDate: "2018-07-03",
     termsName: "Net 30",
-    rfqNumber: "12345",
-    attn: "Casey Example",
+    rfqNumber: "48213",
+    attn: "Jordan Example",
     customerPhone: "312.555.0102",
-    billTo: ["Example Purchasing Department", "Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"],
+    billTo: ["Example Purchasing Department", "Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
     introText: "We are pleased to provide you with the following quotation:",
     lines: [{
-      quotedQty: 100, quotedUnlimited: false,
-      partNumber: "Customer Part ID", partName: "Customer part name",
-      partDescription: "Description of Part",
-      eachWeight: 10, totalLbs: 1000, surcharges: [], material: "Customer Material",
+      quotedQty: 80, quotedUnlimited: false,
+      partNumber: "DEMO-Q-100", partName: "Sample bracket",
+      partDescription: "Bracket, welded",
+      eachWeight: 12, totalLbs: 960, surcharges: [], material: "1018 Steel",
       prices: [
         {
-          stepName: "Bake", notes: "Quote Notes", setupCharge: 2, unitPrice: 0.15,
-          minimumCharge: 100, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 102,
+          stepName: "Stress Relieve", notes: "See drawing notes", setupCharge: 5, unitPrice: 0.2,
+          minimumCharge: 120, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 125,
         },
         {
-          stepName: "Certification", notes: "", setupCharge: null, unitPrice: 20,
-          minimumCharge: null, pricePerLabel: "Lot (flat)", pricedPerLb: false, breaks: [], amount: 20,
+          stepName: "Certification", notes: "", setupCharge: null, unitPrice: 25,
+          minimumCharge: null, pricePerLabel: "Lot (flat)", pricedPerLb: false, breaks: [], amount: 25,
         },
       ],
     }],
-    endingStatementText: "Ending Statement from Quote Control",
-    notes: "Our terms are net 30",
-    liabilityText: "You can add a limited Liability Statement here.",
-    signer: { name: "Mr. Johnathen Smith", title: "V.P. Sales" },
+    endingStatementText: "Prices are valid for 30 days.",
+    notes: "Payment terms: net 30 days.",
+    liabilityText: "Liability is limited as stated in our terms.",
+    signer: { name: "Morgan Example", title: "Sales Manager" },
     ...overrides,
   };
 }
@@ -175,7 +175,7 @@ function linesConfig(edit: Record<string, { visible?: boolean; label?: string }>
 }
 
 const SURCHARGES = [
-  { name: "EnergySur", rateText: "4%", amount: 4.08 },
+  { name: "EnergyFee", rateText: "4%", amount: 5 },
   { name: "Handling", rateText: null, amount: 75 },
 ];
 function surchargeData(surcharges: QuotePdfData["lines"][number]["surcharges"] = SURCHARGES): QuotePdfData {
@@ -195,19 +195,19 @@ function surchargeData(surcharges: QuotePdfData["lines"][number]["surcharges"] =
 describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
   it("prints each surcharge row after the line's last price row", () => {
     const t = allText(buildQuoteDefinition(surchargeData()));
-    expect(t).toContain("EnergySur 4% (estimate):");
-    expect(t).toContain("$4.08");
+    expect(t).toContain("EnergyFee 4% (estimate):");
+    expect(t).toContain("$5.00");
     expect(t).toContain("Handling (estimate):");
     expect(t).toContain("$75.00");
-    // The last price row is Certification ($20.00 / "Price per Lot (flat):").
-    expect(t.indexOf("EnergySur 4% (estimate):")).toBeGreaterThan(t.findLastIndex((x) => x.startsWith("Price per Lot (flat):")));
-    expect(t.indexOf("EnergySur 4% (estimate):")).toBeGreaterThan(t.lastIndexOf("$20.00"));
+    // The last price row is Certification ($25.00 / "Price per Lot (flat):").
+    expect(t.indexOf("EnergyFee 4% (estimate):")).toBeGreaterThan(t.findLastIndex((x) => x.startsWith("Price per Lot (flat):")));
+    expect(t.indexOf("EnergyFee 4% (estimate):")).toBeGreaterThan(t.lastIndexOf("$25.00"));
   });
 
   it("the estimate prints at font size 9, not bold, its amount right-aligned", () => {
     const def = buildQuoteDefinition(surchargeData());
-    const [label] = findNodes(def, (n) => n.text === "EnergySur 4% (estimate):");
-    const [amount] = findNodes(def, (n) => n.text === "$4.08");
+    const [label] = findNodes(def, (n) => n.text === "EnergyFee 4% (estimate):");
+    const [amount] = findNodes(def, (n) => n.text === "$5.00");
     expect(label.fontSize).toBe(9);
     expect(label.bold).toBeUndefined();
     expect(amount.fontSize).toBe(9);
@@ -216,11 +216,11 @@ describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
   });
 
   it("a row with no figure has no colon and a blank amount", () => {
-    const def = buildQuoteDefinition(surchargeData([{ name: "EnergySur", rateText: "4%", amount: null }]));
+    const def = buildQuoteDefinition(surchargeData([{ name: "EnergyFee", rateText: "4%", amount: null }]));
     const t = allText(def);
-    expect(t).toContain("EnergySur 4% (estimate)");
-    expect(t).not.toContain("EnergySur 4% (estimate):");
-    const [row] = findNodes(def, (n) => Array.isArray(n.columns) && (n.columns as { text?: string }[]).some((c) => c.text === "EnergySur 4% (estimate)"));
+    expect(t).toContain("EnergyFee 4% (estimate)");
+    expect(t).not.toContain("EnergyFee 4% (estimate):");
+    const [row] = findNodes(def, (n) => Array.isArray(n.columns) && (n.columns as { text?: string }[]).some((c) => c.text === "EnergyFee 4% (estimate)"));
     const amount = (row.columns as { text?: string; alignment?: string }[]).find((c) => c.alignment === "right");
     expect(amount?.text).toBe("");
   });
@@ -242,7 +242,7 @@ describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
     d.lines = [line1, line2];
     const t = allText(buildQuoteDefinition(d));
     const at = (x: string, from = 0) => { const i = t.indexOf(x, from); expect(i).toBeGreaterThanOrEqual(0); return i; };
-    const l1Price = t.lastIndexOf("$20.00", at("Second Part ID"));
+    const l1Price = t.lastIndexOf("$25.00", at("Second Part ID"));
     const a1 = at("$11.11");
     const b1 = at("$22.22");
     const id2 = at("Second Part ID");
@@ -258,27 +258,29 @@ describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
   });
 
   it("hiding the field prints no row", () => {
-    const t = allText(buildQuoteDefinition(surchargeData(), linesConfig({ surcharge_estimate: { visible: false } }))).join(" ");
-    expect(t).not.toContain("EnergySur");
+    const texts = allText(buildQuoteDefinition(surchargeData(), linesConfig({ surcharge_estimate: { visible: false } })));
+    const t = texts.join(" ");
+    expect(t).not.toContain("EnergyFee");
     expect(t).not.toContain("Handling");
-    expect(t).not.toContain("$4.08");
+    // A whole cell: the setup line "Setup charge:  $5.00   Plus" holds the figure too.
+    expect(texts).not.toContain("$5.00");
   });
 
   it("the PRICE heading's visibility has no effect on the rows", () => {
     const t = allText(buildQuoteDefinition(surchargeData(), linesConfig({ price_heading: { visible: false } })));
-    expect(t).toContain("EnergySur 4% (estimate):");
+    expect(t).toContain("EnergyFee 4% (estimate):");
   });
 
   it("hiding the indicative amount blanks the estimate's figure", () => {
     const t = allText(buildQuoteDefinition(surchargeData(), linesConfig({ price_amount: { visible: false } })));
-    expect(t).toContain("EnergySur 4% (estimate)");
-    expect(t).not.toContain("EnergySur 4% (estimate):");
-    expect(t).not.toContain("$4.08");
+    expect(t).toContain("EnergyFee 4% (estimate)");
+    expect(t).not.toContain("EnergyFee 4% (estimate):");
+    expect(t).not.toContain("$5.00");
   });
 
   it("a relabelled field prints its own label", () => {
     const t = allText(buildQuoteDefinition(surchargeData(), linesConfig({ surcharge_estimate: { label: "(est.)" } })));
-    expect(t).toContain("EnergySur 4% (est.):");
+    expect(t).toContain("EnergyFee 4% (est.):");
   });
 
   it("a config saved before the field prints the rows", () => {
@@ -286,7 +288,7 @@ describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
     expect(literal.sections.find((s) => s.key === "lines")!.fields.some((f) => f.key === "surcharge_estimate")).toBe(false);
     // Through the real validator, which backfills the field a stored version predates.
     const t = allText(buildQuoteDefinition(surchargeData(), validateConfig("QUOTE", literal)));
-    expect(t).toContain("EnergySur 4% (estimate):");
+    expect(t).toContain("EnergyFee 4% (estimate):");
   });
 });
 
@@ -301,26 +303,26 @@ describe("buildQuoteDefinition", () => {
     expect(text).toContain("Quotation");
     expect(text).toContain("Example Supplier Inc.");
     expect(text).toContain("600 Example Street");
-    expect(text).toContain("Crystal Lake IL 60014");
+    expect(text).toContain("Example Falls ZZ 00411");
     expect(text).toContain("Quotation Number: ");
-    expect(text).toContain("1006");
+    expect(text).toContain("2418");
     expect(text).toContain("Phone: ");                       // the company's own (settings)
     expect(text).toContain("312.555.0100");
     expect(text).toContain("Effective: ");
-    expect(text).toContain("06/30/2018");
+    expect(text).toContain("06/23/2018");
     expect(text).toContain("Expires On: ");
-    expect(text).toContain("07/10/2018");
+    expect(text).toContain("07/03/2018");
     expect(text).toContain("Terms: ");
     expect(text).toContain("Net 30");
     expect(text).toContain("Your R.F.Q. Number: ");
-    expect(text).toContain("12345");
+    expect(text).toContain("48213");
     expect(text).toContain("Your Phone No.: ");              // the contact's, where the model has one
     expect(text).toContain("312.555.0102");
     expect(text).toContain("Attn: ");
-    expect(text).toContain("Casey Example");
-    expect(text).toContain("Demo Tractor Parts");
+    expect(text).toContain("Jordan Example");
+    expect(text).toContain("Demo Harvester Supply");
     expect(text).toContain("700 Demo Drive");
-    expect(text).toContain("Chicago, IL 12345");
+    expect(text).toContain("Quoteville, ZZ 00412");
     expect(text).toContain("We are pleased to provide you with the following quotation:");
   });
 
@@ -332,41 +334,41 @@ describe("buildQuoteDefinition", () => {
     // A whole cell, old wording or new: the fourth heading of the strip.
     expect(allText(buildQuoteDefinition(sampleData())).filter((t) => t === "Net weight / Price" || t === "Total Lbs / Price"))
       .toEqual(["Net weight / Price"]);
-    expect(text).toContain("100");
-    expect(text).toContain("Customer Part ID");
-    expect(text).toContain("Customer part name");
-    expect(text).toContain("Description of Part");
-    expect(findNodes(buildQuoteDefinition(sampleData()), (n) => n.text === "10.00 lb")).toHaveLength(1); // each weight, the cell whole
-    expect(findNodes(buildQuoteDefinition(sampleData()), (n) => n.text === "1,000.00 lb")).toHaveLength(1); // net weight = qty × each weight, the cell whole
+    expect(allText(buildQuoteDefinition(sampleData()))).toContain("80");
+    expect(text).toContain("DEMO-Q-100");
+    expect(text).toContain("Sample bracket");
+    expect(text).toContain("Bracket, welded");
+    expect(findNodes(buildQuoteDefinition(sampleData()), (n) => n.text === "12.00 lb")).toHaveLength(1); // each weight, the cell whole
+    expect(findNodes(buildQuoteDefinition(sampleData()), (n) => n.text === "960.00 lb")).toHaveLength(1); // net weight = qty × each weight, the cell whole
     expect(text).toContain("Material: ");
-    expect(text).toContain("Customer Material");
+    expect(text).toContain("1018 Steel");
     expect(text).toContain("PRICE");
-    expect(text).toContain("Bake");
-    expect(text).toContain("Quote Notes");
-    // 5A vocabulary in the sample's own arrangement (spec §6) — NOT the sample's VS labels
+    expect(text).toContain("Stress Relieve");
+    expect(text).toContain("See drawing notes");
+    // 5A vocabulary in the paper's own arrangement (spec §6) — NOT the old form's labels
     // ("Furnace Charge" / "Flat rate charge of").
     expect(text).toContain("Setup charge:");
-    expect(text).toContain("$2.00");
+    expect(text).toContain("$5.00");
     expect(text).toContain("Plus");
     expect(text).toContain("Price per Each:");
-    expect(text).toContain("$0.15");
+    expect(text).toContain("$0.20");
     expect(text).toContain("Or");
     expect(text).toContain("Minimum charge:");
-    expect(text).toContain("$100.00");
-    expect(text).toContain("$102.00");                        // engine amount: max(15, 100) + 2
+    expect(text).toContain("$120.00");
+    expect(text).toContain("$125.00");                        // engine amount: max(16, 120) + 5
     expect(text).toContain("Certification");
     expect(text).toContain("Price per Lot (flat):");
-    expect(text).toContain("$20.00");
+    expect(text).toContain("$25.00");
     expect(text).not.toContain("Furnace Charge");
   });
 
   it("prints the footer blocks: ending statement, notes, liability text and the signature", () => {
     const text = allText(buildQuoteDefinition(sampleData())).join(" ");
-    expect(text).toContain("Ending Statement from Quote Control");
-    expect(text).toContain("Our terms are net 30");
-    expect(text).toContain("You can add a limited Liability Statement here.");
-    expect(text).toContain("Mr. Johnathen Smith");
-    expect(text).toContain("V.P. Sales");
+    expect(text).toContain("Prices are valid for 30 days.");
+    expect(text).toContain("Payment terms: net 30 days.");
+    expect(text).toContain("Liability is limited as stated in our terms.");
+    expect(text).toContain("Morgan Example");
+    expect(text).toContain("Sales Manager");
   });
 
   it("declares 'Page: N of M' via pageFooterSpec (label 'Page:'), the retired footer callback gone", () => {
@@ -388,7 +390,7 @@ describe("buildQuoteDefinition", () => {
     expect(text).toContain("Unlimited");
     // The engine AMOUNT is omitted; the price DETAILS (unit/minimum/setup) still describe the
     // agreement — an unlimited quote still states its prices, it just extends nothing.
-    expect(text).not.toContain("$102.00");
+    expect(text).not.toContain("$125.00");
     expect(text).toContain("Price per Each:");
   });
 
@@ -414,15 +416,15 @@ describe("buildQuoteDefinition", () => {
   it("omits blank optional pieces: no attn, no phone, no RFQ value, blank title prints nothing", () => {
     const text = allText(buildQuoteDefinition(sampleData({
       attn: "", customerPhone: "", rfqNumber: "",
-      signer: { name: "Mr. Johnathen Smith", title: "" },
+      signer: { name: "Morgan Example", title: "" },
       endingStatementText: "", notes: "", liabilityText: "",
     }))).join(" ");
     expect(text).not.toContain("Attn: ");
     expect(text).not.toContain("Your Phone No.: ");
     expect(text).toContain("Your R.F.Q. Number: ");           // label stays, value blank (the cert's label rule)
-    expect(text).toContain("Mr. Johnathen Smith");
-    expect(text).not.toContain("V.P. Sales");
-    expect(text).not.toContain("Ending Statement from Quote Control");
+    expect(text).toContain("Morgan Example");
+    expect(text).not.toContain("Sales Manager");
+    expect(text).not.toContain("Prices are valid for 30 days.");
   });
 
   it("renders to a real single-page PDF (structural pin — never Buffer.compare on fresh renders)", async () => {
@@ -445,26 +447,26 @@ describe("readQuotePdfData", () => {
     const { quote, customer } = await sampleFixture();
     const data = await readQuotePdfData(prisma, quote.id);
     expect(data.company).toEqual({
-      name: "Example Supplier Inc.", address: "600 Example Street\nCrystal Lake IL 60014", phone: "312.555.0100",
+      name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100",
     });
     expect(data.quoteNumber).toBe(quote.quoteNumber);
     expect(data.termsName).toBe("Net 30");
-    expect(data.rfqNumber).toBe("12345");
-    expect(data.attn).toBe("Casey Example");
+    expect(data.rfqNumber).toBe("48213");
+    expect(data.attn).toBe("Jordan Example");
     expect(data.customerPhone).toBe("312.555.0102");
-    expect(data.billTo).toEqual([customer.name, "700 Demo Drive", "Chicago, IL 12345"]);
+    expect(data.billTo).toEqual([customer.name, "700 Demo Drive", "Quoteville, ZZ 00412"]);
     expect(data.introText).toBe("We are pleased to provide you with the following quotation:");
-    expect(data.signer).toEqual({ name: "Mr. Johnathen Smith", title: "V.P. Sales" });
+    expect(data.signer).toEqual({ name: "Morgan Example", title: "Sales Manager" });
     const [line] = data.lines;
-    expect(line.partNumber).toBe("Customer Part ID");
-    expect(line.eachWeight).toBe(10);
-    expect(line.totalLbs).toBe(1000);
-    expect(line.material).toBe("Customer Material");
-    // The engine's own math (pricing.ts ruling 13): extended 100 × $0.15 = $15.00, floored to the
-    // $100 minimum, setup $2 on TOP — $102.00, to the cent.
+    expect(line.partNumber).toBe("DEMO-Q-100");
+    expect(line.eachWeight).toBe(12);
+    expect(line.totalLbs).toBe(960);
+    expect(line.material).toBe("1018 Steel");
+    // The engine's own math (pricing.ts ruling 13): extended 80 × $0.20 = $16.00, floored to the
+    // $120 minimum, setup $5 on TOP — $125.00, to the cent.
     expect(line.prices[0]).toMatchObject({
-      stepName: "Bake", notes: "Quote Notes", setupCharge: 2, unitPrice: 0.15,
-      minimumCharge: 100, pricePerLabel: "Each", amount: 102,
+      stepName: "Stress Relieve", notes: "See drawing notes", setupCharge: 5, unitPrice: 0.2,
+      minimumCharge: 120, pricePerLabel: "Each", amount: 125,
     });
   });
 
@@ -473,17 +475,17 @@ describe("readQuotePdfData", () => {
   it("stacks a named bill-to row above the customer's name, and not one equal to it (R14, #671)", async () => {
     const { quote, customer, billTo } = await sampleFixture({ billToName: "Accounts Payable" });
     const stacked = await readQuotePdfData(prisma, quote.id);
-    expect(stacked.billTo).toEqual(["Accounts Payable", customer.name, "700 Demo Drive", "Chicago, IL 12345"]);
+    expect(stacked.billTo).toEqual(["Accounts Payable", customer.name, "700 Demo Drive", "Quoteville, ZZ 00412"]);
     await prisma.customerAddress.update({ where: { id: billTo.id }, data: { name: customer.name } });
     const same = await readQuotePdfData(prisma, quote.id);
-    expect(same.billTo).toEqual([customer.name, "700 Demo Drive", "Chicago, IL 12345"]);
+    expect(same.billTo).toEqual([customer.name, "700 Demo Drive", "Quoteville, ZZ 00412"]);
   });
 
   it("selects the qualifying break through the engine (the break case, to the cent)", async () => {
     await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
     const customer = await makeCustomer();
     const quotedBy = await makeQuotedBy();
-    const step = await makeStep("Bake");
+    const step = await makeStep("Stress Relieve");
     const quote = await asSystem(() => createQuote({
       customerId: customer.id, quotedById: quotedBy.id,
       lines: [{
@@ -571,7 +573,7 @@ describe("readQuotePdfData", () => {
     await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
     const customer = await makeCustomer();
     const quotedBy = await makeQuotedBy();
-    const step = await makeStep("Bake");
+    const step = await makeStep("Stress Relieve");
     const quote = await asSystem(() => createQuote({
       customerId: customer.id, quotedById: quotedBy.id,
       lines: [
@@ -596,21 +598,21 @@ describe("readQuotePdfData", () => {
     await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
     const customer = await makeCustomer();
     const quotedBy = await makeQuotedBy();
-    const material = await prisma.material.create({ data: { name: "Ductile Iron" } });
+    const material = await prisma.material.create({ data: { name: "4140 Steel" } });
     const part = await prisma.part.create({
       data: {
-        customerId: customer.id, partNumber: "DEMO-9001-000", name: "EQUALIZER-RR SUSP",
-        eachWeight: "21.0000", materialId: material.id,
+        customerId: customer.id, partNumber: "DEMO-9001-000", name: "CROSS ARM-FR ASSY",
+        eachWeight: "19.0000", materialId: material.id,
       },
     });
     const quote = await asSystem(() => createQuote({
       customerId: customer.id, quotedById: quotedBy.id,
-      lines: [{ partId: part.id, quotedQty: 144, prices: [] }],
+      lines: [{ partId: part.id, quotedQty: 168, prices: [] }],
     }));
     const data = await readQuotePdfData(prisma, quote.id);
     expect(data.lines[0]).toMatchObject({
-      partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP",
-      material: "Ductile Iron", eachWeight: 21, totalLbs: 3024,
+      partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY",
+      material: "4140 Steel", eachWeight: 19, totalLbs: 3192,
     });
   });
 
@@ -637,7 +639,7 @@ describe("readQuotePdfData", () => {
   it("prints notes but never internal notes, and carries the ending statement text", async () => {
     await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
     await prisma.endingStatement.create({
-      data: { name: "Standard", text: "Ending Statement from Quote Control", isDefault: true },
+      data: { name: "Standard", text: "Prices are valid for 30 days.", isDefault: true },
     });
     const customer = await makeCustomer();
     const quotedBy = await makeQuotedBy();
@@ -647,7 +649,7 @@ describe("readQuotePdfData", () => {
       lines: [{ partNumberText: "N-1", prices: [] }],
     }));
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.endingStatementText).toBe("Ending Statement from Quote Control");
+    expect(data.endingStatementText).toBe("Prices are valid for 30 days.");
     expect(data.notes).toBe("PUBLIC-QUOTE-NOTES");
     expect(JSON.stringify(data)).not.toContain("SECRET-INTERNAL-STRING");
     const text = allText(buildQuoteDefinition(data)).join(" ");
@@ -822,10 +824,10 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
   beforeEach(truncateAll);
 
   const sampleLine = (stepId: string, over: LineOverride = {}): LineOverride => ({
-    partNumberText: "P", quotedQty: 100, eachWeight: "10",
+    partNumberText: "P", quotedQty: 80, eachWeight: "12",
     prices: [{
-      processStepCodeId: stepId, setupCharge: "2.00", unitPrice: "0.1500",
-      minimumCharge: "100.00", pricePer: "EACH",
+      processStepCodeId: stepId, setupCharge: "5.00", unitPrice: "0.2000",
+      minimumCharge: "120.00", pricePer: "EACH",
     }],
     ...over,
   });
@@ -833,15 +835,15 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
     asSystem(() => createSurcharge({ name, kind: "PERCENT", rate, position: 1, scope: "ALL", ...extra }));
 
   it("estimates an active surcharge under the line", async () => {
-    await percent("EnergySur", "0.050000");
+    await percent("EnergyFee", "0.050000");
     const { quote } = await sampleFixture();
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.lines[0].surcharges).toEqual([{ name: "EnergySur", rateText: "5%", amount: 5.1 }]);
+    expect(data.lines[0].surcharges).toEqual([{ name: "EnergyFee", rateText: "5%", amount: 6.25 }]);
   });
 
   it("floors each of two lines at the minimum on its own", async () => {
-    await percent("EnergySur", "0.050000", { minimumAmount: "25.00" });
-    const step = await makeStep("Bake");
+    await percent("EnergyFee", "0.050000", { minimumAmount: "25.00" });
+    const step = await makeStep("Stress Relieve");
     const { quote } = await sampleFixture({ lines: [sampleLine(step.id), sampleLine(step.id)] });
     const data = await readQuotePdfData(prisma, quote.id);
     expect(data.lines.map((l) => l.surcharges[0].amount)).toEqual([25, 25]);
@@ -849,7 +851,7 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
 
   it("prints a flat surcharge under every part line it applies to", async () => {
     await asSystem(() => createSurcharge({ name: "FLAT", kind: "FLAT", amount: "75.00", position: 1, scope: "ALL" }));
-    const step = await makeStep("Bake");
+    const step = await makeStep("Stress Relieve");
     const { quote } = await sampleFixture({ lines: [sampleLine(step.id), sampleLine(step.id), sampleLine(step.id)] });
     const data = await readQuotePdfData(prisma, quote.id);
     expect(data.lines.map((l) => l.surcharges)).toEqual(
@@ -857,28 +859,28 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
   });
 
   it("an unpriced row keeps its printed amount and blanks the estimate", async () => {
-    await percent("EnergySur", "0.050000");
-    const step = await makeStep("Bake");
+    await percent("EnergyFee", "0.050000");
+    const step = await makeStep("Stress Relieve");
     const { quote } = await sampleFixture({
-      lines: [sampleLine(step.id, { prices: [{ processStepCodeId: step.id, setupCharge: "2.00" }] })],
+      lines: [sampleLine(step.id, { prices: [{ processStepCodeId: step.id, setupCharge: "5.00" }] })],
     });
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.lines[0].prices[0].amount).toBe(2);
-    expect(data.lines[0].surcharges[0]).toEqual({ name: "EnergySur", rateText: "5%", amount: null });
+    expect(data.lines[0].prices[0].amount).toBe(5);
+    expect(data.lines[0].surcharges[0]).toEqual({ name: "EnergyFee", rateText: "5%", amount: null });
   });
 
   it("an unlimited line gets the rate and no figure", async () => {
-    await percent("EnergySur", "0.050000");
-    const step = await makeStep("Bake");
+    await percent("EnergyFee", "0.050000");
+    const step = await makeStep("Stress Relieve");
     const { quote } = await sampleFixture({
       lines: [sampleLine(step.id, { quotedQty: undefined, quotedUnlimited: true })],
     });
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.lines[0].surcharges).toEqual([{ name: "EnergySur", rateText: "5%", amount: null }]);
+    expect(data.lines[0].surcharges).toEqual([{ name: "EnergyFee", rateText: "5%", amount: null }]);
   });
 
   it("the blanket opt-out prints no rows", async () => {
-    await percent("EnergySur", "0.050000");
+    await percent("EnergyFee", "0.050000");
     const { quote, customer } = await sampleFixture();
     await prisma.customer.update({ where: { id: customer.id }, data: { surchargeOptOut: true } });
     const data = await readQuotePdfData(prisma, quote.id);
@@ -894,7 +896,7 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
     await asSystem(() => setCustomerSurcharge(customer.id, a, { optOut: true }));
     await asSystem(() => setCustomerSurcharge(customer.id, b, { rate: "0.100000" }));
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.lines[0].surcharges).toEqual([{ name: "Beta", rateText: "10%", amount: 10.2 }]);
+    expect(data.lines[0].surcharges).toEqual([{ name: "Beta", rateText: "10%", amount: 12.5 }]);
   });
 
   it("ignores a deleted override and an inactive surcharge", async () => {
@@ -904,11 +906,11 @@ describe("readQuotePdfData surcharge estimates (#948)", () => {
     await asSystem(() => setCustomerSurcharge(customer.id, id, { optOut: true }));
     await asSystem(() => deleteCustomerSurcharge(customer.id, id));
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.lines[0].surcharges).toEqual([{ name: "Alpha", rateText: "5%", amount: 5.1 }]);
+    expect(data.lines[0].surcharges).toEqual([{ name: "Alpha", rateText: "5%", amount: 6.25 }]);
   });
 
   it("takes Admin's list from the settings it is handed", async () => {
-    await percent("EnergySur", "0.050000");
+    await percent("EnergyFee", "0.050000");
     const { quote } = await sampleFixture();
     const settings = { ...(await quotePrintSettings()), surcharges: [] };
     const data = await readQuotePdfData(prisma, quote.id, settings);

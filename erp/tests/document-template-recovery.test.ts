@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createDraftSession } from "../src/lib/draft-session";
 import { createDraftStore } from "../src/lib/draft-store";
 import { CERT_DEFAULT_CONFIG, SHIPPER_DEFAULT_CONFIG, TEMPLATE_DOC_TYPES, TRAVELER_DEFAULT_CONFIG, contractFor, defaultConfigFor, normalizeStoredConfig, validateConfig, type TemplateConfig } from "../src/lib/template-contracts";
-import { STALE_DRAFT_MESSAGE, setFieldLabel, setFieldWidth, setLogoPlacement, setLogoWidth } from "../src/lib/template-editor";
+import { STALE_DRAFT_MESSAGE, canvasSaveBlock, setFieldLabel, setFieldWidth, setFonts, setLogoPlacement, setLogoWidth, toggleFieldVisible, widthBudgetError } from "../src/lib/template-editor";
+import { boxBoundsError } from "../src/lib/template-boxes";
 import {
   documentTemplateRecoveryAdapter as adapter, documentTemplateBaselineFrom, documentTemplateDraftFrom,
   applyDocumentTemplate, reapplyDocumentTemplate, prepareDocumentTemplate, documentTemplateMetadata, noteDocumentTemplateRejection, readDocumentTemplate,
@@ -157,11 +158,42 @@ describe("document template recovery preparation", () => {
     expect(submission).not.toBeNull(); expect(submission!.payload.config.layout).toEqual(standardLayout());
   });
   it("refuses width budget before capture and keeps exact raw config", () => {
-    const h = open(); const over = config("raw"); for (const section of over.sections) for (const field of section.fields) field.width = 600;
+    // 300 pt on every field: each width is one the schema's bounds take, so it is the budget alone
+    // that refuses this config (at 600, the bounds' own check below refused it first, and this case
+    // stayed green with the budget's term deleted).
+    const h = open(); const over = config("raw"); for (const section of over.sections) for (const field of section.fields) field.width = 300;
+    expect(boxBoundsError(contractFor("CERT"), over)).toBeNull();
     h.binding.change(d => ({ ...d, config: over, dirty: true })); const capture = vi.spyOn(h.binding, "capture");
     try {
       expect(prepareDocumentTemplate(h.binding, "over-budget")).toBeNull(); expect(capture).not.toHaveBeenCalled(); expect(h.binding.getSnapshot().current!.data.config).toEqual(over);
     } finally { capture.mockRestore(); }
+  });
+  // Ruling 17, T-166 to T-169 (review fix 1): Save draft's button is closed on a size or a width the
+  // schema's bounds refuse, and so is this belt, with the same rule first. Each config here is one
+  // the budget and the canvas rules say nothing about, so only that rule can refuse it.
+  for (const [name, change] of [
+    ["a Body size under 4", (c: TemplateConfig) => setFonts(c, { baseSize: 3.9 })],
+    ["a Heading size over 72", (c: TemplateConfig) => setFonts(c, { headingSize: 72.5 })],
+    ["a Small text size of 0", (c: TemplateConfig) => setFonts(c, { smallSize: 0 })],
+    ["a width of 0", (c: TemplateConfig) => setFieldWidth(c, "parts", "part_identity", 0)],
+    ["a hidden column past 564", (c: TemplateConfig) => toggleFieldVisible(setFieldWidth(c, "parts", "part_identity", 600), "parts", "part_identity")],
+    // The logo's Width (pt) box (owner ruling 1 of 2026-11-27), which the same rule now judges.
+    ["a logo width of 0", (c: TemplateConfig) => setLogoWidth(setLogoPlacement(c, "header-left"), 0)],
+    ["a logo width under 0", (c: TemplateConfig) => setLogoWidth(setLogoPlacement(c, "header-left"), -4)],
+  ] as const) it(`refuses ${name} before capture and keeps the exact config`, () => {
+    const h = open(); const refused = change(config("raw"));
+    expect(widthBudgetError(contractFor("CERT"), refused)).toBeNull(); expect(canvasSaveBlock(contractFor("CERT"), refused)).toBeNull();
+    h.binding.change(d => ({ ...d, config: refused, dirty: true })); const capture = vi.spyOn(h.binding, "capture");
+    try {
+      expect(prepareDocumentTemplate(h.binding, "out-of-bounds")).toBeNull(); expect(capture).not.toHaveBeenCalled(); expect(h.binding.getSnapshot().current!.data.config).toEqual(refused);
+    } finally { capture.mockRestore(); }
+  });
+  it("captures a config whose sizes and widths stand on their bounds", () => {
+    const h = open(); const atBounds = setLogoWidth(setLogoPlacement(setFonts(toggleFieldVisible(setFieldWidth(config("raw"), "parts", "part_identity", 564), "parts", "part_identity"), { baseSize: 4, headingSize: 72, smallSize: 4.5 }), "header-left"), 564);
+    h.binding.change(d => ({ ...d, config: atBounds, dirty: true }));
+    const submission = prepareDocumentTemplate(h.binding, "at-bounds");
+    expect(submission).not.toBeNull(); expect(submission!.payload.config.fonts).toEqual(atBounds.fonts);
+    expect(submission!.payload.config.logo).toEqual({ placement: "header-left", width: 564 });
   });
   it("captures the retained server precondition and complete config, not a refreshed timestamp", () => {
     const h = open(); h.edit("attempt"); const submission = prepareDocumentTemplate(h.binding, "explicit");

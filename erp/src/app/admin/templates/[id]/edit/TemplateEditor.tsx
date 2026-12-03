@@ -6,6 +6,7 @@ import { gate } from "@/lib/permission-ui";
 import { canvasPrints, contractFor, type TemplateConfig } from "@/lib/template-contracts";
 import { canvasSaveBlock, lockIndex, seedFailureMessage, seedRequest, setLayout, widthBudgetError } from "@/lib/template-editor";
 import { editorWithholds, logoUploadOffered } from "@/lib/template-editor";
+import { boxBoundsError } from "@/lib/template-boxes";
 import { askConfirm } from "@/lib/modal";
 import { DESIGNER_WORDS, clearedLayout, designOnCanvasGate } from "@/lib/canvas-designer";
 import { canvasPageFor } from "@/lib/template-contracts/canvas";
@@ -21,6 +22,7 @@ import { getBrowserDraftSession, peekBrowserDraftSession } from "@/lib/draft-ses
 import type { EditorKey, Stamp } from "@/lib/draft-store";
 import { DraftRecoveryNotice } from "@/components/DraftRecoveryNotice";
 import { UnsavedBadge } from "@/components/UnsavedBadge";
+import { DiscardButton } from "@/components/DiscardButton";
 import { AtAGlance } from "@/components/AtAGlance";
 import { PageHeader } from "@/components/PageHeader";
 import { RecordTabs } from "@/components/RecordTabs";
@@ -30,6 +32,7 @@ import { applyDocumentTemplate, consumeDocumentTemplateSelection, documentTempla
   prepareDocumentTemplate, readDocumentTemplate, readDocumentTemplateMetadata, readRetainedDocumentTemplate, reapplyDocumentTemplate, runDocumentTemplateSave,
   type DocumentTemplateBinding, type DocumentTemplateDetail, type DocumentTemplateVersion } from "@/lib/document-template-recovery";
 import { BUTTON_NEUTRAL, BUTTON_PRIMARY, CARD, NOTICE } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
 type Detail = DocumentTemplateDetail & { publishedVersionNumber: number | null; versions: VersionSummary[] };
 type Lifetime = { live: boolean; binding: DocumentTemplateBinding };
 const sameKey = (a: EditorKey, b: EditorKey) => a.owner.userId === b.owner.userId && a.owner.authGeneration === b.owner.authGeneration
@@ -60,6 +63,9 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
   const [combineFamily, setCombineFamily] = useState(false);
   // Design on a canvas's request (held while it is out) and its refusal, shown in the Sections panel.
   const [seeding, setSeeding] = useState(false);
+  // Each Discard of the working copy bumps this, so a canvas seed sent before it is not applied
+  // after it: "Discard undoes it" covers a seed still out.
+  const discards = useRef(0);
   const [seedMessage, setSeedMessage] = useState<string | null>(null);
   const active = useRef<Lifetime | null>(null);
   const requestSequence = useRef(0);
@@ -215,15 +221,25 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
   async function designOnCanvas() {
     const record = previewRecord; const isLive = liveCheck();
     if (!isLive || !binding || !detail || blocked || seeding || record === null) return;
+    // A size or a width the config schema's bounds refuse (ruling 17, T-166 to T-169) is not sent to
+    // the seed: the box's own sentence shows where the seed's refusal shows, by the rule that closes
+    // Save draft. It is asked before the question, so nothing is asked that would only be refused,
+    // and again of the config the answer finds, which is the one sent.
+    const held = binding.getSnapshot().current?.data.config;
+    const refusedAtClick = held === undefined ? null : boxBoundsError(contractFor(detail.docType), held);
+    if (refusedAtClick !== null) { setSeedMessage(refusedAtClick); return; }
     const confirmed = await askConfirm({ title: DESIGNER_WORDS.designOnCanvas,
       body: DESIGNER_WORDS.designConfirm(detail.docType, record.recordNumber), confirm: DESIGNER_WORDS.designOnCanvas });
     const working = binding.getSnapshot().current?.data.config;
     if (!confirmed || !isLive() || working === undefined) return;
+    const refused = boxBoundsError(contractFor(detail.docType), working);
+    if (refused !== null) { setSeedMessage(refused); return; }
     setSeeding(true); setSeedMessage(null);
+    const discardsAtSend = discards.current;
     try {
       const layout = await api<CanvasLayout>(`/api/templates/${templateId}/draft/canvas`,
         { method: "POST", body: JSON.stringify(seedRequest(working, record.id)) });
-      if (!isLive()) return;
+      if (!isLive() || discards.current !== discardsAtSend) return;
       apply((c) => setLayout(c, layout));
       openDesign();
     } catch (e) {
@@ -254,13 +270,26 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
   function reapplyStashed() { if (!blocked && !saving && binding) { binding.change(reapplyDocumentTemplate); setSavedTick(false); } }
   const contract = useMemo(() => detail ? contractFor(detail.docType) : null, [detail]);
   const locks = useMemo(() => contract ? lockIndex(contract) : new Map<string, string>(), [contract]);
-  const saveBlock = useMemo(() => contract && config ? widthBudgetError(contract, config) ?? canvasSaveBlock(contract, config) : null, [contract, config]);
+  // Save draft's own refusal, in the order the server would refuse: a size or a width its schema's
+  // bounds refuse (ruling 17, T-166 to T-169; `boxBoundsError`), then the two contract rules as they
+  // stood. The panels show the first under the box it names, as Fields & widths shows the second.
+  const saveBlock = useMemo(() => contract && config ? boxBoundsError(contract, config) ?? widthBudgetError(contract, config) ?? canvasSaveBlock(contract, config) : null, [contract, config]);
   const preview = (copy: typeof view.current) => copy ? documentTemplateRecoveryAdapter.preview(copy.data, copy.baseline) : undefined;
   const discardCopy = (stamp: Stamp | undefined) => {
     if (!binding || !stamp) return;
     binding.discard(stamp);
     if (historical && !store?.getSnapshot().rows.some(row => sameKey(row.key, stamp.key))) { setRequested(null); setRetry(n => n + 1); }
   };
+  // The shared one-click Discard beside Save draft ("Three more answers" of the 2026-11-26 review):
+  // the draft store's own discard of the working copy, as a part's Custom fields does, which leaves
+  // the draft as last saved. Like a grid's, the save's message goes with it. Where the recovery
+  // notice holds an earlier copy it offers its own Discard retained changes, so this one is not drawn.
+  function discardChanges() {
+    if (!view.current) return;
+    discards.current += 1;
+    discardCopy(view.current.stamp);
+    setError(null); setSavedTick(false);
+  }
   const notice = <DraftRecoveryNotice mode={view.mode} submissionPhase={view.submissionPhase} canRestore={!historical && view.canRestore}
     hasCurrent={!!view.current} hasReference={!!view.reference} currentPreview={preview(view.current)} referencePreview={preview(view.reference)} submittedPreview={preview(view.submitted)}
     restore={() => { if (view.current && binding) binding.restore(view.current.stamp, readId); }}
@@ -268,7 +297,7 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
     discardReference={() => discardCopy(view.reference?.stamp)}
     startFresh={!historical && !saving && view.savedBaseline?.source === "open" ? () => { if (binding && view.savedBaseline) binding.startFresh(readId, documentTemplateDraftFrom(view.savedBaseline)); } : undefined}
     retryRead={() => void loadRecovery()} />;
-  if (!detail || !contract) return <div className="p-6"><p>{error ?? "Checking template access…"}</p><Link href="/admin/templates">Back to templates</Link></div>;
+  if (!detail || !contract) return <div className="p-6"><p>{error ?? "Loading…"}</p><Link href="/admin/templates">Back to templates</Link></div>;
   if (historical) return <div className="p-6"><h1 className="text-xl font-semibold">Retained changes — version {slot?.key.entityVersion}</h1>
     {view.savedBaseline?.source === "historical" && <p>{detail.name}</p>}{notice}
     {openVersion !== undefined && <button type="button" onClick={() => { setRequested(null); setRetry(n => n + 1); }}>Open current draft (version {openVersion})</button>}
@@ -292,6 +321,7 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
                   className={BUTTON_PRIMARY}>
             {saving ? "Saving…" : "Save draft"}
           </button>
+          <DiscardButton section="Template" dirty={dirty && !view.reference} pending={saving} onDiscard={discardChanges} />
           <Link href="/admin/templates" className={BUTTON_NEUTRAL}>Templates</Link>
         </>} />
 
@@ -312,7 +342,7 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
       )}
       {canEdit.disabled && (
         <p className="mb-3 rounded bg-surface-50 p-2 text-xs text-ink-500">
-          You can view this draft. Editing needs template-edit permission.
+          You can view this draft. Editing requires {permissionPhrase(["action.edit_templates"])}.
         </p>
       )}
 

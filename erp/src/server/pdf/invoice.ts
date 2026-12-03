@@ -26,7 +26,7 @@
  * negative amounts are what the `negativeStyle` knob formats (ruling 3), and a credit's paper
  * differs only in its number and signs.
  *
- * Layout mirrors the original Visual Shop invoice the owner delivered as the layout contract (the
+ * Layout mirrors the original legacy-system invoice the owner delivered as the layout contract (the
  * Phase 4 design's §3.1), private material kept outside Git. `docs/samples/Invoice Sample.pdf` is
  * its fictional replacement, an example of an invoice's fields that does not show this layout (no
  * Remit To box, no order strip, no "Contact:" footer); "the sample" in this file's comments names
@@ -42,11 +42,9 @@
  *    create in invoices.ts, read here from the frozen column. The builder just prints the string.
  *  - the footer's "Contact: Accounts Receivable" is the original's own static strip; the trailing
  *    empty "Fax:" label has no field behind it in this model — not printed (the cert's precedent).
- *  - the original's stray "1" beside "Remit To" and "9827" beside "Shipto" are Visual Shop's
- *    internal row ids (the ticket's ruling on the same artifact) — not printed.
  *  - the fourth heading is the contract's built-in "Net weight / Price", which was
  *    "Total Wt / Price" until owner ruling W14 of 2026-10-09, and a part row's each weight and net
- *    weight print with their unit, "21.00 lb" and "3,024.00 lb" (owner ruling W15 of the same
+ *    weight print with their unit, "19.00 lb" and "3,192.00 lb" (owner ruling W15 of the same
  *    day). The unit comes from `lb` of ./printed-weight. A blank weight prints no unit. The
  *    figures are the invoice's frozen columns, as before.
  *  - the order strip prints Our Order #, Your PO #, Material and Process on ONE line, by owner
@@ -56,8 +54,8 @@
  *    how.
  *  - the prices print grouped by their part line, in the PARTS list's order, those that lost their
  *    part last, with a thin rule after each group, by owner ruling of 2026-10-20 (#589), where this
- *    builder printed every price as one list from Phase 5A on. The original it was built to, the
- *    owner's order 92026 of one part and one priced operation, prints no line above Sub Total; how
+ *    builder printed every price as one list from Phase 5A on. The original it was built to, an
+ *    invoice of one part and one priced operation, prints no line above Sub Total; how
  *    the original prints several parts' prices is not recorded. Every invoice and credit-memo
  *    template prints them so from its next print, with no switch; `priceBlock` says how.
  */
@@ -123,7 +121,7 @@ export type InvoicePdfData = {
   billTo: string[];
   shipTo: string[];
   title: string;                       // "Invoice" or "Credit" — the invoice row's own kind
-  documentNumber: string;              // "7 - 92026", or the bare credit number for a CREDIT
+  documentNumber: string;              // "3 - 58104", or the bare credit number for a CREDIT
   invoiceDate: string;                 // "yyyy-mm-dd" — formatted to the sample's long style below
   termsName: string;
   orderNumber: number;
@@ -148,9 +146,9 @@ export type InvoicePdfData = {
 
 /** Money with a leading "$", `priceDecimals` decimals and `thousandsSeparator` grouping. The
  *  `negativeStyle` knob (ruling 3 — the invoice contract is its first real declarer) formats a
- *  credit's negative amounts: `SIGN_AFTER_SYMBOL` (default) is today's "$-937.44" — the sign between
- *  the "$" and the digits so magnitude and sign both read at a glance; `LEADING_MINUS` is "-$937.44";
- *  `PARENTHESES` is "($937.44)". The default knobs reproduce today's `money()` byte-for-byte. */
+ *  credit's negative amounts: `SIGN_AFTER_SYMBOL` (default) is today's "$-955.92" — the sign between
+ *  the "$" and the digits so magnitude and sign both read at a glance; `LEADING_MINUS` is "-$955.92";
+ *  `PARENTHESES` is "($955.92)". The default knobs reproduce today's `money()` byte-for-byte. */
 function makeMoney(formats: FormatsConfig): (value: number) => string {
   const decimals = formats.priceDecimals ?? 2;
   const useGrouping = formats.thousandsSeparator !== false;
@@ -168,14 +166,14 @@ function makeMoney(formats: FormatsConfig): (value: number) => string {
   };
 }
 
-/** A weight, always two decimals, no "$" — the sample's "3,024.00" / "21.00" style. Grouping rides
+/** A weight, always two decimals, no "$" — the fixture's "3,192.00" / "19.00" style. Grouping rides
  *  the `thousandsSeparator` knob; the decimals are DATA PRECISION, not the price knob. */
 function makeWeight(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping });
 }
 
-/** A quantity, integer, thousands-grouped per the knob — "144", "1,440". */
+/** A quantity, integer, thousands-grouped per the knob — "168", "1,680". */
 function makeQty(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping });
@@ -186,8 +184,8 @@ const MONTHS_FULL = ["January", "February", "March", "April", "May", "June",
 const MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * The Invoice Date, driven by the contract's ONE date knob (default "MMMM D, YYYY" — the sample's
- * own "July 29, 2026" long-FULL-month style). The paper's ONLY date slot (grep-verified: `longDate`
+ * The Invoice Date, driven by the contract's ONE date knob (default "MMMM D, YYYY" — the
+ * fixture's "July 23, 2026" long-FULL-month style). The paper's ONLY date slot (grep-verified: `longDate`
  * was the sole date renderer, one call site). Pure string work — parsing to a Date would drag a
  * timezone into a date-only value (src/lib/business-days.ts's whole point).
  */
@@ -682,7 +680,7 @@ function partsRows(ctx: Ctx, d: InvoicePdfData): Content[] {
   return d.parts.map((p): Content => ({ columns: cols.map((c) => cell(c, p)), columnGap: W.gridGap, margin: [0, 2, 0, 0] }));
 }
 
-/** The centered "Price per Each:  $6.51   Or" / "Minimum Charge:  $600.00" detail lines beneath an
+/** The centered "Price per Each:  $5.69   Or" / "Minimum Charge:  $500.00" detail lines beneath an
  *  operation. "Or" trails the per-unit price only when a minimum follows it (the sample's shape). */
 function priceDetailLine(label: string, value: string, showOr: boolean): Content {
   return { text: `${label}  ${value}${showOr ? "   Or" : ""}`, fontSize: 9, alignment: "center", margin: [0, 1, 0, 0] };
@@ -718,7 +716,7 @@ function priceBlock(ctx: Ctx, d: InvoicePdfData): Content[] {
   const printRow = (pr: InvoicePriceRow): void => {
     if (cols.length > 0) out.push({ columns: cols.map((c) => opCell(c, pr)), columnGap: W.gridGap, margin: [0, 3, 0, 0] });
     // The tier-1 source line (quoting spec §5.3): a quote-priced operation names its agreement —
-    // "Quote #1006", the frozen number the data carries; the label root is the config's `quote_source`
+    // "Quote #2418", the frozen number the data carries; the label root is the config's `quote_source`
     // (default PRICE_SOURCE_LABELS.QUOTE). Rows without a quote number print no source line.
     if (v.field("quote_source").visible && pr.sourceQuoteNumber !== null && pr.sourceQuoteNumber !== undefined) {
       out.push({ text: `${v.field("quote_source").label} #${pr.sourceQuoteNumber}`, fontSize: 9, alignment: "center", margin: [0, 1, 0, 0] });

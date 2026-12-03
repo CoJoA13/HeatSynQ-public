@@ -193,7 +193,7 @@ async function run(): Promise<void> {
   const ringGear = await part({
     customerId: aeroMw, partNumber: "DEMO-RG-1001", name: "Ring Gear",
     description: "Carburized ring gear, 12 in OD", processName: "Carburize / Harden / Temper",
-    materialId: matCarb, eachWeight: "13.5000", loadQty: 336, loadWeight: "4800.00",
+    materialId: matCarb, eachWeight: "12.5000", loadQty: 320, loadWeight: "4800.00",
     // Part.certRequired/certScope ARE writable via createPart (unlike the billForCert/certCharge
     // pair). LOAD scope is the one Phase 4 never creates eagerly, so this exercises plant-level
     // cert BILLING (the invoice cert charge) without seeding an eager Cert row.
@@ -241,16 +241,16 @@ async function run(): Promise<void> {
     lines: [{ partId: pinion, qty: 500, weight: "1125.00" }],
   });
 
-  // PARTIAL_SHIPPED — one load of two shipped (336 of 672), line not closed short.
+  // PARTIAL_SHIPPED — one load of two shipped (320 of 640), line not closed short.
   const partial = (await createOrder({
     customerId: aeroMw, poNumber: "PO-AD-7720",
-    lines: [{ partId: ringGear, qty: 672, weight: "9072.00" }],
+    lines: [{ partId: ringGear, qty: 640, weight: "8000.00" }],
   })).order;
   await createShipper({
     customerId: aeroMw, shipDate: today,
     orders: [{
       orderId: partial.id,
-      lines: [{ orderLineId: partial.lines[0].id, qty: 336, weight: "4536.00", lineComplete: false }],
+      lines: [{ orderLineId: partial.lines[0].id, qty: 320, weight: "4000.00", lineComplete: false }],
     }],
   }, { canOverrideCreditHold: true });
 
@@ -270,14 +270,14 @@ async function run(): Promise<void> {
   // INVOICED — shipped complete (with billed freight), then invoiced and finalized.
   const billable = (await createOrder({
     customerId: aeroMw, poNumber: "PO-AD-7721",
-    lines: [{ partId: ringGear, qty: 336, weight: "4536.00" }],
+    lines: [{ partId: ringGear, qty: 320, weight: "4000.00" }],
   })).order;
   await createShipper({
     customerId: aeroMw, shipDate: today,
     carrierId: carrierFedex, billFreight: true, freightAmount: "185.00", proNumber: "PRO-77213",
     orders: [{
       orderId: billable.id,
-      lines: [{ orderLineId: billable.lines[0].id, qty: 336, weight: "4536.00", lineComplete: false }],
+      lines: [{ orderLineId: billable.lines[0].id, qty: 320, weight: "4000.00", lineComplete: false }],
     }],
   }, { canOverrideCreditHold: true });
   const { invoice } = await createInvoice({ orderId: billable.id });

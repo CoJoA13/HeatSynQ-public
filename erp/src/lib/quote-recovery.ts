@@ -5,6 +5,10 @@ import {
 import { breakDraftStarted, dropBreakDrafts, priceKeysOf, retainBreakDrafts, type BreakDrafts } from "./break-drafts";
 import type { Adapter, EditorBinding, Submission } from "./draft-store";
 import { UnreadableAnswerError } from "./fetcher";
+import { QUOTE_BOX } from "./quote-box-ids";
+import { QUOTE_INTERNAL_NOTES, QUOTE_NOTES, RFQ_NUMBER } from "./quote-boxes";
+import { textRefusal } from "./text-entry";
+import { denialSentence } from "./permission-words";
 
 export type QuoteDraft = Readonly<{ header: HeaderForm; lines: LineForm[]; breakDrafts: BreakDrafts; seq: number }>;
 type NamedOption = { id: string; name: string; active: boolean };
@@ -179,16 +183,29 @@ export const quoteRecoveryAdapter: Adapter<QuoteDraft, QuoteBaseline, Record<str
     return fields;
   },
 };
-export type PreparedQuoteSave = { kind: "invalid"; error: string } | { kind: "empty" } | { kind: "ready"; submission: Submission<QuoteDraft, QuoteBaseline, Record<string, unknown>> };
+/** The header's three text boxes with a limit, in the order the Details card draws them. */
+const HEADER_TEXT_BOXES = [["rfqNumber", RFQ_NUMBER], ["notes", QUOTE_NOTES], ["internalNotes", QUOTE_INTERNAL_NOTES]] as const;
+/** `fieldIds`: the box each refusal names, one id a sentence in the banner's order, for the jump to
+ *  the first refused box and the marks (owner ruling 7 of 2026-11-27; `PreparedShipment`'s shape). */
+export type PreparedQuoteSave = { kind: "invalid"; error: string; fieldIds: string[] } | { kind: "empty" } | { kind: "ready"; submission: Submission<QuoteDraft, QuoteBaseline, Record<string, unknown>> };
 export function prepareQuoteSave(binding: QuoteBinding, requestId: string): PreparedQuoteSave {
   const view = binding.getSnapshot(); if (view.mode !== "editing" || !view.current) return { kind: "empty" };
   const { data, baseline } = view.current;
+  // A blank date answers first and alone, as it always has; it names its own box.
   for (const [key, label] of [["quoteDate", "Quote date"], ["effectiveDate", "Effective date"], ["expiryDate", "Expiry date"]] as const)
-    if (data.header[key] === "") return { kind: "invalid", error: `${label} is required.` };
+    if (data.header[key] === "") return { kind: "invalid", error: `${label} is required.`, fieldIds: [QUOTE_BOX[key]] };
   const payload = headerPatch(data.header, baseline.header);
-  if (linesComparable(data.lines) !== linesComparable(baseline.lines)) {
-    const result = linesPayload(data.lines); if (!result.ok) return { kind: "invalid", error: result.errors.join("\n") }; payload.lines = result.lines;
+  // Ruling 17 (T44 to T46): a header text is checked when it would be sent, so a stored text the
+  // operator did not change never blocks a save, and whether or not the lines changed. Its
+  // refusals lead the line refusals, as the header leads the page: one answer, a sentence a line.
+  const errors: string[] = []; const fieldIds: string[] = [];
+  for (const [key, box] of HEADER_TEXT_BOXES) {
+    const refusal = key in payload ? textRefusal(data.header[key], box) : null; if (refusal !== null) { errors.push(refusal); fieldIds.push(QUOTE_BOX[key]); }
   }
+  if (linesComparable(data.lines) !== linesComparable(baseline.lines)) {
+    const result = linesPayload(data.lines); if (!result.ok) { errors.push(...result.errors); fieldIds.push(...result.fieldIds); } else payload.lines = result.lines;
+  }
+  if (errors.length > 0) return { kind: "invalid", error: errors.join("\n"), fieldIds };
   return Object.keys(payload).length ? { kind: "ready", submission: binding.capture(payload, requestId) } : { kind: "empty" };
 }
 export function addQuoteLine(data: QuoteDraft): QuoteDraft {
@@ -263,7 +280,7 @@ export async function runQuoteNative<R>(args: {
     }
     if (!result.value.permissions.includes("quotes.view")) {
       args.binding.acceptRead({ kind: "unavailable", readId }, {} as QuoteDraft);
-      return { kind: "failed", error: new Error("Requires quotes.view") } as const;
+      return { kind: "failed", error: new Error(denialSentence("quotes.view")) } as const;
     }
     if (detail.id !== expectedId) return { kind: "failed", error: new Error("The quote response did not match this editor.") } as const;
     const baseline = quoteBaselineFrom(detail, result.value);
@@ -291,7 +308,7 @@ export async function runQuoteNative<R>(args: {
   if (!result.value.permissions.includes("quotes.view")) {
     const closed = args.binding.acceptRead({ kind: "unavailable", readId }, {} as QuoteDraft);
     if (!closed) return { kind: "stale" } as const;
-    const error = new Error("Requires quotes.view");
+    const error = new Error(denialSentence("quotes.view"));
     return { kind: "failed", error: acknowledgementFailed ? completionWarning(error) : error } as const;
   }
   const detail = args.detail(response);

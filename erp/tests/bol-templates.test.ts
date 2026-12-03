@@ -116,11 +116,11 @@ describe("buildBolDefinition — config-driven", () => {
     sectionOf(c, "received").visible = false;
     const text = textOf(buildBolDefinition(sampleBol(), checked(c)));
     expect(text).not.toContain("RECEIVED, subject to");
-    expect(text).not.toContain("Jul - 06 - 2026");   // the ship-from line is the section's
+    expect(text).not.toContain("Jul - 09 - 2026");   // the ship-from line is the section's
     // …and the default config still prints both.
     const dflt = textOf(buildBolDefinition(sampleBol()));
     expect(dflt).toContain("RECEIVED, subject to");
-    expect(dflt).toContain("Jul - 06 - 2026");
+    expect(dflt).toContain("Jul - 09 - 2026");
   });
 
   it("a hidden field drops its freight column — header cell and width both", () => {
@@ -201,10 +201,10 @@ describe("buildBolDefinition — fonts and number formats", () => {
     c.formats.thousandsSeparator = false;
     const big = sampleBol({ packageCount: 1500 });
     const def = buildBolDefinition(big, checked(c));
-    expect(weightTexts(def)).toEqual(["11415 lb", "Net weight"]);
+    expect(weightTexts(def)).toEqual(["12630 lb", "Net weight"]);
     expect(textOf(def)).toContain("1500");
     const dflt = buildBolDefinition(big);
-    expect(weightTexts(dflt)).toEqual(["11,415 lb", "Net weight"]);
+    expect(weightTexts(dflt)).toEqual(["12,630 lb", "Net weight"]);
     expect(textOf(dflt)).toContain("1,500");
   });
 });
@@ -217,11 +217,11 @@ describe("buildBolDefinition — fonts and number formats", () => {
 
 describe("buildBolDefinition — the date knob maps to the paper's single date slot", () => {
   it.each([
-    ["M/D/YYYY", "7/6/2026"],
-    ["MM/DD/YYYY", "07/06/2026"],
-    ["YYYY-MM-DD", "2026-07-06"],
-    ["MMMM D, YYYY", "July 6, 2026"],
-    ["MMM - DD - YYYY", "Jul - 06 - 2026"],
+    ["M/D/YYYY", "7/9/2026"],
+    ["MM/DD/YYYY", "07/09/2026"],
+    ["YYYY-MM-DD", "2026-07-09"],
+    ["MMMM D, YYYY", "July 9, 2026"],
+    ["MMM - DD - YYYY", "Jul - 09 - 2026"],
   ])("renders the ship-from date as %s", (format, expected) => {
     const c = cfg();
     c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
@@ -229,7 +229,7 @@ describe("buildBolDefinition — the date knob maps to the paper's single date s
   });
 
   it("defaults to the sample's own style", () => {
-    expect(allText(buildBolDefinition(sampleBol()))).toContain("Jul - 06 - 2026");
+    expect(allText(buildBolDefinition(sampleBol()))).toContain("Jul - 09 - 2026");
   });
 });
 
@@ -291,7 +291,7 @@ describe("buildBolDefinition — the §5.6 belt", () => {
     c.sections = c.sections.filter((s) => s.key !== "freight");
     const text = textOf(buildBolDefinition(sampleBol(), c));
     expect(text).toContain("Kind Of Package, Description of Articles");
-    expect(text).toContain("Manufactured Castings I/S");
+    expect(text).toContain("Machined Steel Parts");
   });
 
   it("a raw config OMITTING a field entry inside a present section still renders it", () => {
@@ -300,7 +300,7 @@ describe("buildBolDefinition — the §5.6 belt", () => {
     trv.fields = trv.fields.filter((f) => f.key !== "trv_no");
     const text = textOf(buildBolDefinition(sampleBol(), c));
     expect(text).toContain("TRV NO.");
-    expect(text).toContain("91955,\u200B91957,\u200B91959,\u200B91960,\u200B91961");   // #943's zero-width break after each comma
+    expect(text).toContain("40311,\u200B40314,\u200B40319,\u200B40322,\u200B40326");   // #943's zero-width break after each comma
   });
 });
 
@@ -315,7 +315,7 @@ describe("buildBolDefinition: stored configs written before the weights on paper
     // The template typed "Gross Weight" over this column. The sample has no containers, so the
     // word under the figure is the program's "Net weight", which no label retypes.
     const def = buildBolDefinition(sampleBol(), stored("typed-label"));
-    expect(weightTexts(def, "Gross Weight")).toEqual(["11,415 lb", "Net weight"]);
+    expect(weightTexts(def, "Gross Weight")).toEqual(["12,630 lb", "Net weight"]);
   });
 
   it("a template that hid the weight column prints no weight, no unit and no word for it", () => {
@@ -396,7 +396,7 @@ describe("buildBolDefinition — pageFooter knob and continuation band", () => {
   it("the definition carries the BOL's identity band for continuation pages", () => {
     const def = buildBolDefinition(sampleBol());
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Shipper's Bill of Lading No. 92795");
+    expect(band).toContain("Shipper's Bill of Lading No. 40517");
     expect(band).toContain("(continued)");
     // The band draws in the top margin; the reserve must clear its own height.
     expect(def.continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
@@ -408,21 +408,21 @@ describe("buildBolDefinition — pageFooter knob and continuation band", () => {
     fieldOf(c, "header", "bol_number").visible = false;
     const def = buildBolDefinition(sampleBol(), checked(c));
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("B/L No. 92795");
+    expect(band).toContain("B/L No. 40517");
     // …while the sheet body itself honours the hide.
     expect(textOf(def.content)).not.toContain("B/L No.");
   });
 
   it("a many-order shipment's BOL overflows LETTER and repeats its identity on page 2 (the live overflow path)", async () => {
     const wide = sampleBol({
-      orderNumbers: Array.from({ length: 80 }, (_, i) => 91955 + i),
-      poNumbers: Array.from({ length: 80 }, (_, i) => `PT${24115 + i}`),
+      orderNumbers: Array.from({ length: 80 }, (_, i) => 40311 + i),
+      poNumbers: Array.from({ length: 80 }, (_, i) => `DP${60418 + i}`),
     });
     const pdf = await renderPdf(buildBolDefinition(wide));
     expect(pageCount(pdf)).toBeGreaterThanOrEqual(2);
     const pages = drawnPages(pdf);
     expect(pages[0]).not.toContain("(continued)");
-    expect(pages[1]).toContain("Shipper's Bill of Lading No. 92795");
+    expect(pages[1]).toContain("Shipper's Bill of Lading No. 40517");
     expect(pages[1]).toContain("(continued)");
   });
 });
@@ -468,7 +468,7 @@ async function makePart(customerId: string) {
   const part = await prisma.part.create({
     data: {
       customerId, partNumber: `BLTP-${partSeq}`, name: `Lading Part ${partSeq}`,
-      description: "I/S", eachWeight: "21.5000",
+      description: "STD", eachWeight: "18.5000",
     },
   });
   const code = await prisma.processStepCode.create({ data: { code: `BLT-${part.id}`, name: "Normalize" } });
@@ -482,17 +482,17 @@ async function makePart(customerId: string) {
 async function makeShipTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
-      customerId, kind: "SHIP_TO", name: "Example Coating", street: "400 Demo Drive",
-      city: "Birmingham", state: "AL", zip: "35217", isDefault: true,
+      customerId, kind: "SHIP_TO", name: "Example Finishing", street: "400 Demo Drive",
+      city: "Demoport", state: "ZZ", zip: "00311", isDefault: true,
     },
   });
 }
 
-async function orderFor(customer: Customer, poNumber = "DEMO-PO-24115"): Promise<OrderDetail> {
+async function orderFor(customer: Customer, poNumber = "DEMO-PO-60418"): Promise<OrderDetail> {
   const part = await makePart(customer.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id, poNumber,
-    lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   return order;
 }
@@ -513,8 +513,8 @@ async function shipmentOf(customer: Customer, orderCount: 1 | 2): Promise<Shippe
   const orders: OrderDetail[] = [];
   for (let i = 0; i < orderCount; i++) orders.push(await orderFor(customer, `PO-${i + 1}`));
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id,
-    freightDescription: "Manufactured Castings I/S", freightClass: "70",
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id,
+    freightDescription: "Machined Steel Parts", freightClass: "65",
     orders: orders.map(shipOrderInput),
   }, { canOverrideCreditHold: false }));
   return shipper;
@@ -623,7 +623,7 @@ describe("printBol — resolution is count-independent and stamps the version", 
 describe("the bill of lading's canvas floors (design 2026-11-09 §4.1)", () => {
   it("BOL_ROW_FLOOR is one form-rule line of the header's right slot and BOL_FIRST_TABLE_ROOM that line and its 3 pt, measured on the Standard", async () => {
     // One PO, so the PO rule's value prints one line: the sample's two POs may wrap in 130 pt.
-    const pdf = await renderPdf(buildBolDefinition(sampleBol({ poNumbers: ["PT24116"] }), checked(cfg())));
+    const pdf = await renderPdf(buildBolDefinition(sampleBol({ poNumbers: ["DP60419"] }), checked(cfg())));
     // strokedLines' y is top-down (pdfkit's page flip), so ascending y is down the page. The
     // header's right slot draws four 130 pt rules, one under each labeled rule's value.
     const rules = strokedLines(pdf)[0]

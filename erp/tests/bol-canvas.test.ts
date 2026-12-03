@@ -239,7 +239,7 @@ describe("the bill of lading's field families (design 2026-11-09 §4.2)", () => 
     { key: "agent_per", w: 266, size: 7.5, bold: true, words: ["Agent, Per"] },
     { key: "po_address", w: 469, size: 7.5, bold: true, words: ["Permanent Post-office address of shipper"] },
     { key: "carrier_name", w: 334, size: 10, bold: true, words: ["Name of Carrier", d.carrierName] },
-    { key: "ship_from", w: 564, size: 8.5, bold: false, words: [`at ${d.company.address}`, "Jul - 06 - 2026", "From", d.company.name] },
+    { key: "ship_from", w: 564, size: 8.5, bold: false, words: [`at ${d.company.address}`, "Jul - 09 - 2026", "From", d.company.name] },
     { key: "consigned_to", w: 564, size: 9, bold: true, words: ["Consigned to", d.consignee.name, d.consignee.street, "(Mail or street address of consign - For purposes of notification only.)"] },
   ];
 
@@ -306,14 +306,14 @@ describe("the bill of lading's field families (design 2026-11-09 §4.2)", () => 
 
   it("every ship-from item prints the date knob's date, bold whatever the item's bold, the rest at the item's", async () => {
     const config = cfg({ formats: { ...BOL_DEFAULT_CONFIG.formats, dateFormat: "YYYY-MM-DD" } });
-    const data = sampleBol({ shipDate: "2026-07-29" });
+    const data = sampleBol({ shipDate: "2026-07-23" });
     const items = (bold: boolean) => [
       bolField("ship_from", { id: "ship-from-1", box: { x: 24, y: 100, w: 564, h: 12 }, style: { size: 8.5, bold, align: "left" } }),
       bolField("ship_from", { id: "ship-from-2", box: { x: 24, y: 300, w: 564, h: 12 }, style: { size: 8.5, bold, align: "left" } }),
     ];
     for (const bold of [false, true]) {
       const runs = runFonts(await renderItems(items(bold), config, data));
-      const dates = runs.filter((r) => r.text === "2026-07-29");
+      const dates = runs.filter((r) => r.text === "2026-07-23");
       expect(dates).toHaveLength(2);
       for (const r of dates) {
         expect(isBold(r.font)).toBe(true);
@@ -537,7 +537,7 @@ function runTop(pdf: Buffer, needle: string): number {
 /** A shipment of `n` orders, each with a seven-character PO. */
 function bolOrders(n: number, over: Partial<BolData> = {}): BolData {
   return sampleBol({
-    orderNumbers: Array.from({ length: n }, (_, i) => 92000 + i),
+    orderNumbers: Array.from({ length: n }, (_, i) => 58600 + i),
     poNumbers: Array.from({ length: n }, (_, i) => `PO${10000 + i}`),
     orders: Array.from({ length: n }, () => ({ lineWeights: [100], containers: [] })),
     ...over,
@@ -633,7 +633,7 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
       expect(rules[0].x).toBeCloseTo(block.x + W.formLabel + W.formGap, 2);
       expect(rules[0].length).toBeCloseTo(block.w - W.formLabel - W.formGap, 2);
       // The value on its own baseline (8 pt beside the 7.5 pt label): the flow's join, on one line.
-      expect(lineWith(pdf, "DEMO-PO-24115").text).toBe("DEMO-PO-24115, PT24116");
+      expect(lineWith(pdf, "DEMO-PO-60418").text).toBe("DEMO-PO-60418, DP60419");
       // The standard box leaves the flow's own 130 pt rule; a block drawn wider (from x 276 to the right
       // margin) lengthens the rule by as much.
       expect(block.w - W.formLabel - W.formGap).toBe(W.formRule);
@@ -675,10 +675,10 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
     const delivering = layout.items.find((item) => item.id === "field-delivering_carrier")!.box;
     for (const r of runs) {
       // The SCAC code's line, drawn 4 below the PO block, inside its box at that block's bottom.
-      const scacLine = runTop(r.pdf, "GFMC") - at(r.group, CANVAS_IDS.end("consignee_ref")).top;
+      const scacLine = runTop(r.pdf, "EXMP") - at(r.group, CANVAS_IDS.end("consignee_ref")).top;
       expect(scacLine).toBeGreaterThan(scac.y);
       expect(scacLine).toBeLessThan(scac.y + scac.h + 2);
-      expect(scacLine).toBeCloseTo(runTop(runs[0].pdf, "GFMC") - ends[0], 2);
+      expect(scacLine).toBeCloseTo(runTop(runs[0].pdf, "EXMP") - ends[0], 2);
       // The delivering carrier rides the TRV block's bottom.
       const deliveringLine = runTop(r.pdf, "Delivering") - at(r.group, CANVAS_IDS.end("trv")).top;
       expect(deliveringLine).toBeGreaterThan(delivering.y);
@@ -702,7 +702,7 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
     expect(BOL_CONTRACT.textBlocks.filter((t) => t.defaultText.includes(` ${water} `)).map((t) => t.key)).toEqual(["bol_water_note"]);
     const variants = await Promise.all([
       sampleBol(),
-      sampleBol({ freightDescription: "Manufactured Castings I/S, heat treated and tempered" }),
+      sampleBol({ freightDescription: "Machined Steel Parts, heat treated and tempered" }),
       sampleBol({ freightDescription: "Castings ".repeat(90).trim() }),
     ].map((d) => renderBol(d, bolCfg(layout))));
     const heights = variants.map((r) => at(r.group, CANVAS_IDS.end("freight")).top - at(r.group, CANVAS_IDS.regionEnd("trv")).top);
@@ -797,15 +797,15 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
       // At the contract's own column widths, the weight cell prints the figure with its unit and the
       // net word in grey (the shipment has no container, so no gross).
       const standard = await renderBol(sampleBol(), bolCfg(standardBolLayout()));
-      expect(lineWith(standard.pdf, "11,415").text).toContain("11,415 lb");
+      expect(lineWith(standard.pdf, "12,630").text).toContain("12,630 lb");
       expect(lineWith(standard.pdf, NET_WEIGHT).text.startsWith(NET_WEIGHT)).toBe(true);
       const def = buildBolDefinition(sampleBol(), bolCfg(standardBolLayout()));
       expect(nodesOf(def).filter((n) => n.text === NET_WEIGHT && n.color === "#444444")).toHaveLength(1);
       // With every order's containers carrying a tare each, the shipment has a gross: the cell prints
       // it and the gross word in grey, and no net word.
-      const grossBol = sampleBol({ orders: [{ lineWeights: [11415], containers: [{ count: 3, tareEach: 42.5 }] }] });
+      const grossBol = sampleBol({ orders: [{ lineWeights: [12630], containers: [{ count: 3, tareEach: 42.5 }] }] });
       const gross = await renderBol(grossBol, bolCfg(standardBolLayout()));
-      expect(lineWith(gross.pdf, "11,542.5").text).toContain("11,542.5 lb");
+      expect(lineWith(gross.pdf, "12,757.5").text).toContain("12,757.5 lb");
       expect(lineWith(gross.pdf, "Gross weight").text.startsWith("Gross weight")).toBe(true);
       const grossDef = buildBolDefinition(grossBol, bolCfg(standardBolLayout()));
       expect(nodesOf(grossDef).filter((n) => n.text === "Gross weight" && n.color === "#444444")).toHaveLength(1);
@@ -814,14 +814,14 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
   });
 
   describe("the TRV block's list wraps (#943, owner ruling (b) of 2026-11-13)", () => {
-    const orders = (n: number) => Array.from({ length: n }, (_, i) => 92000 + i);
+    const orders = (n: number) => Array.from({ length: n }, (_, i) => 58600 + i);
     /** The TRV block drawn `w` wide at x 24 (the standard layout's place), every other item as it stands. */
     const trvAt = (w: number) => withItem(standardBolLayout(), "table-trv", (item) => (item.kind === "table" ? { ...item, box: { ...item.box, w } } : item));
 
     // Red on a bare-comma join: the issue measured the block one line tall at 1, 30 and 80 orders
     // (11.133 pt each time), the list running past the right margin; since #971's column clamp the
     // block's column is held to its width and pdfmake breaks the one token between characters, so the
-    // list wrapped mid-number ("…92016,92" then "017,92018…") and the whole-number assertion reds.
+    // list wrapped mid-number ("…58616,58" then "617,58618…") and the whole-number assertion reds.
     it("a long list grows the block by its extra lines at 30 and 80 orders, inside the right margin, every number whole and in order; the delivering carrier rides it", async () => {
       const layout = standardBolLayout();
       const listX = 24 + BOL_WIDTHS.trvLabel;
@@ -855,8 +855,8 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
       const runs = trvListRuns(pdf, listX);
       expect(trvLines(runs)).toHaveLength(1);
       expect(runs[0].x).toBeCloseTo(listX, 3);
-      expect(runs.map((r) => r.text).join("")).toBe("92000,92001,92002");
-      expect(runs.at(-1)!.end).toBeCloseTo(listX + textWidthOf("92000,92001,92002", "Roboto", "bold", 9.5), 2);
+      expect(runs.map((r) => r.text).join("")).toBe("58600,58601,58602");
+      expect(runs.at(-1)!.end).toBeCloseTo(listX + textWidthOf("58600,58601,58602", "Roboto", "bold", 9.5), 2);
     });
   });
 
@@ -869,8 +869,8 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
       expect(pages).toBeGreaterThanOrEqual(2);
       const band = linesOn(pdf, 2).filter((l) => l.top < topMargin(layout));
       // The repeated item prints its label beside its number on its rule (two baselines a fraction
-      // apart, joined here with no space): the flow's band reads `${label} 92795`.
-      expect(band.map((l) => l.text).join("").replace(/\s+/g, "")).toContain(`${label}92795`.replace(/\s+/g, ""));
+      // apart, joined here with no space): the flow's band reads `${label} 40517`.
+      expect(band.map((l) => l.text).join("").replace(/\s+/g, "")).toContain(`${label}40517`.replace(/\s+/g, ""));
       const continued = band.filter((l) => l.text.includes("(continued)"));
       expect(continued).toHaveLength(1);
       const box = continuedBox(layout)!;
@@ -916,7 +916,7 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
       .flatMap((runs, p) => runs.filter((r) => r.text.trim() === "RECEIVED").map((r) => ({ page: p + 1, x: r.x })));
 
     it("a narrowed consignee ref or freight block that pages prints nothing past the margin, and the blocks after it at their full-width place", async () => {
-      const pos1500 = sampleBol({ poNumbers: Array.from({ length: 1500 }, (_, i) => `PO${10000 + i}`), orderNumbers: [91955] });
+      const pos1500 = sampleBol({ poNumbers: Array.from({ length: 1500 }, (_, i) => `PO${10000 + i}`), orderNumbers: [40311] });
       const words400 = sampleBol({ freightDescription: "Castings ".repeat(400).trim() });
       for (const pageFooter of [false, true]) {
         // The consignee ref drawn 40 pt in on each side, and at the standard layout's own 338/244: each
@@ -973,7 +973,7 @@ describe("a canvas bill of lading (design 2026-11-09 §4.4, §5.2)", () => {
     expect(Math.abs(at(group, CANVAS_IDS.table("consignee_ref")).top - block.y)).toBeLessThan(2);
     expect(textRunsWithY(pdf)[0].find((r) => r.text.startsWith("Consignee's"))!.x).toBeCloseTo(block.x, 2);
     expect(lineWith(pdf, "Consignee's Ref/PO No.").text).toBe("Consignee's Ref/PO No.");
-    expect(lineWith(pdf, "DEMO-PO-24115").text).toBe("DEMO-PO-24115, PT24116");
+    expect(lineWith(pdf, "DEMO-PO-60418").text).toBe("DEMO-PO-60418, DP60419");
   });
 
   it("the lens: the TRV block's typed heading reaches the list it prints, in place of the contract's", async () => {
@@ -1020,23 +1020,23 @@ async function makeCustomer(): Promise<Customer> {
 async function oneOrderShipment(customer: Customer) {
   seq += 1;
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `BCP-${seq}`, name: `Canvas Part ${seq}`, description: "I/S", eachWeight: "21.5000" },
+    data: { customerId: customer.id, partNumber: `BCP-${seq}`, name: `Canvas Part ${seq}`, description: "STD", eachWeight: "18.5000" },
   });
   const code = await prisma.processStepCode.create({ data: { code: `BC-${part.id}`, name: "Normalize" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Normalize at 1600F." } });
   const address = await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "SHIP_TO", name: "Example Coating", street: "400 Demo Drive",
-      city: "Birmingham", state: "AL", zip: "35217", isDefault: true,
+      customerId: customer.id, kind: "SHIP_TO", name: "Example Finishing", street: "400 Demo Drive",
+      city: "Demoport", state: "ZZ", zip: "00311", isDefault: true,
     },
   });
   const { order }: { order: OrderDetail } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "CANVAS-PO-1", lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    customerId: customer.id, poNumber: "CANVAS-PO-1", lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: address.id,
-    freightDescription: "Manufactured Castings I/S", freightClass: "70",
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: address.id,
+    freightDescription: "Machined Steel Parts", freightClass: "65",
     orders: [{
       orderId: order.id,
       lines: [{ orderLineId: order.lines[0].id, qty: order.lines[0].qty, weight: order.lines[0].weight, lineComplete: true }],
@@ -1055,22 +1055,22 @@ async function oneOrderShipment(customer: Customer) {
 async function bigShipment(customer: Customer, n: number) {
   seq += 1;
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `BIG-${seq}`, name: `Timing Part ${seq}`, description: "I/S", eachWeight: "21.5000" },
+    data: { customerId: customer.id, partNumber: `BIG-${seq}`, name: `Timing Part ${seq}`, description: "STD", eachWeight: "18.5000" },
   });
   const code = await prisma.processStepCode.create({ data: { code: `BIG-${part.id}`, name: "Normalize" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Normalize at 1600F." } });
   const address = await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "SHIP_TO", name: "Example Coating", street: "400 Demo Drive",
-      city: "Birmingham", state: "AL", zip: "35217", isDefault: true,
+      customerId: customer.id, kind: "SHIP_TO", name: "Example Finishing", street: "400 Demo Drive",
+      city: "Demoport", state: "ZZ", zip: "00311", isDefault: true,
     },
   });
-  const carrier = await prisma.carrier.create({ data: { name: `Demo Foundry Truck ${seq}` } });
+  const carrier = await prisma.carrier.create({ data: { name: `Demo Line Truck ${seq}` } });
   const shipped: unknown[] = [];
   for (let i = 0; i < n; i++) {
     const { order }: { order: OrderDetail } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: `BIG-PO-${seq}-${i + 1}`, lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: `BIG-PO-${seq}-${i + 1}`, lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     shipped.push({
       orderId: order.id,
@@ -1079,9 +1079,9 @@ async function bigShipment(customer: Customer, n: number) {
     });
   }
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: address.id, carrierId: carrier.id,
-    freightTerms: "COLLECT", proNumber: "PRO-4471", scacCode: "GFMC",
-    freightDescription: "Manufactured Castings I/S", freightClass: "70", orders: shipped,
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: address.id, carrierId: carrier.id,
+    freightTerms: "COLLECT", proNumber: "PRO-5517", scacCode: "EXMP",
+    freightDescription: "Machined Steel Parts", freightClass: "65", orders: shipped,
   }, { canOverrideCreditHold: false }));
   return shipper;
 }

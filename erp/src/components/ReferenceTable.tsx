@@ -7,15 +7,23 @@ import { invalidateSetupBanner } from "@/components/SetupBanner";
 import { PasteGrid } from "@/components/PasteGrid";
 import { InlineDecimalBox } from "@/components/InlineDecimalBox";
 import { InlinePairBox } from "@/components/InlinePairBox";
-import { InlineTextBox } from "@/components/InlineTextBox";
+import { InlineTextBox, type InlineTextHold } from "@/components/InlineTextBox";
 import { decimalRefusal } from "@/lib/decimal-entry";
 import { readWholeNumber, wholeNumberRefusal, wholeNumberSentence } from "@/lib/whole-number-entry";
 import { unansweredStatus } from "@/lib/line-field-saves";
 import { inlineDecimalSave, inlineNameSave, inlineTextSave, rowsWithStoredFigure } from "@/lib/reference-inline-edit";
 import { recordSaved, savedShows, type SavedRecord } from "@/lib/saved-mark";
-import { discountPairSave, type DiscountTexts } from "@/lib/terms-discount-pair";
-import { useUnsavedSection } from "@/lib/use-unsaved-section";
-import { REFERENCE_LABELS, REFERENCE_EXTRA_FIELDS, type ReferenceKind } from "@/lib/reference-constants";
+import { addDiscountPairRefusal, discountPairSave, type DiscountTexts } from "@/lib/terms-discount-pair";
+import { textRefusal } from "@/lib/text-entry";
+import { askDiscardNamed, useUnsavedSection } from "@/lib/use-unsaved-section";
+import { pruneHeldUnder, pruneHeldWhere } from "@/lib/held-boxes";
+import { anyHeldUnder } from "@/lib/held-texts";
+import type { HeldTextsState } from "@/lib/use-held-texts";
+import {
+  HIDE_INACTIVE_ROWS, heldPickListBoxes, markRowInactiveQuestion, ofSurvivingPickListRows, pickListBoxLabel,
+  pickListKey, pickListRowHeld, pickListTextBox,
+} from "@/lib/pick-list-holds";
+import { REFERENCE_LABELS, REFERENCE_EXTRA_FIELDS, referenceNameBox, referencePasteLabels, type ReferenceKind } from "@/lib/reference-constants";
 import { linksFrom, nameKey } from "@/lib/reference-links";
 import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
@@ -29,6 +37,11 @@ import { oneShotHold } from "@/lib/single-flight";
 import { Combobox } from "@/components/Combobox";
 import { withBlank } from "@/lib/menu-options";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow } from "@/lib/focus-new-row";
+import { FilteredStateRow } from "@/components/PageStatus";
+import { filteredListState } from "@/lib/list-filters";
+import { inactiveEmptySentence } from "@/lib/filtered-list-words";
 
 type Row = { id: string; name: string; active: boolean } & Record<string, unknown>;
 
@@ -44,7 +57,23 @@ const READINESS_COUNTED_KINDS: ReadonlySet<string> = new Set([
 
 // The Pick lists screen's body: this component's state feeds the page header's actions, so it draws
 // the page around the selector the route hands it (the UX redesign PR 11, owner 2026-11-01 on #826).
-export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; selector?: ReactNode }) {
+//
+// `holds` is the page's overlay of held texts (ruling 17, PR 7c; src/lib/held-texts.ts): a saved
+// row's first box, Description or Text whose text is too long is not sent and not dropped. It stays
+// in its box, marked Not saved, in that overlay, and `rows` goes on holding the stored value. The
+// overlay is the route page's, not this component's: choosing another list is that page's handler,
+// which must read it at the click, and this component is mounted anew for each list. A held text
+// must never outlive the mark that registers it, and a row's boxes are drawn only while the list
+// holds the row, so a row's entries go with it: every landing of the list prunes by the rows that
+// survive (`load`), a Delete that lands prunes under its row (`remove`), and the two controls that
+// would make a row leave without deleting it ask first (`showInactiveRows`, `setRowActive`).
+// `selector` is handed the labels a list switch would discard, as this render's rows name them and
+// the overlay holds them when it is called: the page calls it in its click.
+export function ReferenceTable({ kind, holds, selector }: {
+  kind: ReferenceKind;
+  holds: HeldTextsState;
+  selector?: (heldLabels: () => string[]) => ReactNode;
+}) {
   const [rows, setRows] = useState<Row[]>([]);
   const [showInactive, setShowInactive] = useState(false);
   // The Show inactive box as it is now, for `load` to read when a read starts. The box's handler
@@ -119,20 +148,40 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
   // so a read that failed or was dropped for a newer one counts for nothing. `saveExtra` reads it
   // when it sends a save and again when the answer lands.
   const readsLanded = useRef(0);
+  // Whether this mount is still the table: an ask's answer lands a tick later (`askDiscardNamed`),
+  // and the handler that asked proves itself current before it acts (the customer page's shape).
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // The rows as the newest render drew them, for a handler to read AFTER an ask's answer and at no
+  // other time: a read may have landed under the question. At the click a handler reads its own
+  // closure, the rows of the render that was clicked. No dependency list, so it runs after every
+  // render. tests/pick-list-held-boxes.test.tsx runs both effects and pins both from this source.
+  const rowsNow = useRef(rows);
+  useEffect(() => { rowsNow.current = rows; });
+  // Ruling 7: the Show inactive setting the shown rows were read under, so an empty list says
+  // `No active rows in this list.` or `No rows in this list yet.` only for the read that answered
+  // it; and whether the newest read failed, which says neither (`filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
+  const [rowsFailed, setRowsFailed] = useState(false);
   const load = useCallback(async () => {
     const t = latest.next();
+    const inactive = showInactiveNow.current;
     let data: Row[];
     try {
-      data = await api<Row[]>(`/api/admin/reference/${kind}${showInactiveNow.current ? "?includeInactive=1" : ""}`);
+      data = await api<Row[]>(`/api/admin/reference/${kind}${inactive ? "?includeInactive=1" : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) setError((e as Error).message);
+      if (latest.isCurrent(t)) { setError((e as Error).message); setRowsFailed(true); }
       return;
     }
     if (!latest.isCurrent(t)) return;
     readsLanded.current += 1;
     setRows(data);
+    setLandedFor(String(inactive));
+    setRowsFailed(false);
+    // A row this read no longer lists takes its held texts with it; every other entry stays.
+    pruneHeldWhere(holds.store, ofSurvivingPickListRows(kind, data.map((row) => row.id)));
     setError(null);
-  }, [kind, latest]);
+  }, [kind, latest, holds.store]);
   useEffect(() => { void load(); }, [load]);
 
   // A stale blocker list from another kind's row must not linger on screen once the admin
@@ -169,17 +218,31 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
     // box (ruling 19, G5-4: `1e2` was sent as 100, and a 0 came back as the server's zod path).
     // A blank box is no refusal: it sends what it always did (`buildPayload`). Every refusal is
     // told, one to a line, and the draft stays.
-    const refused = extras.flatMap((f) => {
+    // The text boxes are checked the same way (ruling 17, T-122 to T-128), each where the row
+    // draws it. The first box must hold a name and is measured trimmed, as its schema trims: never
+    // typed in, emptied and spaces alone are one sentence, under the list's own heading. A text
+    // column is measured as typed against the limit its schema reads, spaces included. Terms' two
+    // discount boxes are refused one without the other, where the second of them stands, unless one
+    // of the two is itself refused: then that box's own sentence is the one to act on.
+    const firstBox = textRefusal(draft.name ?? "", referenceNameBox(kind), { required: true });
+    const paired = extras.filter((f) => f.paired);
+    let pairBoxRefused = false;
+    const refused = [...(firstBox === null ? [] : [firstBox]), ...extras.flatMap((f) => {
       const typed = draft[f.key];
-      if (typed === undefined || typed.trim() === "") return [];
-      if (f.box) return decimalRefusal(f.label, typed, f.box) ?? [];
-      if (f.whole) return wholeNumberRefusal(typed, f.whole) ?? [];
-      return [];
-    });
+      const box = typed === undefined ? null
+        : f.textBox ? textRefusal(typed, f.textBox)
+        : typed.trim() === "" ? null
+        : f.box ? decimalRefusal(f.label, typed, f.box)
+        : f.whole ? wholeNumberRefusal(typed, f.whole) : null;
+      if (f.paired && box !== null) pairBoxRefused = true;
+      const pair = f === paired.at(-1) && !pairBoxRefused
+        ? addDiscountPairRefusal(Object.fromEntries(paired.map((p) => [p.key, draft[p.key]]))) : null;
+      return [box, pair].filter((line): line is string => line !== null);
+    })];
     if (refused.length > 0) { setAddMessage(refused.join("\n")); return; }
     await addHold.run(async () => {
       try {
-        await api(`/api/admin/reference/${kind}`, { method: "POST", body: JSON.stringify(buildPayload()) });
+        const created = await api<{ id: string }>(`/api/admin/reference/${kind}`, { method: "POST", body: JSON.stringify(buildPayload()) });
         // #110: a create on a counted kind can complete a readiness step — fired the instant the
         // POST resolves, before load() (the #124/!131 ordering).
         if (READINESS_COUNTED_KINDS.has(kind)) invalidateSetupBanner();
@@ -191,6 +254,8 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
         // demoted row's panel refreshes wherever it is mounted.
         invalidateHistory();
         setDraft({}); setAddMessage(null); await load();
+        // Ruling 3: the cursor goes to the new row's first box (`focus-new-row.ts`).
+        focusAddedRow(created.id);
       } catch (e) { setAddMessage((e as Error).message); }
     });
   }
@@ -251,6 +316,58 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
       // — it must not leave a blocker panel from an earlier failed delete attempt on screen.
       clearRowMessage(row.id); setBlocked(null); await load();
     } catch (e) { setRowMessage({ rowId: row.id, message: (e as Error).message }); }
+  }
+
+  // A row that holds a text and would leave the list WITHOUT being deleted is asked about first
+  // (the owner's answer 4 of 2026-11-29, as on the customer page). Two controls do that: unticking
+  // Show inactive while an inactive row holds a text, and unticking a row's Active box while
+  // inactive rows are hidden and that row holds a text. Each question names only the boxes it would
+  // discard (`askDiscardNamed`). It is decided at the click from the hold's own store, never from
+  // the unsaved registry, which hears of a held box an effect later, over the rows of the render
+  // that was clicked. After the answer the handler proves the table is still mounted, reads the
+  // store again and the rows as the newest render drew them (`rowsNow`), and drops those entries at
+  // once, before the list is read or anything is sent: if the request is then refused the text
+  // stays discarded, as the operator agreed. Cancel does nothing: the box stays as it was, and
+  // `showInactiveNow` with it. Nothing else asks, and a control that does not ask runs in its
+  // click with no tick of delay.
+  const heldInInactiveRows = (list: readonly Row[]) =>
+    heldPickListBoxes(holds.store.get(), kind, list.filter((row) => !row.active));
+  async function showInactiveRows(show: boolean) {
+    const asked = show ? [] : heldInInactiveRows(rows);
+    if (asked.length > 0) {
+      if (!(await askDiscardNamed({ labels: asked.map((box) => box.label), action: HIDE_INACTIVE_ROWS }))) return;
+      if (!mounted.current) return;
+      const going = new Set(heldInInactiveRows(rowsNow.current).map((box) => box.key));
+      pruneHeldWhere(holds.store, (key) => !going.has(key));
+    }
+    showInactiveNow.current = show; setShowInactive(show); void load();
+  }
+  /** Asks before `row`, which holds a text, is marked inactive while inactive rows are hidden. True
+   *  once the operator agreed, with the row's entries dropped; false on Cancel, and for a table or
+   *  a row that is gone by the time the answer lands. */
+  async function agreedToDiscardRow(row: Row): Promise<boolean> {
+    const asked = heldPickListBoxes(holds.store.get(), kind, [row]);
+    if (asked.length === 0) return true;
+    if (!(await askDiscardNamed({ labels: asked.map((box) => box.label), action: markRowInactiveQuestion(row.name) }))) return false;
+    if (!mounted.current || !rowsNow.current.some((now) => now.id === row.id)) return false;
+    pruneHeldUnder(holds.store, pickListRowHeld(kind, row.id));
+    return true;
+  }
+  const leavesHeld = (row: Row) =>
+    row.active && !showInactive && anyHeldUnder(holds.store.get(), pickListRowHeld(kind, row.id));
+  // The Active box: `toggleFlag`, after the question where the row would take a held text with it.
+  async function setRowActive(row: Row) {
+    if (leavesHeld(row) && !(await agreedToDiscardRow(row))) return;
+    await toggleFlag(row, "active");
+  }
+
+  /** What a saved row's text box is handed to keep a text that is too long, or nothing for a
+   *  column that is not one (a figure, a link): its key in the overlay, the box its schema reads,
+   *  and the row's stored name, which its sentence and its registered name lead with. */
+  function holdOf(row: Row, field: string): InlineTextHold | undefined {
+    const box = pickListTextBox(kind, field);
+    if (box === null) return undefined;
+    return { store: holds.store, held: holds.held, key: pickListKey(kind, row.id, field), box, row: row.name, label: pickListBoxLabel(row.name, box) };
   }
 
   /** Clears the row message when it is this row's: a success elsewhere leaves another row's. */
@@ -409,6 +526,9 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
       // is not. This is the THIRD mutation in this file; the previous round wired the two it was
       // asked about instead of sweeping all three.
       invalidateHistory();
+      // The row is gone, and its held texts with it (the hold): dropped here, under the row's own
+      // prefix, and not left to the reload, which can fail and leave the row on screen.
+      pruneHeldUnder(holds.store, pickListRowHeld(kind, row.id));
       clearRowMessage(row.id); setBlocked(null); await load();
     } catch (e) {
       // A refusal is not a dead end here: say what is blocking, and make the list exportable.
@@ -470,12 +590,12 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
       )}
       {optionsError && <p className={`${NOTICE.warning} mb-3`}>{optionsError}</p>}
       <div className="flex gap-6">
-      {selector}
+      {selector?.(() => heldPickListBoxes(holds.store.get(), kind, rows).map((box) => box.label))}
       <div className="min-w-0 flex-1">
       <div className="mb-2 flex items-center gap-3">
         <label className="flex items-center gap-1 text-sm">
           <input type="checkbox" checked={showInactive}
-                 onChange={(e) => { showInactiveNow.current = e.target.checked; setShowInactive(e.target.checked); void load(); }} />
+                 onChange={(e) => void showInactiveRows(e.target.checked)} />
           Show inactive
         </label>
       </div>
@@ -490,10 +610,10 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t">
+            <tr key={r.id} data-row-first={r.id} className="border-t">
               <td className="min-w-48 p-2">
                 <InlineTextBox label={`${labels.nameLabel} for ${r.name}`} stored={r.name} decide={inlineNameSave}
-                               disabled={canEdit.disabled} title={canEdit.title}
+                               disabled={canEdit.disabled} title={canEdit.title} hold={holdOf(r, "name")}
                                onSave={(value) => saveExtra(r, "name", value)} />
                 <PanelMessage message={rowMessage?.rowId === r.id ? rowMessage.message : null} />
               </td>
@@ -516,7 +636,7 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
                     <InlineTextBox label={`${f.label} for ${r.name}`} stored={r[f.key]}
                                    decide={f.kind === "number" ? inlineDecimalSave : inlineTextSave}
                                    numeric={f.kind === "number"} multiline={f.multiline}
-                                   disabled={canEdit.disabled} title={canEdit.title}
+                                   disabled={canEdit.disabled} title={canEdit.title} hold={holdOf(r, f.key)}
                                    onSave={(value) => saveExtra(r, f.key, value)} />
                   ) : (
                     String(r[f.kind === "ref" ? nameKey(f.key) : f.key] ?? "")
@@ -525,7 +645,7 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
               ))}
               <td className="p-2">
                 <input type="checkbox" checked={r.active} disabled={canEdit.disabled} title={canEdit.title}
-                       onChange={() => toggleFlag(r, "active")} />
+                       onChange={() => setRowActive(r)} />
               </td>
               <td className="p-2 text-right">
                 <button onClick={() => setOpenHistory(openHistory === r.id ? null : r.id)}
@@ -538,11 +658,14 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
               </td>
             </tr>
           ))}
+          <FilteredStateRow state={filteredListState({ landedFor, key: String(showInactive), failed: rowsFailed, count: rows.length })}
+                            words={{ sentence: inactiveEmptySentence("pickList", showInactive), line: null }} colSpan={extras.length + 3} />
           <tr className="border-t bg-surface-50">
             <td className="p-2">
               <input ref={addFirstRef} value={draft.name ?? ""} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                      disabled={canCreate.disabled} title={canCreate.title}
-                     placeholder={labels.nameLabel} className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
+                     placeholder={labels.nameLabel} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                     className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
             </td>
             {extras.map((f) => (
               <td key={f.key} className="p-2">
@@ -554,11 +677,11 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
                             options={withBlank("—", inMenuOrder(refOptions[f.key] ?? [], (o) => o.name).map((o) => ({ value: o.name, label: o.name })))}
                             onSelect={(v) => setDraft({ ...draft, [nameKey(f.key)]: v })}
                             disabled={canCreate.disabled} title={canCreate.title}
-                            ariaLabel={f.label} className="w-full" />
+                            ariaLabel={f.label} className="w-full" onEnter={(e) => addRowEnter(e, canCreate.disabled || adding, add)} />
                 ) : f.kind === "ref" ? (
                   <select value={draft[nameKey(f.key)] ?? ""}
                           onChange={(e) => setDraft({ ...draft, [nameKey(f.key)]: e.target.value })}
-                          disabled={canCreate.disabled} title={canCreate.title}
+                          disabled={canCreate.disabled} title={canCreate.title} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                           className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`}>
                     <option value="">—</option>
                     {inMenuOrder(refOptions[f.key] ?? [], (o) => o.name).map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
@@ -569,7 +692,8 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
                         buildPayload() turns "true" into a real boolean (unchecked drops the key). */}
                     <input type="checkbox" checked={draft[f.key] === "true"}
                            disabled={canCreate.disabled} title={canCreate.title}
-                           onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked ? "true" : "" })} />
+                           onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked ? "true" : "" })}
+                           onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)} />
                     {f.hint && <span className="mt-0.5 block text-xs text-ink-500">{f.hint}</span>}
                   </>
                 ) : (
@@ -578,7 +702,8 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
                            inputMode={f.kind === "number" ? "numeric" : f.kind === "decimal" ? "decimal" : undefined}
                            onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
                            disabled={canCreate.disabled} title={canCreate.title}
-                           placeholder={f.label} className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
+                           placeholder={f.label} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                           className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
                     {f.hint && <span className="mt-0.5 block text-xs text-ink-500">{f.hint}</span>}
                   </>
                 )}
@@ -608,7 +733,7 @@ export function ReferenceTable({ kind, selector }: { kind: ReferenceKind; select
       {pasting && (
         <PasteGrid
           endpoint={`/api/admin/reference/${kind}/paste`}
-          columns={[REFERENCE_LABELS[kind].nameLabel, ...REFERENCE_EXTRA_FIELDS[kind].map((f) => f.label)]}
+          columns={referencePasteLabels(kind)}
           onDone={() => {
             // #110: PasteGrid fires onDone only after a successful POST, a 2xx whose answer could
             // not be read included (#547), where add() runs its success path only on an answer it read.

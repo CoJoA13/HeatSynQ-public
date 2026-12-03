@@ -6,6 +6,7 @@ import { InlinePairBox } from "@/components/InlinePairBox";
 import { InlineTextBox } from "@/components/InlineTextBox";
 import { ReferenceTable } from "@/components/ReferenceTable";
 import { ApiError } from "@/lib/fetcher";
+import { makeHeldStore } from "@/lib/held-boxes";
 import { REFERENCE_EXTRA_FIELDS, REFERENCE_KINDS, type ReferenceKind } from "@/lib/reference-constants";
 
 // Pick lists: the edit box on an existing container type's Tare each (the weights design §9.4,
@@ -169,16 +170,16 @@ describe("InlineDecimalBox: what it draws", () => {
   });
 
   it("shows a stored figure as text, a stored 0 included, and nothing stored as blank", () => {
-    expect(box({ stored: 310 }).html).toContain('value="310"');
+    expect(box({ stored: 295 }).html).toContain('value="295"');
     expect(box({ stored: 0 }).html).toContain('value="0"');
     expect(box({ stored: null }).html).toContain('value=""');
     expect(box({ stored: undefined }).html).toContain('value=""');
   });
 
   it("is disabled with the reason it was handed", () => {
-    const { html } = box({ disabled: true, title: "Requires admin.edit" });
+    const { html } = box({ disabled: true, title: "Requires the Admin edit permission." });
     expect(html).toContain(' disabled=""');
-    expect(html).toContain('title="Requires admin.edit"');
+    expect(html).toContain('title="Requires the Admin edit permission."');
   });
 
   it("shows what was typed, a cleared box included, whatever figure is stored", () => {
@@ -308,6 +309,9 @@ const BASKETS = [
   { id: "ct-2", name: "Wire Basket", active: true, tareEach: null },
 ];
 const EDITOR = ["admin.view", "admin.edit"];
+/** The page's overlay of held texts, which the table is handed (ruling 17, PR 7c): an empty one of
+ *  its own for each render here. No case in this file holds a text: tests/pick-list-held-boxes.test.tsx. */
+const noHolds = () => { const store = makeHeldStore(); return { store, held: store.get() }; };
 
 const PAGE_LINE = 2;
 const ROW_MESSAGE = 5;
@@ -324,7 +328,7 @@ function table(kind: ReferenceKind, rows: unknown[],
     ? { rowId: (rows[0] as { id: string }).id, message: over.message } : over.message ?? null;
   seen.boxes = [];
   try {
-    return { html: renderToStaticMarkup(<ReferenceTable kind={kind} />), setMessage };
+    return { html: renderToStaticMarkup(<ReferenceTable kind={kind} holds={noHolds()} />), setMessage };
   } finally {
     seam.rows = null; seam.nth = 0;
   }
@@ -375,11 +379,11 @@ describe("ReferenceTable: an existing container type's Tare each", () => {
     const row = bodyRows(table("containerType", BASKETS, { permissions: ["admin.view"] }).html)[0];
     const tare = named(row, "Tare each (lb) for Steel Basket");
     expect(tare).toContain(' disabled=""');
-    expect(tare).toContain('title="Requires admin.edit"');
+    expect(tare).toContain('title="Requires the Admin edit permission."');
     const active = (row.match(/<input\b[^>]*>/g) ?? []).filter((tag) => tag.includes('type="checkbox"'));
     expect(active).toHaveLength(1);
     expect(active[0]).toContain(' disabled=""');
-    expect(active[0]).toContain('title="Requires admin.edit"');
+    expect(active[0]).toContain('title="Requires the Admin edit permission."');
     // And open, with no title, for someone who may edit.
     const open = named(bodyRows(table("containerType", BASKETS).html)[0], "Tare each (lb) for Steel Basket");
     expect(open).not.toContain(' disabled=""');
@@ -411,7 +415,7 @@ function probeBoxes(kind: ReferenceKind, rows: unknown[], over: { pair?: Record<
   seam.nth = ROW_MESSAGE; seam.value = null; seam.set = setMessage; seam.count = 0;
   let tree: unknown = null;
   function Probe() {
-    tree = ReferenceTable({ kind });
+    tree = ReferenceTable({ kind, holds: noHolds() });
     return null;
   }
   try {
@@ -449,7 +453,7 @@ describe("ReferenceTable: a row's Name and its text and number columns (R18, #68
     const row = bodyRows(table("glAccount", GL, { permissions: ["admin.view"] }).html)[0];
     for (const label of ["Account number for 4000", "Description for 4000"]) {
       expect(named(row, label)).toContain(' disabled=""');
-      expect(named(row, label)).toContain('title="Requires admin.edit"');
+      expect(named(row, label)).toContain('title="Requires the Admin edit permission."');
     }
   });
 
@@ -465,9 +469,9 @@ describe("ReferenceTable: a row's Name and its text and number columns (R18, #68
 
   it("a name the server refuses shows under its row and answers false", async () => {
     const { text, setMessage } = probeBoxes("containerType", BASKETS);
-    seen.put = async () => { throw new ApiError("A container type with that name already exists", 409); };
+    seen.put = async () => { throw new ApiError("A container type with that Name already exists.", 409); };
     await expect(text("Name for Steel Basket").onSave("Wire Basket")).resolves.toBe(false);
-    expect(rowSaid(setMessage)).toEqual(["A container type with that name already exists"]);
+    expect(rowSaid(setMessage)).toEqual(["A container type with that Name already exists."]);
   });
 
   it("a text column saves its one key; a Text column is a textarea, Description an input", async () => {
@@ -722,7 +726,7 @@ describe("ReferenceTable: saving the box", () => {
   // is the 500 below.
   it.each<[number, string]>([
     [400, "Container type is in use."],
-    [403, "Requires admin.edit"],
+    [403, "Requires the Admin edit permission."],
     [404, "Not found"],
     [499, "Request failed (499)"],
   ])("a refusal (%i) shows the server's sentence, tells History nothing, reloads nothing, and answers false", async (status, sentence) => {
@@ -836,7 +840,7 @@ function addRow(kind: ReferenceKind, draft: Record<string, string>) {
   seam.nth = ADD_MESSAGE; seam.value = null; seam.set = setMessage; seam.count = 0;
   let added: TreeNode | null = null;
   function Probe() {
-    added = findNode(ReferenceTable({ kind }), ({ type, props }) => type === "button" && props?.children === "Add");
+    added = findNode(ReferenceTable({ kind, holds: noHolds() }), ({ type, props }) => type === "button" && props?.children === "Add");
     return null;
   }
   try {
@@ -855,7 +859,7 @@ function probeTable(kind: ReferenceKind, rows: unknown[], permissions = EDITOR) 
   seam.rows = rows; seam.permissions = permissions;
   let tree: unknown = null;
   function Probe() {
-    tree = ReferenceTable({ kind });
+    tree = ReferenceTable({ kind, holds: noHolds() });
     return null;
   }
   try {
@@ -929,6 +933,89 @@ describe("ReferenceTable: the Add row checks a decimal box before it posts", () 
     await first;
     await add();
     expect(seen.log.filter((line) => line.startsWith("POST "))).toHaveLength(2);
+  });
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review, rows T-122 to T-128: the Add row names a refused
+// text box before it posts. The first box takes its list's own heading (`Name`, `Account number` on
+// GL accounts, `Code` on Inspection codes) and is measured trimmed, as its schema trims; Description
+// and Text are measured as typed; and Terms' two discount boxes are refused one without the other.
+// The Add row's line keeps line breaks, so every refusal is listed, in the order the row draws its
+// boxes. Every sentence and figure is spelled out here.
+describe("ReferenceTable: the Add row names a refused text box before it posts (ruling 17)", () => {
+  const n = (count: number) => "n".repeat(count);
+  const PAIR = "An early-pay discount needs both Discount % and Discount days.";
+
+  it.each<[string, ReferenceKind, Record<string, string>, string[]]>([
+    // T-122: the first box never typed in. T-123: typed then emptied, or spaces only.
+    ["T-122", "material", {}, ["Name is required."]],
+    ["T-123", "material", { name: "" }, ["Name is required."]],
+    ["T-123", "carrier", { name: "   " }, ["Name is required."]],
+    ["T-122", "glAccount", {}, ["Account number is required."]],
+    ["T-123", "glAccount", { name: " " }, ["Account number is required."]],
+    ["T-122", "inspectionCode", {}, ["Code is required."]],
+    ["T-123", "inspectionCode", { name: "" }, ["Code is required."]],
+    // T-124: one over the limit, and the spaces either side are not counted.
+    ["T-124", "material", { name: n(101) }, ["Name must be at most 100 characters."]],
+    ["T-124", "material", { name: ` ${n(101)} ` }, ["Name must be at most 100 characters."]],
+    ["T-124", "glAccount", { name: n(101) }, ["Account number must be at most 100 characters."]],
+    ["T-124", "inspectionCode", { name: n(101) }, ["Code must be at most 100 characters."]],
+    // T-125 and T-126: measured as typed, so spaces count.
+    ["T-125", "glAccount", { name: "4000", description: n(201) }, ["Description must be at most 200 characters."]],
+    ["T-125", "glAccount", { name: "4000", description: `${n(200)} ` }, ["Description must be at most 200 characters."]],
+    ["T-126", "commentSnippet", { name: "Rework", text: n(4001) }, ["Text must be at most 4,000 characters."]],
+    ["T-126", "specification", { name: "AMS 2750", text: n(4001) }, ["Text must be at most 4,000 characters."]],
+    ["T-126", "endingStatement", { name: "Thanks", text: n(4001) }, ["Text must be at most 4,000 characters."]],
+    ["T-126", "commentSnippet", { name: "Rework", text: " ".repeat(4001) }, ["Text must be at most 4,000 characters."]],
+    // T-127 and T-128: one of the pair without the other. A box of spaces is blank, and 0 is a figure.
+    ["T-127", "terms", { name: "2/10", discountPercent: "2" }, [PAIR]],
+    ["T-127", "terms", { name: "2/10", discountPercent: "2", discountDays: "  " }, [PAIR]],
+    ["T-127", "terms", { name: "0/10", discountPercent: "0" }, [PAIR]],
+    ["T-128", "terms", { name: "2/10", discountDays: "10" }, [PAIR]],
+    ["T-128", "terms", { name: "2/10", discountPercent: " ", discountDays: "10" }, [PAIR]],
+    // Every refusal, in the order the row draws its boxes: the first box, then each column, the
+    // pair where its two columns stand.
+    ["order", "glAccount", { name: n(101), description: n(201) },
+      ["Account number must be at most 100 characters.", "Description must be at most 200 characters."]],
+    ["order", "terms", { netDays: "1e2", discountPercent: "2" },
+      ["Name is required.", "Net days must be a whole number of at least 0.", PAIR]],
+    ["order", "containerType", { name: " ", tareEach: "1.234" },
+      ["Name is required.", "Tare each (lb): use at most 2 digits after the point."]],
+    // A discount box that is itself refused is named, and the pair is not judged over it.
+    ["order", "terms", { name: "2/0", discountDays: "0" }, ["Discount days must be a whole number of at least 1."]],
+  ])("%s %s %j posts nothing, says its lines, and keeps the draft", async (_row, kind, draft, lines) => {
+    const { add, setMessage, setDraft } = addRow(kind, draft);
+    await add();
+    expect(seen.log).toEqual([]);
+    expect(setMessage.mock.calls).toEqual([[lines.join("\n")]]);
+    expect(setDraft).not.toHaveBeenCalled();
+  });
+
+  it.each<[ReferenceKind, Record<string, string>]>([
+    ["material", { name: n(100) }],
+    ["material", { name: `  ${n(100)} ` }],
+    ["glAccount", { name: n(100), description: n(200) }],
+    ["glAccount", { name: "4000", description: "" }],
+    ["inspectionCode", { name: n(100) }],
+    ["commentSnippet", { name: "Rework", text: n(4000) }],
+    ["specification", { name: "AMS 2750", text: n(4000) }],
+    ["endingStatement", { name: "Thanks", text: n(4000) }],
+  ])("%s: a text exactly at its limit posts as typed", async (kind, draft) => {
+    const { add, setMessage } = addRow(kind, draft);
+    await add();
+    expect(seen.log[0]).toBe(`POST /api/admin/reference/${kind} ${JSON.stringify(draft)}`);
+    expect(setMessage.mock.calls).toEqual([[null]]); // the success path's clear, not a refusal
+  });
+
+  it("Terms: both discount boxes filled, or neither, posts", async () => {
+    const both = addRow("terms", { name: "2/10", discountPercent: "2", discountDays: "10" });
+    await both.add();
+    expect(seen.log[0]).toBe('POST /api/admin/reference/terms {"name":"2/10","discountPercent":"2","discountDays":10}');
+    seen.log = [];
+    const neither = addRow("terms", { name: "Net 30", discountPercent: " ", discountDays: "" });
+    await neither.add();
+    expect(seen.log[0]).toBe('POST /api/admin/reference/terms {"name":"Net 30"}');
+    expect(neither.setMessage.mock.calls).toEqual([[null]]);
   });
 });
 

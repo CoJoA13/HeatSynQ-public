@@ -86,7 +86,7 @@ async function shippedOrder(customer: Customer, shipDate: string, qty = 10): Pro
     data: { customerId: customer.id, partNumber: `SRR-P${seq}`, name: `Part ${seq}`, description: `Desc ${seq}`, eachWeight: "1.0000" },
   });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+    processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
   }));
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Austenitize." } });
@@ -315,7 +315,7 @@ describe("create takes the lead line's price rows from the pricing read (#622, i
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
     await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Run." } });
     await asSystem(() => addPartPrice(part.id, {
-      processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
     }));
     return { part, stepName: `Step ${seq}` };
   }
@@ -405,8 +405,8 @@ describe("spreadsheet paste resolves each distinct name once before its loop (G5
     const result = await pasteParts(text);
     expect(result.created).toBe(1);
     expect(result.errors).toEqual([
-      { row: 1, message: 'Customer "ZZZ" does not exist' },
-      { row: 2, message: 'Material "Unobtainium" does not exist' },
+      { row: 1, message: 'Row 1: Customer "ZZZ" does not exist' },
+      { row: 2, message: 'Row 2: Material "Unobtainium" does not exist' },
     ]);
   });
 
@@ -426,7 +426,7 @@ describe("spreadsheet paste resolves each distinct name once before its loop (G5
   it("pasteReference: an unknown default scale keeps its per-row sentence", async () => {
     const result = await pasteReference("inspectionCode", "IC-1\tNOPE\nIC-2\t");
     expect(result.created).toBe(1);
-    expect(result.errors).toEqual([{ row: 1, message: 'Default scale "NOPE" does not exist' }]);
+    expect(result.errors).toEqual([{ row: 1, message: 'Row 1: Default scale "NOPE" does not exist' }]);
   });
 });
 

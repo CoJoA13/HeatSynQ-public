@@ -77,7 +77,7 @@ function buttonTag(html: string): string {
  */
 const isDisabled = (tag: string) => /\sdisabled=""/.test(tag);
 
-const titleOf = (tag: string) => tag.match(/\stitle="([^"]*)"/)?.[1];
+const titleOf = (tag: string) => tag.match(/\stitle="([^"]*)"/)?.[1]?.replaceAll("&quot;", '"');
 
 describe("the Reverse control's gate (#161)", () => {
   it("renders ENABLED on a live shipment when the caller holds void_shipper", () => {
@@ -135,13 +135,14 @@ describe("the Reverse control's gate (#161)", () => {
   it("is DISABLED without the void_shipper action — no shipping.* CRUD grant substitutes", () => {
     const tag = buttonTag(render(PERMS_WITHOUT_ACTION, shipment()));
     expect(isDisabled(tag)).toBe(true);
-    expect(titleOf(tag)).toBe("Requires void_shipper");
+    expect(titleOf(tag)).toBe("Requires the \"void shipper\" special action.");
   });
 
   it("is DISABLED while the permission fetch is still in flight (permissions undefined)", () => {
     const tag = buttonTag(render(undefined, shipment()));
     expect(isDisabled(tag)).toBe(true);
-    expect(titleOf(tag)).toBe("Requires void_shipper");
+    // Ruling 13, the owner's answer of 2026-11-30: while the read is out the tooltip says Loading….
+    expect(titleOf(tag)).toBe("Loading…");
   });
 
   // A VOIDED reversal is both things at once. The voided rung must win, or the sweep above breaks on

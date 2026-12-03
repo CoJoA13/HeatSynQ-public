@@ -15,7 +15,7 @@ export function shipmentFixture(): ShipmentBulkSnapshot {
             orderedQty: 5, orderedWeight: 10, shippedToDateQty: 0, shippedToDateWeight: 0, qty: 1, weight: 2, lineComplete: false }],
         // Each shipment row's tare each differs from its order row's below, so a case can tell the two apart.
         containers: [{ id: "sc-1", orderContainerId: "oc-1", typeName: "Box", customerContainerId: "B-10", count: 2, tareEach: 42.5, position: 1 },
-          { id: "sc-2", orderContainerId: "oc-2", typeName: "Drum", customerContainerId: "D-20", count: 1, tareEach: 310, position: 2 }],
+          { id: "sc-2", orderContainerId: "oc-2", typeName: "Drum", customerContainerId: "D-20", count: 1, tareEach: 295, position: 2 }],
         serials: [{ id: "ss-1", orderSerialId: "os-1", serial: "S001", description: "Blue", printOnShipper: true },
           { id: "ss-2", orderSerialId: "os-2", serial: "S002", description: "Red", printOnShipper: false }],
       }] },
@@ -35,7 +35,7 @@ export function invoiceFixture(): InvoiceBulkSnapshot {
     lines: [{ id: "il-1", position: 1, kind: "OPERATION", parentLineId: "il-parent", orderLineId: "ol-1", processStepCodeId: "step-1",
       surchargeId: "sur-1", orderChargeId: "charge-1", glAccountId: "gl-1", partNumber: "P-10", partName: "Shaft", partDescription: "Turned shaft",
       description: "Hardening", glAccountName: "Sales", qty: 10, weight: 20, eachWeight: 2, pricePer: "POUND", unitPrice: 3.5,
-      setupCharge: 4, minimumCharge: 25, breakThreshold: 8, minimumApplied: false, rate: 0.05, priceSource: "QUOTE", sourceQuoteNumber: 1006, needsPrice: true, wordsChosen: true, amount: 70 },
+      setupCharge: 4, minimumCharge: 25, breakThreshold: 8, minimumApplied: false, rate: 0.05, priceSource: "QUOTE", sourceQuoteNumber: 2418, needsPrice: true, wordsChosen: true, amount: 70 },
       { id: "il-2", position: 2, kind: "CHARGE", parentLineId: null, orderLineId: null, processStepCodeId: null,
         surchargeId: null, orderChargeId: null, glAccountId: null, partNumber: "", partName: "", partDescription: "", description: "Handling", glAccountName: "",
         qty: null, weight: null, eachWeight: null, pricePer: null, unitPrice: null, setupCharge: null, minimumCharge: null, breakThreshold: null,

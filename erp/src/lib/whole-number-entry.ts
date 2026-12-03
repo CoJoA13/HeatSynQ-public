@@ -11,9 +11,18 @@
 // no exponent, no comma. A box is its label and its bounds, and it has ONE sentence, which names
 // the box and its bounds and is the answer to every refusal: a spelling that is not digits and a
 // figure out of bounds alike (the order screens' `must be a whole number of at least N` form). The
-// order and shipment screens' whole-number boxes keep their own checks and sentences, which their
-// tests pin; moving them here is a later change. The server's `z.number().int().min().max()`
-// bounds stay the enforcement.
+// order, shipment and quote screens' whole-number boxes keep their own reading of a figure, which
+// their tests pin; moving that reading here is a later change. The server's
+// `z.number().int().min().max()` bounds stay the enforcement.
+//
+// Ruling 17 (2026-11-26 review; sentences approved 2026-11-27) widened who reads the SENTENCE: a
+// page that keeps its own reading of a whole number may still take its sentence from
+// `wholeNumberSentence`, handed the row's place (the quote's quoted quantity reads `Number()` and
+// says `Line 1: quoted quantity must be a whole number from 1 to 2,147,483,647.`). `readWholeNumber`
+// stays the digits-only reading for the boxes that use it. Bounds are written by `boundText`.
+// `sentWholeNumberRefusal` is the judge for such a page (ruling 17, PR 6: Settings' number boxes and
+// a surcharge's Position): it is handed the number the page would SEND, never a second reading of
+// the text.
 
 export type WholeNumberBox = { label: string; min: number; max?: number };
 
@@ -36,12 +45,21 @@ export function readWholeNumber(text: string, box: WholeNumberBox): WholeNumberR
   return { ok: true, value };
 }
 
+/** A bound as a sentence writes it: bare under 10,000, as the owner's own `from 0 to 3650`, and
+ *  with commas from 10,000 up (`2,147,483,647`), the format stated to the owner with the 2026-11-27
+ *  approval of ruling 17's sentences (docs/execution/2026-11-26-ux-review/WORDING.md). */
+export function boundText(n: number): string {
+  return n < 10_000 ? String(n) : n.toLocaleString("en-US");
+}
+
 /** The box's one sentence: its label, then its floor, or both bounds when it has a ceiling (the
- *  ceiling's form is the owner's, 2026-10-24: "… must be a whole number from 0 to 3650."). */
-export function wholeNumberSentence(box: WholeNumberBox): string {
-  return box.max === undefined
-    ? `${box.label} must be a whole number of at least ${box.min}.`
-    : `${box.label} must be a whole number from ${box.min} to ${box.max}.`;
+ *  ceiling's form is the owner's, 2026-10-24: "… must be a whole number from 0 to 3650."). A row's
+ *  box is handed its `place`, which leads with a colon (`Line 1: quoted quantity must be …`). */
+export function wholeNumberSentence(box: WholeNumberBox, place?: string): string {
+  const sentence = box.max === undefined
+    ? `${box.label} must be a whole number of at least ${boundText(box.min)}.`
+    : `${box.label} must be a whole number from ${boundText(box.min)} to ${boundText(box.max)}.`;
+  return place ? `${place}: ${sentence}` : sentence;
 }
 
 /** The sentence for text that does not fit `box`, or null when it fits or is blank. A blank box is
@@ -50,4 +68,23 @@ export function wholeNumberSentence(box: WholeNumberBox): string {
 export function wholeNumberRefusal(text: string, box: WholeNumberBox): string | null {
   if (text.trim() === "") return null;
   return readWholeNumber(text, box).ok ? null : wholeNumberSentence(box);
+}
+
+/**
+ * The box's sentence when a page that keeps its own reading of the typed text must not send, else
+ * null. What is judged is `sent`, the number the page would send (Settings and a surcharge's
+ * Position read `Number()`, so `1e2` is 100 here because it is 100 there). `typed` is asked one
+ * thing only, whether it is blank, since `Number("")` is 0 and would pass a box whose floor is 0.
+ * One sentence answers every refusal: blank, not a number, a fraction, below the floor, above the
+ * ceiling. A box with no ceiling still ends at the largest safe integer, as a `z.number().int()`
+ * schema does.
+ */
+export function sentWholeNumberRefusal(box: WholeNumberBox, typed: string, sent: unknown, place?: string): string | null {
+  const sentence = wholeNumberSentence(box, place);
+  if (typed.trim() === "") return sentence;
+  // Not a number (NaN), an infinity, or a fraction.
+  if (typeof sent !== "number" || !Number.isInteger(sent)) return sentence;
+  if (sent < box.min) return sentence;
+  if (sent > (box.max ?? Number.MAX_SAFE_INTEGER)) return sentence;
+  return null;
 }

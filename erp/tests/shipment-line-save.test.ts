@@ -54,7 +54,7 @@ describe("shipmentLinesPayload", () => {
   it("refuses a bad quantity with its own words, and a bad weight through the one rule, named by its row and its label", () => {
     const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
     const built = (weight: string, qty = "1") => shipmentLinesPayload([{ ...row(qty, "false"), weight }], info, shippedByLineId, savedQtyByLineId);
-    expect(built("0", "1.5")).toEqual({ ok: false, error: "Line 1: ship-now quantity must be a whole number of at least 0." });
+    expect(built("0", "1.5")).toEqual({ ok: false, error: "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647." });
     // A blank weight reads the rule's sentence (owner answer 2).
     expect([" ", "", "heavy", "1e2", "4.555", "-1", "10000000000"].map((weight) => built(weight))).toEqual([
       { ok: false, error: "Line 1, Ship now net weight (lb): enter a number without $ or commas, such as 0.36." },
@@ -65,6 +65,50 @@ describe("shipmentLinesPayload", () => {
       { ok: false, error: "Line 1, Ship now net weight (lb): cannot be negative." },
       { ok: false, error: "Line 1, Ship now net weight (lb): must be less than 10,000,000,000." },
     ]);
+  });
+  // Ruling 17 (T27): the existing floor sentence gained the column's ceiling. The page keeps its
+  // own reading (`Number`), so `1e10` is a whole number here, and one above the ceiling.
+  it.each(["2147483648", " 2147483648 ", "1e10", "9999999999"])("refuses a ship-now quantity of %j, above the column's ceiling, in the same sentence", (qty) => {
+    const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
+    expect(shipmentLinesPayload([{ ...row(qty, "false"), weight: "0" }], info, shippedByLineId, savedQtyByLineId))
+      .toEqual({ ok: false, error: "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647." });
+  });
+  it("takes a ship-now quantity at the column's ceiling, and at the floor, and sends it", () => {
+    const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
+    const built = (qty: string) => shipmentLinesPayload([{ ...row(qty, "false"), weight: "0" }], info, shippedByLineId, savedQtyByLineId);
+    expect(built("2147483647")).toEqual({ ok: true, payload: [{ orderLineId: LINE, qty: 2147483647, weight: "0", lineComplete: false }] });
+    expect(built("0")).toEqual({ ok: true, payload: [{ orderLineId: LINE, qty: 0, weight: "0", lineComplete: false }] });
+  });
+  it("names the second row Line 2 for a quantity above the ceiling", () => {
+    const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
+    expect(shipmentLinesPayload([{ ...row("1", "false"), weight: "0" }, { orderLineId: "ol-2", qty: "2147483648", weight: "1", lineComplete: "false" }],
+      info, shippedByLineId, savedQtyByLineId))
+      .toEqual({ ok: false, error: "Line 2: ship-now quantity must be a whole number from 0 to 2,147,483,647." });
+  });
+  // Ruling 17 (T29): the credit-hold override reason rides Save lines, so the save's own list
+  // refuses one the server would (`creditHoldReason: z.string().max(1000)`, measured as sent, which
+  // on this page is as typed). The box sits above every order panel, so its refusal leads the list.
+  describe("the credit hold override reason that rides the save", () => {
+    const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
+    const built = (reason: string | undefined, rows: LineFields[] = [{ ...row("1", "false"), weight: "0" }]) =>
+      reason === undefined ? shipmentLinesPayload(rows, info, shippedByLineId, savedQtyByLineId)
+        : shipmentLinesPayload(rows, info, shippedByLineId, savedQtyByLineId, reason);
+    const TOO_LONG = "Credit hold override reason must be at most 1,000 characters.";
+    it("refuses a reason of 1,001 characters, and one of 1,000 and a space, and builds nothing", () => {
+      expect(built("r".repeat(1001))).toEqual({ ok: false, error: TOO_LONG });
+      expect(built(`${"r".repeat(1000)} `)).toEqual({ ok: false, error: TOO_LONG });
+    });
+    it("takes a reason of exactly 1,000 characters, a short one, a blank one and none at all", () => {
+      const rows = { ok: true, payload: [{ orderLineId: LINE, qty: 1, weight: "0", lineComplete: false }] };
+      expect([built("r".repeat(1000)), built(` ${"r".repeat(998)} `), built("Approved by the owner"), built(""), built(undefined)]).toEqual([rows, rows, rows, rows, rows]);
+    });
+    it("lists the reason's refusal first, then every row's, one per line", () => {
+      expect(built("r".repeat(1001), [{ orderLineId: LINE, qty: "1.5", weight: "-2", lineComplete: "false" }])).toEqual({ ok: false, error: [
+        TOO_LONG,
+        "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
+        "Line 1, Ship now net weight (lb): cannot be negative.",
+      ].join("\n") });
+    });
   });
   it("sends a weight the rule takes as its trimmed text: zero, a leading point, trailing zeros", () => {
     const { shippedByLineId, savedQtyByLineId } = lineLedgerFromBaseline(loaded(answer(4, 0)));
@@ -83,7 +127,7 @@ describe("shipmentLinesPayload", () => {
       { orderLineId: "ol-3", qty: "2", weight: " ", lineComplete: "false" },
     ];
     expect(shipmentLinesPayload(rows, info, shippedByLineId, savedQtyByLineId)).toEqual({ ok: false, error: [
-      "Line 1: ship-now quantity must be a whole number of at least 0.",
+      "Line 1: ship-now quantity must be a whole number from 0 to 2,147,483,647.",
       "Line 1, Ship now net weight (lb): cannot be negative.",
       "Line 3, Ship now net weight (lb): enter a number without $ or commas, such as 0.36.",
     ].join("\n") });

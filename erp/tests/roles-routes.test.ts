@@ -153,3 +153,93 @@ describe("admin role routes", () => {
     expect((await listRoles()).map((r) => r.id)).not.toContain(id);
   });
 });
+
+// Owner ruling 3 of 2026-11-27: Add role trims its name. A name of spaces alone is refused as an
+// empty one is, and the trimmed text is what is stored. Only Add trims: a rename stores what it is
+// sent, and a name stored before the ruling keeps any outer spaces it has and is still found by
+// the duplicate check when the same text is typed again.
+describe("POST /api/admin/roles trims the name (owner ruling 3, 2026-11-27)", () => {
+  beforeEach(truncateAll);
+
+  const add = (cookie: string, body: unknown) => post(new Request("http://t/api/admin/roles", {
+    method: "POST", headers: { cookie, "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body),
+  }), { params: Promise.resolve({}) });
+  /** The live roles' names, less the signed-in manager's own role. */
+  const names = async () => (await prisma.role.findMany({ where: { deletedAt: null, NOT: { name: "Role-mgr" } }, select: { name: true }, orderBy: { name: "asc" } }))
+    .map((r) => r.name);
+
+  it("a name of spaces alone is refused as an empty one is, and nothing is stored", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    for (const name of ["", " ", "   "]) {
+      const res = await add(cookie, { name });
+      expect(res.status, JSON.stringify(name)).toBe(400);
+      expect(await res.json()).toEqual({ error: "name: Too small: expected string to have >=1 characters" });
+    }
+    expect(await names()).toEqual([]);
+  });
+
+  it("outer spaces are not stored: the row and its audit entry hold the trimmed name", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    const res = await add(cookie, { name: "  Clerk " });
+    expect(res.status).toBe(200);
+    const { id } = await res.json() as { id: string };
+    expect((await prisma.role.findUniqueOrThrow({ where: { id } })).name).toBe("Clerk");
+    const [entry] = await readAudit("role", id);
+    expect(entry.after).toMatchObject({ name: "Clerk" });
+  });
+
+  it("a stored name with outer spaces is still a duplicate of the same text typed, and is left as it is", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    await prisma.role.create({ data: { name: " Clerk" } });
+    const res = await add(cookie, { name: " Clerk" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "A role with that name already exists" });
+    expect(await names()).toEqual([" Clerk"]);
+  });
+
+  it("a stored name is a duplicate of the same text typed inside spaces (it was stored beside it before)", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    await createRole("Clerk");
+    for (const name of [" Clerk ", "Clerk  ", "Clerk"]) {
+      const res = await add(cookie, { name });
+      expect(res.status, JSON.stringify(name)).toBe(400);
+      expect(await res.json()).toEqual({ error: "A role with that name already exists" });
+    }
+    expect(await names()).toEqual(["Clerk"]);
+  });
+
+  it("a deleted role's name is free again, typed bare or inside spaces", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    const { id } = await createRole("Clerk");
+    await prisma.role.update({ where: { id }, data: { deletedAt: new Date() } });
+    expect((await add(cookie, { name: " Clerk " })).status).toBe(200);
+    expect(await names()).toEqual(["Clerk"]);
+  });
+
+  // Not changed by the ruling, and pinned so it is not taken for something it fixed.
+  it("the bare text typed against a stored name with outer spaces is still created beside it", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    await prisma.role.create({ data: { name: " Clerk" } });
+    expect((await add(cookie, { name: "Clerk" })).status).toBe(200);
+    expect(await names()).toEqual([" Clerk", "Clerk"]);
+  });
+
+  it("a rename is not trimmed: it stores what it is sent, as before", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    const { id } = await createRole("Clerk");
+    const res = await put(new Request(`http://t/api/admin/roles/${id}`, {
+      method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ name: " Office " }),
+    }), withId(id));
+    expect(res.status).toBe(200);
+    expect(await names()).toEqual([" Office "]);
+  });
+
+  it("a body that is not an object, or a name that is not text, is still the schema's 400", async () => {
+    const cookie = await signInWith(["action.manage_users"], "mgr");
+    for (const body of ["null", "[]", "5", JSON.stringify({ name: 5 })]) {
+      const res = await add(cookie, body);
+      expect(res.status, body).toBe(400);
+    }
+    expect(await names()).toEqual([]);
+  });
+});

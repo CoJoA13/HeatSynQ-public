@@ -83,7 +83,7 @@ describe("the Invoicing list's shape (PR 6)", () => {
     // return, so Create all shown stays closed over rows read for other filters.
     expect(squash(src)).toContain(
       "if (!candidatesLatest.isCurrent(t)) return null; setCandidates(data); setCandidatesError(null); " +
-      "setCandidatesLoaded(true); appliedCandidates.current = data; setAppliedReadyQuery(readyQuery);",
+      "appliedCandidates.current = data; setAppliedReadyQuery(readyQuery);",
     );
     expect(src.match(/setAppliedReadyQuery\(/g)).toHaveLength(1);
     expect(src).toContain("data = await api<InvoiceCandidate[]>(`/api/invoices?${readyQuery}`);");

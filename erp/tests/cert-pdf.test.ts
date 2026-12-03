@@ -62,7 +62,7 @@ async function makeBillTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
@@ -71,7 +71,7 @@ async function makeShipTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
@@ -84,15 +84,15 @@ async function makeInspectedPart(customerId: string, opts: {
 } = {}) {
   partSeq += 1;
   // Registry names are live-unique (partial @@unique) — suffixed so two parts can coexist in one test.
-  const material = await prisma.material.create({ data: { name: `steel ${partSeq}` } });
+  const material = await prisma.material.create({ data: { name: `carbon steel ${partSeq}` } });
   const scale = await prisma.inspectionScale.create({ data: { name: `HRC${partSeq}` } });
   const code = await prisma.inspectionCode.create({
-    data: { name: `Were heat treated as per P.O. NONE (${partSeq})`, defaultScaleId: scale.id },
+    data: { name: `Hardened per customer drawing (${partSeq})`, defaultScaleId: scale.id },
   });
   const part = await prisma.part.create({
     data: {
-      customerId, partNumber: `DEMO01-HT-${partSeq}`, name: "Track Shoe, Vehicular",
-      description: "D-001", eachWeight: "21.5000", materialId: material.id,
+      customerId, partNumber: `DEMO01-HT-${partSeq}`, name: "Link Plate, Conveyor",
+      description: "D-001", eachWeight: "18.5000", materialId: material.id,
       ...(opts.certRequired !== undefined ? { certRequired: opts.certRequired } : {}),
       ...(opts.certScope !== undefined ? { certScope: opts.certScope } : {}),
     },
@@ -100,8 +100,8 @@ async function makeInspectedPart(customerId: string, opts: {
   await prisma.partInspection.create({
     data: {
       partId: part.id, inspectionCodeId: code.id, scaleId: scale.id,
-      min: opts.min === undefined ? "28.0000" : opts.min,
-      max: opts.max === undefined ? "32.0000" : opts.max,
+      min: opts.min === undefined ? "40.0000" : opts.min,
+      max: opts.max === undefined ? "45.0000" : opts.max,
       sampleQty: "9", location: "flange OD", sort: 1,
     },
   });
@@ -132,12 +132,12 @@ async function certWithReadings(opts: {
   const customer = await makeCustomer();
   await makeBillTo(customer.id);
   const part = await makeInspectedPart(customer.id, {
-    min: opts.min === null ? null : (opts.min ?? 28).toFixed(4),
-    max: opts.max === null ? null : (opts.max ?? 32).toFixed(4),
+    min: opts.min === null ? null : (opts.min ?? 40).toFixed(4),
+    max: opts.max === null ? null : (opts.max ?? 45).toFixed(4),
   });
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "DEMO-PO-24115",
-    lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    customerId: customer.id, poNumber: "DEMO-PO-60418",
+    lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   let cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
   if (opts.readings !== undefined) {
@@ -158,24 +158,24 @@ async function certWithReadings(opts: {
 /** A hand-built CertPdfData for the pure-builder assertions. */
 function sampleCert(overrides: Partial<CertPdfData> = {}): CertPdfData {
   return {
-    company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way  Anniston  AL  36207", phone: "256-555-0100" },
-    orderLabel: "92036-3",
-    printDate: "2026-08-03",
-    entryDate: "2026-07-29",
-    to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    poNumber: "DEMO-PO-24115",
-    packingListNo: 92826,
-    material: "steel",
-    parts: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
-    statement: "We certify that the listed Parts / Materials were heat treated in accordance with the QAM and customer requirements as follows:",
+    company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way  Exampleton  ZZ  00112", phone: "202-555-0100" },
+    orderLabel: "58217-3",
+    printDate: "2026-08-07",
+    entryDate: "2026-07-23",
+    to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    poNumber: "DEMO-PO-60418",
+    packingListNo: 61744,
+    material: "carbon steel",
+    parts: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
+    statement: "We certify that the parts listed were processed to our quality manual and the customer's purchase order:",
     requirements: [{
-      lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular",
-      specification: "Were heat treated as per P.O. NONE", scale: "HRC",
-      readings: [28, 30, 29, 30, 29, 30.1, 29.7, 25.6, 27.1],
+      lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor",
+      specification: "Hardened per customer drawing", scale: "HRC",
+      readings: [30.4, 31.2, 29.6, 30.8, 31.5, 29.9, 30.2, 31.0, 29.8],
     }],
     serialBlocks: [{ partNumber: "DEMO01-HT", serials: [{ serial: "SN-0001", description: "Heat A1" }] }],
     freeform: "FREEFORM BLOCK UNDER TEST",
-    signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: `data:image/png;base64,${TINY_PNG.toString("base64")}` },
+    signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Midland, LLC", signatureDataUri: `data:image/png;base64,${TINY_PNG.toString("base64")}` },
     ...overrides,
   };
 }
@@ -193,38 +193,38 @@ describe("buildCertDefinition", () => {
   it("prints every block the sample carries", () => {
     const text = allText(buildCertDefinition(sampleCert())).join("\n");
     expect(text).toContain("Certification");
-    expect(text).toContain("Example Heat Treating - Alabama, LLC");
-    expect(text).toContain("Order No.: 92036-3");
-    expect(text).toContain("Date: 08/03/2026");
-    expect(text).toContain("Entry Date: 07/29/2026");
+    expect(text).toContain("Example Heat Treating - Midland, LLC");
+    expect(text).toContain("Order No.: 58217-3");
+    expect(text).toContain("Date: 08/07/2026");
+    expect(text).toContain("Entry Date: 07/23/2026");
     expect(text).toContain("To:");
     expect(text).toContain("Demo Components Corporation");
     expect(text).toContain("300 Example Way");
-    expect(text).toContain("36201");
+    expect(text).toContain("00122");
     expect(text).toContain("Purchase Order No.:");
-    expect(text).toContain("DEMO-PO-24115");
+    expect(text).toContain("DEMO-PO-60418");
     expect(text).toContain("Packing List No.:");
-    expect(text).toContain("092826");                          // zero-padded, the ticket's own style
+    expect(text).toContain("061744");                          // zero-padded, the ticket's own style
     expect(text).toContain("Material:");
-    expect(text).toContain("steel");
+    expect(text).toContain("carbon steel");
     expect(text).toContain("Quantity");
     expect(text).toContain("Part Number  /  Part Name  /  Part Description");
     // A whole cell, old wording or new: the weight column's heading.
     expect(allText(buildCertDefinition(sampleCert())).filter((t) => t === "Net weight" || t === "Pounds")).toEqual(["Net weight"]);
     expect(text).toContain("DEMO01-HT");
-    expect(text).toContain("Track Shoe, Vehicular");
+    expect(text).toContain("Link Plate, Conveyor");
     expect(text).toContain("D-001");
-    expect(cellTexts(tableHeaded(buildCertDefinition(sampleCert()), "Net weight").body[1][2])).toEqual(["4,128 lb"]);
-    expect(text).toContain("We certify that the listed Parts / Materials");
-    expect(text).toContain("Were heat treated as per P.O. NONE to HRC:");   // spec + scale line
-    expect(text).toContain("30.0");                            // readings as bare values (§3.21)
-    expect(text).toContain("25.6");
+    expect(cellTexts(tableHeaded(buildCertDefinition(sampleCert()), "Net weight").body[1][2])).toEqual(["4,366 lb"]);
+    expect(text).toContain("We certify that the parts listed");
+    expect(text).toContain("Hardened per customer drawing to HRC:");   // spec + scale line
+    expect(text).toContain("31.0");                            // readings as bare values (§3.21)
+    expect(text).toContain("29.8");
     expect(text).toContain("SN-0001");
     expect(text).toContain("Heat A1");
     expect(text).toContain("FREEFORM BLOCK UNDER TEST");
     expect(text).toContain("Alex Example");
     expect(text).toContain("100 Example Way");         // footer: company address
-    expect(text).toContain("Phone: 256-555-0100");
+    expect(text).toContain("Phone: 202-555-0100");
   });
 
   it("embeds the signature image above the typed block when one is on file", () => {
@@ -234,7 +234,7 @@ describe("buildCertDefinition", () => {
 
   it("types the display name over the signature rule when no image is on file (§3.11)", () => {
     const def = buildCertDefinition(sampleCert({
-      signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: null },
+      signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Midland, LLC", signatureDataUri: null },
     }));
     expect(JSON.stringify(def)).not.toContain('"image"');
     // The name appears both over the rule and typed beneath it.
@@ -246,22 +246,22 @@ describe("buildCertDefinition", () => {
     // Blank title (the pre-Phase-6 state, and any user without one) — no title line, nothing
     // fabricated (CertSigner's own contract; this closes Phase 4 ping #4 the other way too).
     const blank = allText(buildCertDefinition(sampleCert())).join("\n");
-    expect(blank).not.toContain("Production Manager");
+    expect(blank).not.toContain("Quality Manager");
 
     const titled = allText(buildCertDefinition(sampleCert({
       signer: {
-        name: "Alex Example", title: "Production Manager",
-        company: "Example Heat Treating - Alabama, LLC", signatureDataUri: null,
+        name: "Alex Example", title: "Quality Manager",
+        company: "Example Heat Treating - Midland, LLC", signatureDataUri: null,
       },
     }))).join("\n");
-    expect(titled).toContain("Production Manager");
+    expect(titled).toContain("Quality Manager");
   });
 
   it("blank packing list for a cert without a shipment, without dropping the field label", () => {
-    const text = allText(buildCertDefinition(sampleCert({ packingListNo: null, orderLabel: "92036" }))).join("\n");
-    expect(text).toContain("Order No.: 92036");
+    const text = allText(buildCertDefinition(sampleCert({ packingListNo: null, orderLabel: "58217" }))).join("\n");
+    expect(text).toContain("Order No.: 58217");
     expect(text).toContain("Packing List No.:");
-    expect(text).not.toContain("092826");
+    expect(text).not.toContain("061744");
   });
 });
 
@@ -273,7 +273,7 @@ describe("printCert", () => {
   beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
 
   it("prints readings but never min, max, scale column or pass/fail (§3.21)", async () => {
-    const { cert, user } = await certWithReadings({ min: 28, max: 32, readings: [30.0, 25.6] });
+    const { cert, user } = await certWithReadings({ min: 40, max: 45, readings: [42.0, 31.0] });
     const { pdf } = await asSystem(() => printCert(cert.id, user.id));
     expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
@@ -284,13 +284,13 @@ describe("printCert", () => {
     expect(data.to.attn).toBe("Accounts payable"); // R14 (#671): the bill-to row's name, stacked above the customer's
     expect(data.to.name).toBe(cert.customerName);
     const text = allText(buildCertDefinition(data)).join("\n");
-    expect(text).toContain("30.0");
-    expect(text).toContain("25.6");
+    expect(text).toContain("42.0");
+    expect(text).toContain("31.0");
     expect(text).not.toMatch(/\bPass\b|\bFail\b/);
     expect(text).not.toContain("Min");            // §3.21 — the sample carries no requirements table
     expect(text).not.toContain("Max");
     expect(text).not.toContain("Override");
-    // The computed verdict (25.6 fails the 28–32 band) exists in the model, on screen only.
+    // The computed verdict (31.0 fails the 40–45 band) exists in the model, on screen only.
     const stored = await prisma.certReading.findMany({ where: { requirement: { certId: cert.id } } });
     expect(stored.some((r) => r.passed === false)).toBe(true);
   });
@@ -361,7 +361,7 @@ describe("printCert", () => {
   });
 
   it("archives kind CERT, reprints stored bytes exactly, audits metadata without the bytes", async () => {
-    const { cert, user } = await certWithReadings({ readings: [30] });
+    const { cert, user } = await certWithReadings({ readings: [42] });
     const printed = await asSystem(() => printCert(cert.id, user.id));
     const doc = await getDocument(printed.documentId);
     expect(doc.kind).toBe("CERT");
@@ -389,7 +389,7 @@ describe("printCert", () => {
     const lead = await makeInspectedPart(customer.id);
     const rider = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: rider.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -434,7 +434,7 @@ describe("printCert", () => {
     const riderA = await makeInspectedPart(customer.id);
     const riderB = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [
         { partId: lead.id, qty: 10, weight: "215.00" },
         { partId: riderA.id, qty: 5, weight: "107.50" },
@@ -459,7 +459,7 @@ describe("printCert", () => {
     const lead = await makeInspectedPart(customer.id);
     const rider = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: rider.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -481,7 +481,7 @@ describe("printCert", () => {
       data: { customerId: customer.id, partNumber: `PLAIN-${Date.now() % 100000}`, eachWeight: "1.0000" },
     });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: rider.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -498,7 +498,7 @@ describe("printCert", () => {
     const lead = await makeInspectedPart(customer.id);
     const riderA = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: riderA.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -524,7 +524,7 @@ describe("printCert", () => {
     const lead = await makeInspectedPart(customer.id);
     const rider = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: rider.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -541,7 +541,7 @@ describe("printCert", () => {
   });
 
   it("keeps a single-part cert heading-free — the §3.21 sample shape unchanged (ruling 27)", async () => {
-    const { cert, order, user } = await certWithReadings({ readings: [30.0] });
+    const { cert, order, user } = await certWithReadings({ readings: [42.0] });
     const settings = await certPrintSettings();
     const signer = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     const { data } = await readCertPdfData(prisma, cert.id, settings, signer, "2026-08-06");
@@ -573,14 +573,14 @@ describe("printCert", () => {
     const shipTo = await makeShipTo(customer.id);
     const part = await makeInspectedPart(customer.id, { certRequired: true, certScope: "SHIPMENT" });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 50, weight: "1075.00", lineComplete: false }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 50, weight: "925.00", lineComplete: false }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));
@@ -596,7 +596,7 @@ describe("printCert", () => {
     expect(data.orderLabel).toBe(`${order.orderNumber}-1`);
     expect(data.packingListNo).toBe(shipper.shipperNumber);
     expect(data.parts).toEqual([{
-      qty: 50, partNumber: part.partNumber, partName: part.name, partDescription: "D-001", pounds: 1075,
+      qty: 50, partNumber: part.partNumber, partName: part.name, partDescription: "D-001", pounds: 925,
     }]);
   });
 
@@ -607,14 +607,14 @@ describe("printCert", () => {
     const shipTo = await makeShipTo(customer.id);
     const part = await makeInspectedPart(customer.id, { certRequired: true, certScope: "SHIPMENT" });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24116",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60419",
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 50, weight: "1075.00", lineComplete: false }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 50, weight: "925.00", lineComplete: false }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));
@@ -651,7 +651,7 @@ describe("POST /api/certs/[id]/print", () => {
   });
 
   it("streams the cert PDF with a friendly filename, archives it and sets printedAt", async () => {
-    const { cert, order } = await certWithReadings({ readings: [30] });
+    const { cert, order } = await certWithReadings({ readings: [42] });
     const cookie = await signInWith(["certs.view"]);
     const res = await certPrintRoute(
       postReq(`http://t/api/certs/${cert.id}/print`, cookie), withParams({ id: cert.id }));
@@ -680,14 +680,14 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     const shipTo = await makeShipTo(customer.id);
     const part = await makeInspectedPart(customer.id, { certRequired: true, certScope: "SHIPMENT" });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 192, weight: "4128.00", lineComplete: true }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 236, weight: "4366.00", lineComplete: true }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));
@@ -725,7 +725,7 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
       customerId: customer.id, lines: [{ partId: part.id, qty: 20, weight: "40.00" }],
     }));
     const ship = (qty: number) => asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29",
+      customerId: customer.id, shipDate: "2026-07-23",
       orders: [{ orderId: order.id, lines: [{ orderLineId: order.lines[0].id, qty, weight: "20.00", lineComplete: false }] }],
     }, { canOverrideCreditHold: false }));
     const first = (await ship(10)).shipper;
@@ -755,7 +755,7 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     const load2 = await asSystem(() => createCert({ orderId: loaded.id, scope: "LOAD", loadNumber: 2 }));
     const load1 = await asSystem(() => createCert({ orderId: loaded.id, scope: "LOAD", loadNumber: 1 }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29",
+      customerId: customer.id, shipDate: "2026-07-23",
       orders: [shipped, loaded].map((o) => ({
         orderId: o.id, lines: [{ orderLineId: o.lines[0].id, qty: 10, weight: "20.00", lineComplete: true }],
       })),
@@ -782,7 +782,7 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     // The order is moved to certify by order, and its load cert stays live from before.
     await prisma.order.update({ where: { id: order.id }, data: { certScope: "ORDER" } });
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29",
+      customerId: customer.id, shipDate: "2026-07-23",
       orders: [{ orderId: order.id, lines: [{ orderLineId: order.lines[0].id, qty: 10, weight: "20.00", lineComplete: true }] }],
     }, { canOverrideCreditHold: false }));
     const printed = await asSystem(() => printShippingTickets(shipper.id, undefined, { withCerts: true }));
@@ -913,15 +913,15 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     const shipTo = await makeShipTo(customer.id);
     const part = await makeInspectedPart(customer.id, { certRequired: true, certScope: "ORDER" });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const orderCert = await prisma.cert.findFirstOrThrow({ where: { orderId: order.id, scope: "ORDER" } });
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 192, weight: "4128.00", lineComplete: true }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 236, weight: "4366.00", lineComplete: true }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));
@@ -942,14 +942,14 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     // LOAD scope: created on demand only (§3.17) — nothing exists yet.
     const part = await makeInspectedPart(customer.id, { certRequired: true, certScope: "LOAD" });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
-      lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
+      lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 192, weight: "4128.00", lineComplete: true }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 236, weight: "4366.00", lineComplete: true }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));
@@ -979,18 +979,18 @@ describe("POST /api/shippers/[id]/print?doc=ticket&cert=1", () => {
     const partWithout = await makeInspectedPart(customer.id, { certRequired: true, certScope: "LOAD" });
     const { order: orderWith } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "PO-HAS",
-      lines: [{ partId: partWith.id, qty: 192, weight: "4128.00" }],
+      lines: [{ partId: partWith.id, qty: 236, weight: "4366.00" }],
     }));
     const { order: orderWithout } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "PO-LACKS",
       lines: [{ partId: partWithout.id, qty: 8, weight: "96.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [
         {
           orderId: orderWith.id,
-          lines: [{ orderLineId: orderWith.lines[0].id, qty: 192, weight: "4128.00", lineComplete: true }],
+          lines: [{ orderLineId: orderWith.lines[0].id, qty: 236, weight: "4366.00", lineComplete: true }],
           containers: [], serials: [],
         },
         {

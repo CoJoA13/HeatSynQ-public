@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { ZodError } from "zod";
 import { prisma, truncateAll, seedOrderGatePrereqs } from "./helpers/db";
 import { runWithContext } from "@/server/context";
 import { createOrder, getOrder, replaceCharges, addLine, updateLine, type OrderDetail } from "@/server/orders";
@@ -20,6 +21,7 @@ import {
 import { applyPayment, voidApplication } from "@/server/applications";
 import { readAudit } from "@/server/audit";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import type { CertScopeValue } from "@/lib/cert-constants";
 import { addDays, formatDateOnly, parseDateOnly, todayDateOnly } from "@/lib/business-days";
 
@@ -102,15 +104,15 @@ function oneOrderInput(order: OrderDetail) {
 /** An order whose one line ships its full ordered quantity -> status SHIPPED, by quantity
  *  (line-completion.ts). No pricing. */
 async function shippedOrder(opts: { qty?: number } = {}) {
-  const { order, part, customer } = await savedOrder({ qty: opts.qty ?? 144, weight: "3024.00" });
+  const { order, part, customer } = await savedOrder({ qty: opts.qty ?? 168, weight: "3192.00" });
   const input = oneOrderInput(order);
   const { shipper } = await createShipper(input, { canOverrideCreditHold: false });
   return { order: await getOrder(order.id), part, customer, shipper };
 }
 
-/** Ships 10 of the 144 ordered and does not close the line short -> status PARTIAL_SHIPPED. */
+/** Ships 10 of the 168 ordered and does not close the line short -> status PARTIAL_SHIPPED. */
 async function partiallyShippedOrder() {
-  const { order, part, customer } = await savedOrder({ qty: 144, weight: "3024.00" });
+  const { order, part, customer } = await savedOrder({ qty: 168, weight: "3192.00" });
   const input = oneOrderInput(order);
   input.orders[0].lines[0].qty = 10;
   const { shipper } = await createShipper(input, { canOverrideCreditHold: false });
@@ -118,7 +120,7 @@ async function partiallyShippedOrder() {
 }
 
 /** `shippedOrder`, plus one PartPrice row on its part and a GL account behind the step code.
- *  `minimumCharge: null` means NO minimum (distinct from omitting it, which defaults to 600). */
+ *  `minimumCharge: null` means NO minimum (distinct from omitting it, which defaults to 500). */
 async function pricedShippedOrder(opts: {
   qty?: number; unitPrice?: string; minimumCharge?: string | null; setupCharge?: string;
   pricePer?: string; glAccount?: string | null;
@@ -128,10 +130,10 @@ async function pricedShippedOrder(opts: {
     : await prisma.glAccount.create({ data: { name: opts.glAccount ?? "4010", description: "Sales" } });
   const code = await prisma.processStepCode.create({
     data: { code: "AUST", name: "Austemper", glAccountId: gl?.id ?? null } });
-  const minimumCharge = opts.minimumCharge === undefined ? "600.00" : opts.minimumCharge;
+  const minimumCharge = opts.minimumCharge === undefined ? "500.00" : opts.minimumCharge;
   await asSystem(() => addPartPrice(fixture.part.id, {
     processStepCodeId: code.id, position: 1,
-    unitPrice: opts.unitPrice ?? "6.5100",
+    unitPrice: opts.unitPrice ?? "5.6900",
     ...(minimumCharge !== null ? { minimumCharge } : {}),
     ...(opts.setupCharge ? { setupCharge: opts.setupCharge } : {}),
     pricePer: opts.pricePer ?? "EACH",
@@ -193,24 +195,24 @@ describe("listInvoiceCandidates", () => {
 
 describe("createInvoice", () => {
   it("snapshots shipped quantities, part identity and the resolved price", async () => {
-    const { order } = await pricedShippedOrder({ qty: 144, unitPrice: "6.5100", minimumCharge: "600.00" });
+    const { order } = await pricedShippedOrder({ qty: 168, unitPrice: "5.6900", minimumCharge: "500.00" });
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     const part = invoice.lines.find((l) => l.kind === "PART")!;
     const op = invoice.lines.find((l) => l.kind === "OPERATION")!;
-    expect(part.qty).toBe(144);
-    expect(op.amount).toBe(937.44);
-    expect(op.unitPrice).toBe(6.51);
-    expect(op.minimumCharge).toBe(600);
+    expect(part.qty).toBe(168);
+    expect(op.amount).toBe(955.92);
+    expect(op.unitPrice).toBe(5.69);
+    expect(op.minimumCharge).toBe(500);
     expect(op.priceSource).toBe("PART_PRICE");
     expect(op.glAccountName).toBe("4010");
     expect(op.parentLineId).toBe(part.id); // the OPERATION hangs off its PART line (second-pass patch)
-    expect(invoice.total).toBe(937.44);
+    expect(invoice.total).toBe(955.92);
   });
 
   it("bills an active surcharge with its own GL account and rate (seam #2)", async () => {
     const surGl = await prisma.glAccount.create({ data: { name: "4500", description: "Energy surcharge" } });
     await asSystem(() => createSurcharge({
-      name: "EnergySur", kind: "PERCENT", rate: "0.050000", position: 1, glAccountId: surGl.id, scope: "ALL",
+      name: "EnergyFee", kind: "PERCENT", rate: "0.050000", position: 1, glAccountId: surGl.id, scope: "ALL",
     }));
     // 5% of a $100 operation -> $5, posting to the surcharge's own GL, snapshotting its rate.
     const { order } = await pricedShippedOrder({ qty: 100, unitPrice: "1.0000", minimumCharge: null });
@@ -224,7 +226,7 @@ describe("createInvoice", () => {
 
   it("suppresses a surcharge for a customer who has opted out of it", async () => {
     const { id: surchargeId } = await asSystem(() => createSurcharge({
-      name: "EnergySur", kind: "PERCENT", rate: "0.050000", position: 1, scope: "ALL",
+      name: "EnergyFee", kind: "PERCENT", rate: "0.050000", position: 1, scope: "ALL",
     }));
     const { order, customer } = await pricedShippedOrder({ qty: 100, unitPrice: "1.0000", minimumCharge: null });
     await asSystem(() => setCustomerSurcharge(customer.id, surchargeId, { optOut: true }));
@@ -234,10 +236,10 @@ describe("createInvoice", () => {
   });
 
   it("numbers an invoice by its order and carries the prefix", async () => {
-    await setSetting("invoice_number_prefix", "7");
+    await setSetting("invoice_number_prefix", "3");
     const { order } = await pricedShippedOrder();
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
-    expect(invoice.documentNumber).toBe(`7 - ${order.orderNumber}`);
+    expect(invoice.documentNumber).toBe(`3 - ${order.orderNumber}`);
     expect(invoice.creditNumber).toBeNull();
   });
 
@@ -403,7 +405,7 @@ describe("createInvoice", () => {
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     const entry = await prisma.auditLog.findFirst({ where: { entity: "invoice", entityId: invoice.id } });
     expect(entry!.action).toBe("create");
-    expect(JSON.stringify(entry!.after)).toContain("937.44");
+    expect(JSON.stringify(entry!.after)).toContain("955.92");
   });
 
   // Fix wave 1, Fix 1: the writer's Serializable isolation exists specifically to pair with
@@ -625,12 +627,12 @@ describe("createInvoice", () => {
  *  passes through to the step code's GL account (`null` -> a step code with no GL account). */
 async function draftFixture(opts: { qty?: number; priced?: boolean; glAccount?: string | null } = {}) {
   if (opts.priced === false) {
-    const fixture = await shippedOrder({ qty: opts.qty ?? 144 });
+    const fixture = await shippedOrder({ qty: opts.qty ?? 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
     return { ...fixture, stepCode: null, glAccount: null, invoice };
   }
   const fixture = await pricedShippedOrder({
-    qty: opts.qty ?? 144, unitPrice: "6.5100", minimumCharge: "600.00",
+    qty: opts.qty ?? 168, unitPrice: "5.6900", minimumCharge: "500.00",
     ...(opts.glAccount !== undefined ? { glAccount: opts.glAccount } : {}),
   });
   const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
@@ -731,6 +733,26 @@ describe("updateInvoice", () => {
       expect(side.order).toMatchObject({ orderNumber: expect.any(Number) });
     }
   });
+
+  // Owner ruling 17, PR 7a (rows T53, T54, T56 and T57). The invoice page refuses a header text
+  // past its limit before anything is sent and keeps it in its box
+  // (tests/invoice-held-boxes.test.ts). That check is true of the server only while this schema
+  // holds the same limit and measures the same way. The figures are spelled out, never read from
+  // the leaf the schema reads (src/lib/money-boxes.ts). The schema does not trim, so a text at the
+  // limit is stored as sent and one more space is refused.
+  it.each([
+    { field: "poNumber", max: 200 },
+    { field: "termsName", max: 200 },
+    { field: "billTo", max: 4000 },
+    { field: "shipTo", max: 4000 },
+  ] as const)("holds each header text to the limit its box states: $field is stored at $max characters as sent, and refused one over", async ({ field, max }) => {
+    const { invoice } = await draftFixture();
+    const atLimit = ` ${"x".repeat(max - 1)}`;
+    expect((await asSystem(() => updateInvoice(invoice.id, { [field]: atLimit })))[field]).toBe(atLimit);
+    await refusedTooBig(() => asSystem(() => updateInvoice(invoice.id, { [field]: "x".repeat(max + 1) })), [field], max);
+    await refusedTooBig(() => asSystem(() => updateInvoice(invoice.id, { [field]: `${"x".repeat(max)} ` })), [field], max);
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } }))[field]).toBe(atLimit);
+  });
 });
 
 describe("replaceInvoiceLines", () => {
@@ -740,6 +762,48 @@ describe("replaceInvoiceLines", () => {
       invoice.lines.map((l) => (l.kind === "OPERATION" ? { ...toLineInput(l), amount: "100.00" } : toLineInput(l)))));
     expect(edited.subtotal).toBe(100);
     expect(edited.total).toBe(100);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, row T58. Save lines refuses a Description past
+  // its limit by the row's table and number (invoice-line-refusals), and that figure is the one the
+  // lines schema reads from src/lib/money-boxes.ts. Spelled out here, never read from the leaf. The
+  // schema does not trim, so a text at the limit is stored as sent, leading space and all, and one
+  // more space is refused.
+  it("a line's Description is stored at 4,000 characters as sent, and refused at 4,001 (ruling 17, T58)", async () => {
+    const { invoice } = await draftFixture();
+    const operation = invoice.lines.findIndex((l) => l.kind === "OPERATION");
+    const withDescription = (description: string) =>
+      invoice.lines.map((l, i) => (i === operation ? { ...toLineInput(l), description } : toLineInput(l)));
+    const atLimit = ` ${"x".repeat(3999)}`;
+    const saved = await asSystem(() => replaceInvoiceLines(invoice.id, withDescription(atLimit)));
+    expect(saved.lines.filter((l) => l.kind === "OPERATION").map((l) => l.description)).toEqual([atLimit]);
+    await refusedTooBig(() => asSystem(() => replaceInvoiceLines(invoice.id, withDescription("x".repeat(4001)))), [operation, "description"], 4000);
+    await refusedTooBig(() => asSystem(() => replaceInvoiceLines(invoice.id, withDescription(`${"x".repeat(4000)} `))), [operation, "description"], 4000);
+    const stored = await prisma.invoiceLine.findMany({ where: { invoiceId: invoice.id, kind: "OPERATION" } });
+    expect(stored.map((l) => l.description)).toEqual([atLimit]);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, row T59 (2026-11-27). Save lines refuses a
+  // quantity outside 0 to 2,147,483,647 in the row's own sentence (invoice-line-refusals), and
+  // those are the bounds this schema reads from src/lib/money-boxes.ts. Spelled out here, never read
+  // from the leaf. Before the ruling the schema stated neither: a quantity below zero was stored,
+  // and one past the INTEGER column reached the database.
+  it("a line's quantity is stored at 0 and at 2,147,483,647, and refused at -1 and at 2,147,483,648 (ruling 17, T59)", async () => {
+    const { invoice } = await draftFixture();
+    const part = invoice.lines.findIndex((l) => l.kind === "PART");
+    const withQty = (qty: number | null) => invoice.lines.map((l, i) => (i === part ? { ...toLineInput(l), qty } : toLineInput(l)));
+    const save = (qty: number | null) => asSystem(() => replaceInvoiceLines(invoice.id, withQty(qty)));
+    const storedQty = async () => (await prisma.invoiceLine.findMany({ where: { invoiceId: invoice.id, kind: "PART" } })).map((l) => l.qty);
+    expect((await save(0)).lines.filter((l) => l.kind === "PART").map((l) => l.qty)).toEqual([0]);
+    expect((await save(2_147_483_647)).lines.filter((l) => l.kind === "PART").map((l) => l.qty)).toEqual([2_147_483_647]);
+    await refusedTooBig(() => save(2_147_483_648), [part, "qty"], 2_147_483_647);
+    const below = await save(-1).then(() => null, (thrown: unknown) => thrown);
+    expect(below).toBeInstanceOf(ZodError);
+    expect((below as ZodError).issues).toEqual([expect.objectContaining({ code: "too_small", path: [part, "qty"], minimum: 0 })]);
+    expect(await storedQty()).toEqual([2_147_483_647]);
+    // No quantity is still a line's to hold: a blank box is sent as null.
+    await save(null);
+    expect(await storedQty()).toEqual([null]);
   });
 
   it("refuses a replaced line that references a soft-deleted GL account (assertRefExists)", async () => {
@@ -779,21 +843,21 @@ describe("replaceInvoiceLines", () => {
 
 describe("recalculateInvoice", () => {
   it("recalculates from the order and preserves manual lines", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
+    const { order, invoice } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, [
       ...invoice.lines.map(toLineInput),
       { kind: "CHARGE", description: "Hand-typed", amount: "25.00", priceSource: "MANUAL" },
     ]));
-    await shipMore(order, 6); // ship 6 more of the line -> 150 net
+    await shipMore(order, 6); // ship 6 more of the line -> 174 net
     const after = await asSystem(() => recalculateInvoice(invoice.id));
-    expect(after.lines.find((l) => l.kind === "PART")!.qty).toBe(150);
+    expect(after.lines.find((l) => l.kind === "PART")!.qty).toBe(174);
     expect(after.lines.some((l) => l.description === "Hand-typed")).toBe(true);
     // Manual line rides at the end, after the regenerated derived lines.
     expect(after.lines[after.lines.length - 1].description).toBe("Hand-typed");
   });
 
   it("produces the same derived lines as a fresh create for the same order (no drift)", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
+    const { order, invoice } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, [
       ...invoice.lines.map(toLineInput),
       { kind: "CHARGE", description: "Manual note", amount: "25.00", priceSource: "MANUAL" },
@@ -830,18 +894,18 @@ describe("recalculateInvoice", () => {
   });
 
   it("refuses to recalculate a credit — its negated lines/total are unchanged", async () => {
-    const { invoice } = await finalizedFixture(); // default op amount = 144 × 6.51 = 937.44
+    const { invoice } = await finalizedFixture(); // default op amount = 168 × 5.69 = 955.92
     const credit = await asSystem(() => createCredit(invoice.id));
-    expect(credit.subtotal).toBe(-937.44);
-    expect(credit.total).toBe(-937.44);
+    expect(credit.subtotal).toBe(-955.92);
+    expect(credit.total).toBe(-955.92);
 
     await expect(asSystem(() => recalculateInvoice(credit.id)))
       .rejects.toMatchObject({ status: 400, message: expect.stringMatching(/credit cannot be recalculated/i) });
 
     const after = await asSystem(() => getInvoice(credit.id));
     expect(after.kind).toBe("CREDIT");
-    expect(after.subtotal).toBe(-937.44);
-    expect(after.total).toBe(-937.44);
+    expect(after.subtotal).toBe(-955.92);
+    expect(after.total).toBe(-955.92);
     expect(after.lines).toEqual(credit.lines);
   });
 });
@@ -867,13 +931,13 @@ function chooseWords(l: InvoiceLineDetail, text: string) {
 
 describe("recalculateInvoice — the manual-line seam", () => {
   it("suppresses the regenerated twin of an overridden operation, in place (#61)", async () => {
-    const { invoice } = await draftFixture({ qty: 144 }); // 144 × 6.51 = 937.44
-    expect(invoice.lines.find((l) => l.kind === "OPERATION")!.amount).toBe(937.44);
+    const { invoice } = await draftFixture({ qty: 168 }); // 168 × 5.69 = 955.92
+    expect(invoice.lines.find((l) => l.kind === "OPERATION")!.amount).toBe(955.92);
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
       (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
 
     const after = await asSystem(() => recalculateInvoice(invoice.id));
-    // Before the fix this billed BOTH the regenerated $937.44 and the preserved $100.
+    // Before the fix this billed BOTH the regenerated $955.92 and the preserved $100.
     const ops = after.lines.filter((l) => l.kind === "OPERATION");
     expect(ops).toHaveLength(1);
     expect(ops[0].amount).toBe(100);
@@ -896,7 +960,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
     // The invoice is raised before the part is priced, so the engine emits the tier-3 "needs price"
     // OPERATION with NO step code at all. The operator types a price to get the paper out. THEN the
     // shop sets the part price up properly — and the regenerated line now carries a step code.
-    const fixture = await shippedOrder({ qty: 144 });
+    const fixture = await shippedOrder({ qty: 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
     const op = invoice.lines.find((l) => l.kind === "OPERATION")!;
     expect(op.needsPrice).toBe(true);
@@ -908,19 +972,19 @@ describe("recalculateInvoice — the manual-line seam", () => {
     const code = await prisma.processStepCode.create({
       data: { code: "AUST-61a", name: "Austemper", glAccountId: gl.id } });
     await asSystem(() => addPartPrice(fixture.part.id, {
-      processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00",
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00",
       pricePer: "EACH",
     }));
 
     const after = await asSystem(() => recalculateInvoice(invoice.id));
     const ops = after.lines.filter((l) => l.kind === "OPERATION");
-    expect(ops).toHaveLength(1); // not the typed $100 PLUS a regenerated $937.44
+    expect(ops).toHaveLength(1); // not the typed $100 PLUS a regenerated $955.92
     expect(ops[0].amount).toBe(100);
     expect(after.total).toBe(100);
   });
 
   it("suppresses the derived operation when the part's STEP CODE is replaced under an override (#61)", async () => {
-    const { invoice, part } = await draftFixture({ qty: 144 });
+    const { invoice, part } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
       (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
 
@@ -931,7 +995,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
     const code = await prisma.processStepCode.create({
       data: { code: "AUST-61b", name: "Austemper II", glAccountId: gl.id } });
     await asSystem(() => addPartPrice(part.id, {
-      processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00",
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00",
       pricePer: "EACH",
     }));
 
@@ -1000,7 +1064,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
     // The ruling's own limit, surfaced rather than guessed at: a tier-3 override covers every priced
     // operation on its order line, INCLUDING work priced afterwards, and the stored state cannot
     // tell that work apart from what the price was typed for. So it says so.
-    const fixture = await shippedOrder({ qty: 144 });
+    const fixture = await shippedOrder({ qty: 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
       (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
@@ -1010,7 +1074,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
 
     // A typed price that DOES name its step code is an ordinary override of that one operation, and
     // must not draw the warning.
-    const { invoice: priced } = await draftFixture({ qty: 144 });
+    const { invoice: priced } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(priced.id, priced.lines.map((l) =>
       (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
     const none = await asSystem(async () => invoiceWarnings(await getInvoice(priced.id)));
@@ -1071,7 +1135,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
   });
 
   it("restores the computed operation once the override row is removed (#61's undo path)", async () => {
-    const { invoice } = await draftFixture({ qty: 144 });
+    const { invoice } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
       (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
     const overridden = await asSystem(() => recalculateInvoice(invoice.id));
@@ -1084,7 +1148,7 @@ describe("recalculateInvoice — the manual-line seam", () => {
     const restored = await asSystem(() => recalculateInvoice(invoice.id));
     const ops = restored.lines.filter((l) => l.kind === "OPERATION");
     expect(ops).toHaveLength(1);
-    expect(ops[0].amount).toBe(937.44);
+    expect(ops[0].amount).toBe(955.92);
     expect(ops[0].priceSource).toBe("PART_PRICE");
   });
 
@@ -1229,7 +1293,7 @@ describe("replaceInvoiceLines — a computed surcharge follows the lines (#586)"
 
   it("counts a typed Needs price line under All operations", async () => {
     await newSurcharge(percentRow({ rate: "0.040000" }));
-    const { order } = await shippedOrder({ qty: 144 });
+    const { order } = await shippedOrder({ qty: 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(invoice.lines.find((l) => l.kind === "OPERATION")!.processStepCodeId).toBeNull();
     expect(amounts(invoice)).toEqual([0]); // the tier-3 line counts, at zero
@@ -1243,7 +1307,7 @@ describe("replaceInvoiceLines — a computed surcharge follows the lines (#586)"
     const unrelated = await prisma.processStepCode.create({ data: { code: "UNREL", name: "Unrelated" } });
     const id = await newSurcharge(percentRow({ rate: "0.040000", scope: "EXCLUDE" }));
     await asSystem(() => setSurchargeStepCodes(id, [unrelated.id]));
-    const { order } = await shippedOrder({ qty: 144 });
+    const { order } = await shippedOrder({ qty: 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(amounts(invoice)).toEqual([0]);
 
@@ -1647,7 +1711,7 @@ describe("recalculateInvoice — surcharges over the final set (#586)", () => {
 
   it("counts a typed Needs price line under All operations (the 1001 case)", async () => {
     await newSurcharge(percentRow({ rate: "0.040000" }));
-    const { order } = await shippedOrder({ qty: 144 });
+    const { order } = await shippedOrder({ qty: 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(amounts(invoice)).toEqual([0]);
     await save(invoice, typedOperations(invoice, "175.00"));
@@ -2053,7 +2117,7 @@ describe("finalizeInvoice", () => {
 
   it("refuses to finalize once a line's quantity is raised past what shipped (ruling 1)", async () => {
     const { order, invoice } = await draftFixture();
-    await asSystem(() => updateLine(order.id, order.lines[0].id, { qty: 150 }));
+    await asSystem(() => updateLine(order.id, order.lines[0].id, { qty: 174 }));
     expect((await getOrder(order.id)).status).toBe("PARTIAL_SHIPPED");
     await expect(asSystem(() => finalizeInvoice(invoice.id))).rejects.toMatchObject({
       status: 400,
@@ -2061,7 +2125,7 @@ describe("finalizeInvoice", () => {
     });
     await expectUntouchedDraft(order.id, invoice.id, "PARTIAL_SHIPPED");
     // The way out is the one the message names: correct the quantity back (or ship the rest).
-    await asSystem(() => updateLine(order.id, order.lines[0].id, { qty: 144 }));
+    await asSystem(() => updateLine(order.id, order.lines[0].id, { qty: 168 }));
     expect((await asSystem(() => finalizeInvoice(invoice.id))).status).toBe("FINALIZED");
     expect((await getOrder(order.id)).status).toBe("INVOICED");
   });
@@ -2140,7 +2204,7 @@ describe("finalizeInvoice", () => {
   it("freezes the current lines — finalize re-prices nothing", async () => {
     const { invoice } = await draftFixture();
     // Hand-edit the operation line down to $1, then finalize: a finalize that re-ran pricing would
-    // restore the $937.44 the part price computes. It must NOT — finalize locks what is there.
+    // restore the $955.92 the part price computes. It must NOT — finalize locks what is there.
     const edited = await asSystem(() => replaceInvoiceLines(invoice.id,
       invoice.lines.map((l) => (l.kind === "OPERATION" ? { ...toLineInput(l), amount: "1.00" } : toLineInput(l)))));
     expect(edited.total).toBe(1);
@@ -2261,32 +2325,32 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   });
 
   it("a new shipment after the draft, and a void, each refuse until Recalculate", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
-    await shipMore(order, 6); // 150 of 144: still SHIPPED
+    const { order, invoice } = await draftFixture({ qty: 168 });
+    await shipMore(order, 6); // 174 of 168: still SHIPPED
     await expect(finalize(invoice.id)).rejects.toMatchObject(STALE(order.orderNumber));
-    expect(partQty(await recalc(invoice.id))).toBe(150);
+    expect(partQty(await recalc(invoice.id))).toBe(174);
 
     const extra = await prisma.shipper.findFirstOrThrow({ orderBy: { shipperNumber: "desc" } });
     await asSystem(() => voidShipper(extra.id, "shipped twice"));
     expect((await getOrder(order.id)).status).toBe("SHIPPED");
     await expect(finalize(invoice.id)).rejects.toMatchObject(STALE(order.orderNumber));
-    expect(partQty(await recalc(invoice.id))).toBe(144);
+    expect(partQty(await recalc(invoice.id))).toBe(168);
     expect((await finalize(invoice.id)).status).toBe("FINALIZED");
   });
 
   it("does not refuse over a shipment edit that changes nothing the invoice reads", async () => {
-    const { order, shipper, invoice } = await draftFixture({ qty: 144 });
+    const { order, shipper, invoice } = await draftFixture({ qty: 168 });
     const before = await fingerprintOf(invoice.id);
     await asSystem(() => updateShipper(shipper.id, { comments: "carrier called ahead", route: "North" }));
     // Re-saving the same quantity and weight replaces the rows (new ids) and changes no total.
     await asSystem(() => replaceShipperLines(shipper.id, shipper.orders[0].id,
-      [{ orderLineId: order.lines[0].id, qty: 144, weight: 3024, lineComplete: false }]));
+      [{ orderLineId: order.lines[0].id, qty: 168, weight: 3192, lineComplete: false }]));
     expect((await finalize(invoice.id)).status).toBe("FINALIZED");
     expect(await fingerprintOf(invoice.id)).toBe(before);
   });
 
   it("refuses over a freight amount change on a bill-freight shipment", async () => {
-    const { order, shipper } = await pricedShippedOrder({ qty: 144 });
+    const { order, shipper } = await pricedShippedOrder({ qty: 168 });
     await asSystem(() => updateShipper(shipper.id, { billFreight: true, freightAmount: "100.00" }));
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(invoice.freightTotal).toBe(100);
@@ -2303,7 +2367,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   // freight stays in both the fingerprint and the price, and finalize bills freight for a
   // shipment that no longer exists.
   it("refuses when a freight-billing shipment is voided after the draft was calculated", async () => {
-    const { order, part, customer } = await pricedShippedOrder({ qty: 144 });
+    const { order, part, customer } = await pricedShippedOrder({ qty: 168 });
     const { order: other } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: "", lines: [{ partId: part.id, qty: 5, weight: "10.00" }],
     }));
@@ -2319,7 +2383,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
     await asSystem(() => updateShipper(second.id, { billFreight: true, freightAmount: "40.00" }));
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(invoice.freightTotal).toBe(40);
-    expect(partQty(invoice)).toBe(144);
+    expect(partQty(invoice)).toBe(168);
 
     await asSystem(() => voidShipper(second.id, "booked on the wrong carrier"));
     expect((await getOrder(order.id)).status).toBe("SHIPPED");
@@ -2328,12 +2392,12 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
     expect((await getInvoice(invoice.id)).status).toBe("DRAFT");
     const recalculated = await recalc(invoice.id);
     expect(recalculated.freightTotal).toBe(0);
-    expect(partQty(recalculated)).toBe(144); // the void moved no quantity of this order
+    expect(partQty(recalculated)).toBe(168); // the void moved no quantity of this order
     expect((await finalize(invoice.id)).freightTotal).toBe(0);
   });
 
   it("a hand edit of the lines does not clear the refusal", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
+    const { order, invoice } = await draftFixture({ qty: 168 });
     const before = await fingerprintOf(invoice.id);
     await shipMore(order, 6);
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map(toLineInput)));
@@ -2346,7 +2410,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   // step 5): the shipment's SHIPPED (recomputeOrderStatus), finalize's INVOICED and the
   // reversal's REOPENED.
   it("audits SHIPPED, INVOICED and REOPENED on the order as children-free pairs", async () => {
-    const { order, shipper, invoice } = await draftFixture({ qty: 144 });
+    const { order, shipper, invoice } = await draftFixture({ qty: 168 });
     await finalize(invoice.id);
     await asSystem(() => reverseShipper(shipper.id, { reason: "wrong parts loaded" }));
 
@@ -2365,7 +2429,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   // The correction path a shipment freeze under a draft would have broken: reverse under the
   // finalized invoice, unlock, then put the shipments right UNDER the draft.
   it("after reverse and unlock, voiding the reversal restores what was calculated and finalizes as it stands", async () => {
-    const { order, shipper, invoice } = await draftFixture({ qty: 144 });
+    const { order, shipper, invoice } = await draftFixture({ qty: 168 });
     await finalize(invoice.id);
     const atFinalize = await fingerprintOf(invoice.id);
     const { shipper: reversal } = await asSystem(() => reverseShipper(shipper.id, { reason: "wrong parts loaded" }));
@@ -2379,11 +2443,11 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
     // The shipments are again exactly what the lines were calculated from: nothing is stale.
     const done = await finalize(invoice.id);
     expect(done.status).toBe("FINALIZED");
-    expect(partQty(done)).toBe(144);
+    expect(partQty(done)).toBe(168);
   });
 
   it("after reverse and unlock, re-shipping a different quantity refuses as stale until Recalculate", async () => {
-    const { order, shipper, invoice } = await draftFixture({ qty: 144 });
+    const { order, shipper, invoice } = await draftFixture({ qty: 168 });
     await finalize(invoice.id);
     await asSystem(() => reverseShipper(shipper.id, { reason: "wrong parts loaded" }));
     await asSystem(() => unlockInvoice(invoice.id, "correcting the shipment"));
@@ -2404,7 +2468,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   });
 
   it("refuses a draft with no fingerprint, then finalizes after Recalculate", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
+    const { order, invoice } = await draftFixture({ qty: 168 });
     await prisma.invoice.update({ where: { id: invoice.id }, data: { shipmentFingerprint: null } }); // predates the column
     await expect(finalize(invoice.id)).rejects.toMatchObject(STALE(order.orderNumber));
     await recalc(invoice.id);
@@ -2413,7 +2477,7 @@ describe("finalizeInvoice — the shipment fingerprint", () => {
   });
 
   it("does not check a credit memo, which carries no fingerprint", async () => {
-    const { invoice } = await draftFixture({ qty: 144 });
+    const { invoice } = await draftFixture({ qty: 168 });
     await finalize(invoice.id);
     const credit = await asSystem(() => createCredit(invoice.id));
     expect(await fingerprintOf(credit.id)).toBeNull();
@@ -2466,24 +2530,24 @@ describe("createInvoice — the shipment's ship-to (#1055)", () => {
   });
 
   it("takes the later ship date over the later-created shipment", async () => {
-    const { order, customer } = await savedOrder({ qty: 144, weight: "3024.00" });
+    const { order, customer } = await savedOrder({ qty: 168, weight: "3192.00" });
     await shipTo(customer.id, "Default Dock", "0 Default Rd", true); // created first, and the default
     const north = await shipTo(customer.id, "North Plant", "1 North Rd");
     const south = await shipTo(customer.id, "South Plant", "2 South Rd");
     await ship(order, 100, "2026-08-06", north.id);
-    await ship(order, 44, "2026-08-05", south.id); // created later, shipped earlier
+    await ship(order, 68, "2026-08-05", south.id); // created later, shipped earlier
     expect((await getOrder(order.id)).status).toBe("SHIPPED");
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(invoice.shipTo).toBe("North Plant\n1 North Rd\nTulsa, OK 74101");
   });
 
   it("on one ship date, takes the later-created shipment", async () => {
-    const { order, customer } = await savedOrder({ qty: 144, weight: "3024.00" });
+    const { order, customer } = await savedOrder({ qty: 168, weight: "3192.00" });
     await shipTo(customer.id, "Default Dock", "0 Default Rd", true); // created first, and the default
     const north = await shipTo(customer.id, "North Plant", "1 North Rd");
     const south = await shipTo(customer.id, "South Plant", "2 South Rd");
     const first = await ship(order, 100, "2026-08-05", north.id);
-    const second = await ship(order, 44, "2026-08-05", south.id);
+    const second = await ship(order, 68, "2026-08-05", south.id);
     // Set apart by a second, so the case does not rest on the clock's resolution or the id tie-break.
     await prisma.shipper.update({ where: { id: first.id }, data: { createdAt: new Date("2026-08-05T08:00:00Z") } });
     await prisma.shipper.update({ where: { id: second.id }, data: { createdAt: new Date("2026-08-05T08:00:01Z") } });
@@ -2492,11 +2556,11 @@ describe("createInvoice — the shipment's ship-to (#1055)", () => {
   });
 
   it("skips a voided shipment and one that names no ship-to", async () => {
-    const { order, customer } = await savedOrder({ qty: 144, weight: "3024.00" });
+    const { order, customer } = await savedOrder({ qty: 168, weight: "3192.00" });
     await shipTo(customer.id, "Default Dock", "0 Default Rd", true); // created first, and the default
     const north = await shipTo(customer.id, "North Plant", "1 North Rd");
     const south = await shipTo(customer.id, "South Plant", "2 South Rd");
-    await ship(order, 144, "2026-08-04", north.id);
+    await ship(order, 168, "2026-08-04", north.id);
     const voided = await ship(order, 6, "2026-08-07", south.id);
     await asSystem(() => voidShipper(voided.id, "shipped twice"));
     await ship(order, 6, "2026-08-08"); // no ship-to
@@ -2506,18 +2570,18 @@ describe("createInvoice — the shipment's ship-to (#1055)", () => {
   });
 
   it("skips a reversal, though it is the latest and names a ship-to", async () => {
-    const { order, customer } = await savedOrder({ qty: 144, weight: "3024.00" });
+    const { order, customer } = await savedOrder({ qty: 168, weight: "3192.00" });
     await shipTo(customer.id, "Default Dock", "0 Default Rd", true); // created first, and the default
     const north = await shipTo(customer.id, "North Plant", "1 North Rd");
     const south = await shipTo(customer.id, "South Plant", "2 South Rd");
     const returned = await shipTo(customer.id, "Returns Dock", "3 Return Rd");
-    const original = await ship(order, 144, "2026-08-04", north.id);
+    const original = await ship(order, 168, "2026-08-04", north.id);
     const { shipper: reversal } = await asSystem(() => reverseShipper(original.id, { reason: "wrong parts loaded" }));
     // A reversal copies its original's ship-to; another, on a later date, makes the case discriminate.
     await prisma.shipper.update({
       where: { id: reversal.id }, data: { shipToAddressId: returned.id, shipDate: parseDateOnly("2026-09-01") },
     });
-    await ship(order, 144, "2026-08-04", south.id); // the re-ship, created after the original
+    await ship(order, 168, "2026-08-04", south.id); // the re-ship, created after the original
     expect((await getOrder(order.id)).status).toBe("SHIPPED");
     const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
     expect(invoice.shipTo).toBe("South Plant\n2 South Rd\nTulsa, OK 74101");
@@ -2661,25 +2725,25 @@ const flipped = (n: number) => (n === 0 ? 0 : -n);
 
 describe("createCredit", () => {
   it("derives a credit from a finalized invoice with the sign flipped", async () => {
-    const { invoice } = await finalizedFixture(); // default op amount = 144 × 6.51 = 937.44
+    const { invoice } = await finalizedFixture(); // default op amount = 168 × 5.69 = 955.92
     const credit = await asSystem(() => createCredit(invoice.id));
     expect(credit.kind).toBe("CREDIT");
     expect(credit.status).toBe("DRAFT");
     expect(credit.sourceInvoiceId).toBe(invoice.id);
     expect(credit.creditNumber).toBe(1000);
     expect(credit.documentNumber).toBe("1000"); // the credit number, NOT the order/invoice number
-    expect(credit.total).toBe(-937.44);
-    expect(credit.subtotal).toBe(-937.44);
+    expect(credit.total).toBe(-955.92);
+    expect(credit.subtotal).toBe(-955.92);
 
     const op = credit.lines.find((l) => l.kind === "OPERATION")!;
     const part = credit.lines.find((l) => l.kind === "PART")!;
-    expect(op.amount).toBe(-937.44);        // money negates
-    expect(part.qty).toBe(144);             // quantity does NOT negate — the paper says what was billed
+    expect(op.amount).toBe(-955.92);        // money negates
+    expect(part.qty).toBe(168);             // quantity does NOT negate — the paper says what was billed
     expect(op.parentLineId).toBe(part.id);  // the OPERATION still hangs off its PART line (parents rewired)
   });
 
   it("copies the header and reuses the invoice's exact lines, only the money flipped (no drift)", async () => {
-    await setSetting("invoice_number_prefix", "7");
+    await setSetting("invoice_number_prefix", "3");
     const { invoice } = await finalizedFixture();
     const source = await asSystem(() => getInvoice(invoice.id));
     const credit = await asSystem(() => createCredit(invoice.id));
@@ -2713,7 +2777,7 @@ describe("createCredit", () => {
   });
 
   it("stamps the credit's own creation date, not the source invoice's date (Task 3/§4.3)", async () => {
-    const fixture = await pricedShippedOrder({ qty: 144, unitPrice: "6.5100", minimumCharge: "600.00" });
+    const fixture = await pricedShippedOrder({ qty: 168, unitPrice: "5.6900", minimumCharge: "500.00" });
     const thirtyDaysAgo = formatDateOnly(addDays(todayDateOnly(), -30));
     const { invoice } = await asSystem(() =>
       createInvoice({ orderId: fixture.order.id, invoiceDate: thirtyDaysAgo }));
@@ -2767,7 +2831,7 @@ describe("createCredit", () => {
     const credit = await asSystem(() => createCredit(invoice.id));
     const entry = await prisma.auditLog.findFirst({ where: { entity: "invoice", entityId: credit.id } });
     expect(entry!.action).toBe("create");
-    expect(JSON.stringify(entry!.after)).toContain("-937.44");
+    expect(JSON.stringify(entry!.after)).toContain("-955.92");
   });
 
   it("can be reduced to a partial amount and finalized without touching the order status", async () => {
@@ -2866,7 +2930,7 @@ describe("words chosen for a line (#587)", () => {
 
   // Mutation-proof: drop `wordsChosen` from `manualWrite` and the kept override reads false.
   it("a MANUAL line keeps the mark through Recalculate", async () => {
-    const { order, invoice } = await draftFixture({ qty: 144 });
+    const { order, invoice } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
       (l.kind === "OPERATION"
         ? { ...overrideAmount(l, "100.00"), description: "Age Harden", wordsChosen: true }

@@ -21,6 +21,9 @@ import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions, partOptions as partMenuOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { backlogEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/reports/backlog.ts's row types — NOT imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -55,7 +58,7 @@ const GROUP_HEADER: Record<"customer" | "part" | "month", string> = {
 };
 
 export function BacklogReport() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   const customersGate = gate(perms, "customers.view");
   const partsGate = gate(perms, "parts.view");
@@ -69,9 +72,6 @@ export function BacklogReport() {
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [parts, setParts] = useState<PartOption[]>([]);
   const [result, setResult] = useState<BacklogResult>({ groupBy: "none", rows: [], totalOrderCount: 0, totalLineCount: 0 });
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
-  // never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Codex fix 3: option-fetch failures live in their OWN state. The report load()'s setError(null)
   // on success must not erase a customer/part options failure — that would leave a silently
@@ -105,14 +105,13 @@ export function BacklogReport() {
     try {
       data = await api<BacklogResult>(`/api/reports/backlog${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setResult(data);
     setAppliedQuery(query);
     setError(null);
-    setLoaded(true);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -140,16 +139,14 @@ export function BacklogReport() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Backlog" subtitle="Basis: Received date" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -157,7 +154,6 @@ export function BacklogReport() {
   const totalQty = result.rows.reduce((s, r) => s + r.qty, 0);
   const totalWeight = result.rows.reduce((s, r) => s + r.weight, 0);
   const isDetail = result.groupBy === "none";
-  const colCount = isDetail ? 7 : 5;
   // Export is live only once a load has SUCCEEDED (appliedQuery non-null); the table shows stale data
   // while a reload is behind the current filters. See report-export-state.ts (Codex fixes 5 & 6).
   const { exportable, showingStale } = exportState(appliedQuery, query);
@@ -212,6 +208,8 @@ export function BacklogReport() {
       </section>
 
       <div className={`${CARD_FLUSH} overflow-x-auto ${showingStale ? "opacity-60" : ""}`}>
+        <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: error !== null, count: result.rows.length })}
+                      words={backlogEmptyWords({ from, to, customer: pickedLabel(customerOptions(customers), customerId), part: pickedLabel(partMenuOptions(partOptions), partId) })} className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -257,11 +255,6 @@ export function BacklogReport() {
                 <td className={`${TABLE_CELL} text-right tabular-nums`}>{formatNumber(r.weight, 2)}</td>
               </tr>
             ))}
-            {result.rows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={colCount} className="p-4 text-center text-ink-500">No matching orders</td>
-              </tr>
-            )}
           </tbody>
           {result.rows.length > 0 && (
             <tfoot>
@@ -287,6 +280,7 @@ export function BacklogReport() {
             </tfoot>
           )}
         </table>
+        </FilteredList>
       </div>
     </div>
   );

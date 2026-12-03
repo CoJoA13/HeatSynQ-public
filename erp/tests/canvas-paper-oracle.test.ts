@@ -70,8 +70,8 @@ const FULL_W = 564;
 const RIGHT = 588;
 const PAGE_HEIGHT = 792;
 const LOGO_URI = `data:image/jpeg;base64,${TINY_JPEG.toString("base64")}`;
-const BARCODE = pngDataUri(await barcodePng("91246"));
-const BARCODE_2 = pngDataUri(await barcodePng("91246-2"));
+const BARCODE = pngDataUri(await barcodePng("63508"));
+const BARCODE_2 = pngDataUri(await barcodePng("63508-2"));
 /** The cert probe's dataset B words. */
 const WORDS = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu";
 /** One 60-character word no line can break, wider than the cert's statement drawn 40 pt in (484 pt):
@@ -87,25 +87,25 @@ const W5 = "Ramp the furnace to soak temperature, hold until the whole load equa
 type Step = { instruction: string; nparams?: number };
 function travelerData(steps: Step[], over: Partial<TravelerData> = {}): TravelerData {
   return {
-    orderNumber: 91246, poNumber: "", customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"], customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
-    lines: [{ qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate", description: "Machined", eachWeight: 13.5, lineWeight: 60750 }],
-    orderQty: 4500,
-    containers: [{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }],
-    materialName: "Ductile Iron", processId: "DEMO-PL-2001",
-    inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+    orderNumber: 63508, poNumber: "", customerName: "Demo Castings Group",
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"], customerPhone: "",
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
+    lines: [{ qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket", description: "Forged", eachWeight: 12.5, lineWeight: 53750 }],
+    orderQty: 4300,
+    containers: [{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }],
+    materialName: "4140 Steel", processId: "DEMO-PL-2001",
+    inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
     revisionNumber: 1,
     steps: steps.map((s, i) => ({
       position: i + 1, codeName: "Austemper", instruction: s.instruction,
       values: Array.from({ length: s.nparams ?? 1 }, (_, k) => ({ label: k === 0 ? "Furnace Temp" : `Param ${k}`, value: "1650", unit: "°F" })),
     })),
-    sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE }],
+    sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE }],
     processName: "Austemper",
     ...over,
   };
 }
-const ordinary = (n: number): Step[] => Array.from({ length: n }, () => ({ instruction: "Pre-heat to 1100F." }));
+const ordinary = (n: number): Step[] => Array.from({ length: n }, () => ({ instruction: "Preheat to 1000F." }));
 const TALL = ["FIRSTWORD", ...Array<string>(50).fill(W5), "LASTWORD"].join(" ");
 const withTall = (n: number): Step[] => [...ordinary(3), { instruction: TALL }, ...ordinary(n)];
 /** The saveable oversized row: one step of 80 parameters (an instruction is capped at 4000 characters). */
@@ -113,13 +113,13 @@ const params80 = (): Step[] => [...ordinary(3), { instruction: "FIRSTWORD heavy 
 
 function ticket(nLines: number, nContainers: number, order: number): TicketData {
   return {
-    company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(256) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
-    soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: `${order}-1`, orderNumber: order, shipDate: "2026-07-29",
+    company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(202) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
+    soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: `${order}-1`, orderNumber: order, shipDate: "2026-07-23",
     poNumber: "PO-1", packingListNo: 1, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
     lines: Array.from({ length: nLines }, (_, i) => ({
-      qty: 1000 + i, partNumber: `PART-${i}`, partName: "Track Shoe, Vehicular", partDescription: `DESC-${i}`, pounds: 4128 + i,
+      qty: 1000 + i, partNumber: `PART-${i}`, partName: "Link Plate, Conveyor", partDescription: `DESC-${i}`, pounds: 4366 + i,
     })),
     containers: Array.from({ length: nContainers }, (_, i) => ({ typeName: `Bin${i}`, count: 3, customerContainerId: `CC-${i}`, tareEach: 42.5 })),
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
@@ -130,7 +130,7 @@ function withSerials(t: TicketData, n: number): TicketData {
   return { ...t, serials: Array.from({ length: n }, (_, i) => ({ serial: `SN-${String(i).padStart(4, "0")}`, description: `Heat lot description number ${i} for the long serial list` })) };
 }
 function longWordTicket(): TicketData {
-  const t = ticket(3, 2, 92036);
+  const t = ticket(3, 2, 58217);
   return {
     ...t,
     company: { ...t.company, liabilityText: `${WORDS} ${WORDS}` },
@@ -142,7 +142,7 @@ function longWordTicket(): TicketData {
 /** The cert probe's dataset A: 80 part lines, 60 readings, 20 serials and a freeform line. */
 function certA(): CertPdfData {
   const d = sampleCert({
-    parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 10 })),
+    parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 10 })),
     serialBlocks: [{ partNumber: "P-1000", serials: Array.from({ length: 20 }, (_, i) => ({ serial: `SN-${1000 + i}`, description: "Heat A1" })) }],
     freeform: "Shipped with the customer's own packing list, a freeform line long enough to wrap across the full content width of the page and then some more words.",
   });
@@ -168,21 +168,21 @@ function certLongReqs(): CertPdfData {
 
 function invoiceBig(n: number, sign = 1): InvoicePdfData {
   const parts = Array.from({ length: n }, (_, i) => ({
-    qty: 100 + i, partNumber: `DEMO-${9000 + i}-000`, partName: `PART NAME ${i}`, partDescription: "", eachWeight: 21, totalWeight: 21 * (100 + i),
+    qty: 100 + i, partNumber: `DEMO-${9000 + i}-000`, partName: `PART NAME ${i}`, partDescription: "", eachWeight: 19, totalWeight: 19 * (100 + i),
   }));
   const priceRows = Array.from({ length: n }, (_, i) => ({
-    description: `Austemper op ${i}`, pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: sign * 9999.99, partIndex: i,
+    description: `Austemper op ${i}`, pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: sign * 9999.99, partIndex: i,
   }));
   return sampleInvoice({
-    parts, priceRows, subtotal: sign * 9999.99 * n, total: sign * (9999.99 * n + 37.5),
-    ...(sign < 0 ? { title: "Credit", documentNumber: "1001", surchargeRows: [{ description: "EnergySur", amount: -37.5 }] } : {}),
+    parts, priceRows, subtotal: sign * 9999.99 * n, total: sign * (9999.99 * n + 38.24),
+    ...(sign < 0 ? { title: "Credit", documentNumber: "1001", surchargeRows: [{ description: "EnergyFee", amount: -38.24 }] } : {}),
   });
 }
 function invoiceCredit(): InvoicePdfData {
   return sampleInvoice({
     title: "Credit", documentNumber: "1001",
-    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: -937.44, partIndex: 0 }],
-    subtotal: -937.44, surchargeRows: [{ description: "EnergySur", amount: -37.5 }], total: -974.94,
+    priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: -955.92, partIndex: 0 }],
+    subtotal: -955.92, surchargeRows: [{ description: "EnergyFee", amount: -38.24 }], total: -994.16,
   });
 }
 function invoiceLongWord(credit = false): InvoicePdfData {
@@ -198,15 +198,15 @@ function invoiceLongWord(credit = false): InvoicePdfData {
 function invoiceGrouped(): InvoicePdfData {
   return sampleInvoice({
     priceRows: [{
-      description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: 45,
-      sourceQuoteNumber: 1006, amount: 937.44, partIndex: 0,
+      description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: 45,
+      sourceQuoteNumber: 2418, amount: 955.92, partIndex: 0,
     }],
   });
 }
 
 function openItems(n: number): StatementOpenItem[] {
   return Array.from({ length: n }, (_, i) => ({
-    documentNumber: `7 - ${93000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
+    documentNumber: `3 - ${61000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
   }));
 }
 
@@ -351,8 +351,8 @@ function classTwoA(doc: PaperDoc, label: string, layout: CanvasLayout, data: unk
   classOne("TRAVELER", "", std, [["one-page record", one], ["40 steps", travelerData(ordinary(40))], ["long-word record", longWord]], one);
   add("TRAVELER", "standard, two loads", std, travelerData(ordinary(3), {
     sheets: [
-      { loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE },
-      { loadNumber: 2, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE_2 },
+      { loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE },
+      { loadNumber: 2, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE_2 },
     ],
   }), full);
   // The oversized rows at full width, and the controls of Task 5's regression cases.
@@ -372,13 +372,13 @@ function classTwoA(doc: PaperDoc, label: string, layout: CanvasLayout, data: unk
   }
   // Class 2b: lines, quantities and inspections narrowed, paging.
   const manyLines = travelerData(ordinary(1), {
-    lines: Array.from({ length: 60 }, (_, i) => ({ qty: 100 + i, partNumber: `DEMO-PL-${2001 + i}`, partName: "U Bolt Rear Spr Plate", description: "Machined", eachWeight: 13.5, lineWeight: 1350 + i })),
+    lines: Array.from({ length: 60 }, (_, i) => ({ qty: 100 + i, partNumber: `DEMO-PL-${2001 + i}`, partName: "Pivot Arm Rear Bracket", description: "Forged", eachWeight: 12.5, lineWeight: 1350 + i })),
   });
   const manyContainers = travelerData(ordinary(1), {
-    containers: Array.from({ length: 70 }, (_, i) => ({ typeName: `Drop Pan ${i}`, count: 1, pieces: 10 + i, tareEach: 367 })),
+    containers: Array.from({ length: 70 }, (_, i) => ({ typeName: `Drop Pan ${i}`, count: 1, pieces: 10 + i, tareEach: 351 })),
   });
   const manyInspections = travelerData(ordinary(1), {
-    inspections: Array.from({ length: 70 }, (_, i) => ({ code: `Hardness ${i}`, scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" })),
+    inspections: Array.from({ length: 70 }, (_, i) => ({ code: `Hardness ${i}`, scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" })),
   });
   for (const [key, what, d] of [["lines", "60 lines", manyLines], ["quantities", "70 containers", manyContainers], ["inspections", "70 inspections", manyInspections]] as const) {
     add("TRAVELER", `standard, ${what}`, std, d, full);
@@ -394,14 +394,14 @@ for (const doc of ["SHIPPER", "MOS_SHIPPER"] as const) {
     INSETS.push(`${doc}: refuses standardTicketLayout(), so it holds no case`);
     continue;
   }
-  const one = [ticket(2, 2, 92036)];
-  const caseA = [ticket(60, 2, 92036), ticket(2, 2, 92037)];
-  const caseC = [ticket(2, 120, 92036), ticket(2, 2, 92037)];
-  const serials = [withSerials(ticket(2, 2, 92036), 80), ticket(2, 2, 92037)];
+  const one = [ticket(2, 2, 58217)];
+  const caseA = [ticket(60, 2, 58217), ticket(2, 2, 58218)];
+  const caseC = [ticket(2, 120, 58217), ticket(2, 2, 58218)];
+  const serials = [withSerials(ticket(2, 2, 58217), 80), ticket(2, 2, 58218)];
   classOne(doc, "", std, [["one-page record", one], ["60 lines", caseA], ["long-word record", [longWordTicket()]]], one);
   add(doc, "standard, 120 containers", std, caseC, full);
   add(doc, "standard, 80 serials", std, serials, full);
-  add(doc, "reordered, full width, 110 containers and 6 serials", reorderedTicket(), [withSerials(ticket(3, 110, 92036), 6), ticket(2, 2, 92037)], full);
+  add(doc, "reordered, full width, 110 containers and 6 serials", reorderedTicket(), [withSerials(ticket(3, 110, 58217), 6), ticket(2, 2, 58218)], full);
   add(doc, "standard, lines 40 pt in, 60 lines", insetBy(doc, std, "lines", 40)!.layout, caseA, breaks(doc, "lines", "standard, 60 lines"));
   add(doc, "standard, containers 40 pt in, 120 containers", insetBy(doc, std, "containers", 40)!.layout, caseC, breaks(doc, "containers", "standard, 120 containers"));
   add(doc, "standard, serials 40 pt in, 80 serials", insetBy(doc, std, "serials", 40)!.layout, serials, breaks(doc, "serials", "standard, 80 serials"));
@@ -411,7 +411,7 @@ for (const doc of ["SHIPPER", "MOS_SHIPPER"] as const) {
 // BOL
 {
   const std = standardBolLayout();
-  const pos = sampleBol({ poNumbers: Array.from({ length: 1500 }, (_, i) => `PO${10000 + i}`), orderNumbers: [91955] });
+  const pos = sampleBol({ poNumbers: Array.from({ length: 1500 }, (_, i) => `PO${10000 + i}`), orderNumbers: [40311] });
   const longWord = sampleBol({ freightDescription: `${WORDS} ${WORDS} ${WORDS}` });
   classOne("BOL", "", std, [
     ["one-page record", sampleBol()],
@@ -443,7 +443,7 @@ for (const doc of ["SHIPPER", "MOS_SHIPPER"] as const) {
   add("CERT", "standard, statement 40 pt in, one 60-character word long-word record", insetBy("CERT", std, "statement", 40)!.layout,
     sampleCert({ statement: statementWords }), flat, { discriminator: "statement" });
   add("CERT", "standard, To at x 288 w 300, a long city", reboxed(std, "to", { x: 288, w: 300 }),
-    sampleCert({ to: { ...sampleCert().to, city: "Anniston Heights Industrial Park North Extension" } }), flat);
+    sampleCert({ to: { ...sampleCert().to, city: "Exampleton Heights Industrial Park North Extension" } }), flat);
 }
 
 // INVOICE (and once more as a credit memo)

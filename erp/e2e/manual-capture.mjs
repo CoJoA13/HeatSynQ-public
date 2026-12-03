@@ -295,7 +295,7 @@ function screenName(segs) {
 // The three shapes below come from reading the components (see docs/manual/sweep.md's notes):
 //  * "Pattern A" detail pages render a bare `Loading…` with NO heading, so the <h1> IS the proof.
 //  * "Pattern B" report pages render the same <h1> in the loading branch, so the heading proves
-//    nothing — but `Export to Excel` is an inert <span> until the first successful load and only
+//    nothing — but `Export to Excel` is inert (a closed button) until the first successful load and only
 //    then becomes a real <a>, so the LINK role is the proof.
 //  * "Pattern D" pages have no spinner AND no empty state — page chrome renders synchronously and
 //    an empty table is indistinguishable from a loading one. Only the network settles them.
@@ -377,6 +377,9 @@ const EMPTY_PATTERNS = [
   /\bno [a-z ]{0,30}(yet|found|to show|match|in range)\b/i,
   /\bnothing (to (show|display)|shipped|printed)\b/i,
   /\bthere are no\b/i,
+  // A filtered list as it opens (ruling 7, WORDING.md 3.3): `No open orders.`, `No active parts.`,
+  // `No draft invoices.`, `No invoices waiting to print.`, `No orders in the backlog.` and the rest.
+  /\bno (open|active|draft|posted) [a-z ]{0,30}\.|\bno invoices waiting to print\b|\bno orders in the backlog\b|\bno aging activity\b/i,
 ];
 
 /** Loading vocabulary — while any of this is visible the screen is not ready to photograph. */

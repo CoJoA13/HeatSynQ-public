@@ -8,9 +8,9 @@ and month-end reconciliation.
 
 This is a **source-only distribution for fresh public installations**. Build from
 this checkout. The public database history starts at
-`20261120000000_public_baseline_v2` (lineage `heatsynq-public-v2`); existing private
-installations and databases installed from the earlier `heatsynq-public-v1` baseline
-cannot use it as an upgrade. Read the [installation and compatibility contract](docs/public-baseline.md).
+`20261203000000_public_baseline_v3` (lineage `heatsynq-public-v3`); existing private
+installations and databases installed from the earlier `heatsynq-public-v1` and
+`heatsynq-public-v2` baselines cannot use it as an upgrade. Read the [installation and compatibility contract](docs/public-baseline.md).
 A completed build or test run is not a shop's production acceptance decision.
 
 ## What it covers

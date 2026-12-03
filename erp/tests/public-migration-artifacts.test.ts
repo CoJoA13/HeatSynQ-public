@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import nextConfig from "../next.config";
 
 const execute = promisify(execFile);
-const baseline = "20261120000000_public_baseline_v2";
+const baseline = "20261203000000_public_baseline_v3";
 
 describe("public migration artifact deployment roots", () => {
   it("loads and verifies shipped artifacts from cwd after the loader is bundled into a server chunk", async () => {
@@ -36,7 +36,7 @@ describe("public migration artifact deployment roots", () => {
         ["--input-type=module", "-e", code, ...(directory ? [directory] : [])],
         { cwd, env: { ...process.env, DATABASE_URL: "postgresql://offline:offline@127.0.0.1:1/offline" }, timeout: 5000 });
       const result = JSON.parse((await run(root)).stdout);
-      expect(result.migrations).toEqual([{ name: baseline, sha256: "e1246256bd4b46cf95e97d81253f939fbe248fcbfcab8e3e78b5ee6e217fd715" }]);
+      expect(result.migrations).toEqual([{ name: baseline, sha256: "7aff781659b23d59b547780137fc9c978660831aac53bd135f5b41e490de255e" }]);
       expect(result.docTypes).toEqual(["BOL", "CERT", "CONTAINER_TAG", "INVOICE", "MOS_SHIPPER", "QUOTE", "SHIPPER", "STATEMENT", "TRAVELER"]);
       const otherCwd = join(root, "other-cwd");
       await mkdir(otherCwd);

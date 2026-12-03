@@ -5,17 +5,16 @@
  * contract's text blocks with today's transcriptions as their defaults (spec §8's "edited in
  * place": the template designer is the legal text's editing path).
  *
- * Text defaults are copied VERBATIM from the builder's constants, transcription quirks intact
- * ("here under", "(I) … (2)", "Comerce") — the source document wins, not the transcriber's
- * spelling instinct (the builder's own rule). The builder's small inline form glue (the
- * parenthetical notes, "RECEIVED $", "Agent or Cashier", signature-rule captions) is NOT
- * enumerated: it is the form's own furniture, rendered by the builder, not a knob.
+ * Text defaults are the standard straight bill of lading's wording, spelled as that form prints it.
+ * The builder's small inline form glue (the parenthetical notes, "RECEIVED $", "Agent or Cashier",
+ * signature-rule captions) is NOT enumerated: it is the form's own furniture, rendered by the
+ * builder, not a knob.
  */
 import { defaultConfig, type CanvasProfile, type CanvasRuledField, type TemplateConfig, type TemplateContract } from "./types";
 
 const RECEIVED_TEXT =
-  "RECEIVED, subject to individually determined rates of contracts that have been agreed upon in " +
-  "writing between the carrier and shipper. If applicable, otherwise to the rates, classifications " +
+  "RECEIVED, subject to individually determined rates or contracts that have been agreed upon in " +
+  "writing between the carrier and shipper, if applicable, otherwise to the rates, classifications " +
   "and rules that have been established by the carrier and are available to the shipper, on request;";
 
 const PROPERTY_TEXT =
@@ -26,15 +25,15 @@ const PROPERTY_TEXT =
   "place of delivery at said destination, if on its route, otherwise to deliver to another carrier " +
   "on the route to said destination. It is mutually agreed, as to each carrier of all or any of " +
   "said property over all or any portion of said route to destination, and as to each party at any " +
-  "time interested in all or any said property, that every service to be performed here under " +
+  "time interested in all or any of said property, that every service to be performed hereunder " +
   "shall be subject to all the terms and conditions of the Uniform Domestic Straight Bill of " +
-  "Lading set forth (I) in Official, Southern, Western and Illinois Freight Classification in " +
+  "Lading set forth (1) in Official, Southern, Western and Illinois Freight Classification in " +
   "effect on the date hereof, if this is a rail or a rail-water shipment, or (2) in the applicable " +
   "motor carrier classification or tariff if this is a motor carrier shipment.";
 
 const CERTIFIES_TEXT =
   "Shipper hereby certifies that he is familiar with all the terms and conditions of the said " +
-  "bill of lading, set forth in the classification of tariff which governs the transportation of " +
+  "bill of lading, set forth in the classification or tariff which governs the transportation of " +
   "this shipment, and the said terms and conditions are hereby agreed to by the shipper and " +
   "accepted for himself and his assigns.";
 
@@ -49,7 +48,7 @@ const NO_DELIVERY_TEXT =
 
 const IMPRINT_TEXT =
   "†Shipper's imprint in lieu of stamps, not a part of Bill of Lading approved by the Interstate " +
-  "Comerce Commission.";
+  "Commerce Commission.";
 
 const WATER_NOTE =
   "* If the shipment moves between two ports by a carrier by water, the law requires that the " +
@@ -69,7 +68,7 @@ const LIABILITY_NOTE =
 
 const FIBRE_NOTE =
   "†The fibre boxes used for this shipment conform to the specifications set forth in the box " +
-  "marker's certificate thereon, and all other requirements of the Consolidated Freight " +
+  "maker's certificate thereon, and all other requirements of the Consolidated Freight " +
   "Classification.";
 
 /** One form-rule line of the header's right slot under the Standard (labeledRule: the 8 pt value over

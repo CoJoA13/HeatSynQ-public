@@ -79,7 +79,7 @@ const invoice: InvoicePdfData = {
 const quote: QuotePdfData = {
   company, quoteNumber: 2418, effectiveDate: "2026-06-23", expiryDate: "2026-07-03", termsName: "30 days",
   rfqNumber: "48213", attn: "", customerPhone: "", billTo: ["Demo Harvester Supply"],
-  introText: "We are pleased to provide you with the following quotation:",
+  introText: "Here is our quotation for the work described below:",
   lines: [{
     quotedQty: first.qty, quotedUnlimited: false, partNumber: "BRACKET-A", partName: "Bracket", partDescription: "",
     eachWeight: first.eachWeight, totalLbs: first.weight, surcharges: [], material: "",

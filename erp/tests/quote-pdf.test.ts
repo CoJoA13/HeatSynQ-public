@@ -141,7 +141,7 @@ function sampleData(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
     attn: "Jordan Example",
     customerPhone: "312.555.0102",
     billTo: ["Example Purchasing Department", "Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
-    introText: "We are pleased to provide you with the following quotation:",
+    introText: "Here is our quotation for the work described below:",
     lines: [{
       quotedQty: 80, quotedUnlimited: false,
       partNumber: "DEMO-Q-100", partName: "Sample bracket",
@@ -323,7 +323,7 @@ describe("buildQuoteDefinition", () => {
     expect(text).toContain("Demo Harvester Supply");
     expect(text).toContain("700 Demo Drive");
     expect(text).toContain("Quoteville, ZZ 00412");
-    expect(text).toContain("We are pleased to provide you with the following quotation:");
+    expect(text).toContain("Here is our quotation for the work described below:");
   });
 
   it("prints the line grid and the price section in 5A vocabulary with engine amounts", () => {
@@ -455,7 +455,7 @@ describe("readQuotePdfData", () => {
     expect(data.attn).toBe("Jordan Example");
     expect(data.customerPhone).toBe("312.555.0102");
     expect(data.billTo).toEqual([customer.name, "700 Demo Drive", "Quoteville, ZZ 00412"]);
-    expect(data.introText).toBe("We are pleased to provide you with the following quotation:");
+    expect(data.introText).toBe("Here is our quotation for the work described below:");
     expect(data.signer).toEqual({ name: "Morgan Example", title: "Sales Manager" });
     const [line] = data.lines;
     expect(line.partNumber).toBe("DEMO-Q-100");

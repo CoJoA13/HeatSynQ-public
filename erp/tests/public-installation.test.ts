@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { PrismaClient } from "../prisma/generated/prisma/client";
 import { bootstrapPublicDatabase, validateBootstrapUrl } from "../scripts/lib/public-bootstrap";
-import { PUBLIC_COMMAND_REFUSAL, PUBLIC_V1_REFUSAL, assertPublicInstallation, publicCommandRefusalLine } from "../scripts/lib/public-installation";
+import { PUBLIC_COMMAND_REFUSAL, PUBLIC_V1_REFUSAL, PUBLIC_V2_REFUSAL, assertPublicInstallation, publicCommandRefusalLine } from "../scripts/lib/public-installation";
 import { loadPublicBaselineTemplates, loadPublicMigrations } from "../scripts/lib/public-migrations";
 import { withBootstrapDatabase as withDatabase } from "./helpers/bootstrap-database";
 import type { BootstrapCommand } from "./helpers/bootstrap-process";
 
-const baseline = { name: "20261120000000_public_baseline_v2", sha256: "e1246256bd4b46cf95e97d81253f939fbe248fcbfcab8e3e78b5ee6e217fd715" };
-const additive = { name: "20261121000000_additive", sha256: "a".repeat(64) };
-const later = { name: "20261122000000_later", sha256: "b".repeat(64) };
+const baseline = { name: "20261203000000_public_baseline_v3", sha256: "7aff781659b23d59b547780137fc9c978660831aac53bd135f5b41e490de255e" };
+const additive = { name: "20261204000000_additive", sha256: "a".repeat(64) };
+const later = { name: "20261205000000_later", sha256: "b".repeat(64) };
 const GENERIC_REFUSAL = "Public installation admission refused: baseline completion or migration history is unsupported. Keep services stopped and inspect the installation.";
 const expected = [baseline];
 async function migrate(url: string, exec: BootstrapCommand) {
@@ -58,11 +58,15 @@ describe("public migration manifest", () => {
 });
 
 describe("public command refusal line", () => {
-  it("prints the v1 sentence only for that exact message, and the general line for everything else", () => {
+  it("prints an earlier lineage's sentence only for that exact message, and the general line for everything else", () => {
+    expect(PUBLIC_V1_REFUSAL).toBe("This database was installed from the heatsynq-public-v1 baseline, and there is no upgrade path to heatsynq-public-v3. Install into an empty database.");
+    expect(PUBLIC_V2_REFUSAL).toBe("This database was installed from the heatsynq-public-v2 baseline, and there is no upgrade path to heatsynq-public-v3. Install into an empty database.");
     expect(publicCommandRefusalLine(new Error(PUBLIC_V1_REFUSAL))).toBe(PUBLIC_V1_REFUSAL);
+    expect(publicCommandRefusalLine(new Error(PUBLIC_V2_REFUSAL))).toBe(PUBLIC_V2_REFUSAL);
     expect(PUBLIC_COMMAND_REFUSAL).toBe("Public command refused or failed. Keep services stopped and inspect installation history and completion.");
     for (const error of [new Error(GENERIC_REFUSAL), new Error(PUBLIC_V1_REFUSAL + " postgresql://user:secret@host/db"),
-      new Error("connect ECONNREFUSED /srv/private/path"), PUBLIC_V1_REFUSAL, undefined, { message: PUBLIC_V1_REFUSAL }]) {
+      new Error(PUBLIC_V2_REFUSAL + " /srv/private/path"), new Error("connect ECONNREFUSED /srv/private/path"),
+      PUBLIC_V1_REFUSAL, PUBLIC_V2_REFUSAL, undefined, { message: PUBLIC_V1_REFUSAL }, { message: PUBLIC_V2_REFUSAL }]) {
       expect(publicCommandRefusalLine(error)).toBe(PUBLIC_COMMAND_REFUSAL);
     }
   });
@@ -77,9 +81,9 @@ describe("public installation lifecycle", () => {
       expect(before.flatMap(t => t.versions)).toHaveLength(9);
       expect(before.map(t => t.docType).sort()).toEqual(["BOL", "CERT", "CONTAINER_TAG", "INVOICE", "MOS_SHIPPER", "QUOTE", "SHIPPER", "STATEMENT", "TRAVELER"]);
       expect(await snapshot(db)).toEqual(before);
-      expect(await marker(db)).toEqual([{ id: "singleton", lineage: "heatsynq-public-v2",
+      expect(await marker(db)).toEqual([{ id: "singleton", lineage: "heatsynq-public-v3",
         baselineMigration: baseline.name, completedAt: expect.any(Date) }]);
-      expect(await db.publicInstallation.findUnique({ where: { id: "singleton" } })).toMatchObject({ lineage: "heatsynq-public-v2" });
+      expect(await db.publicInstallation.findUnique({ where: { id: "singleton" } })).toMatchObject({ lineage: "heatsynq-public-v3" });
       for (const t of before) {
         const config = t.versions[0].config as { textBlocks: Record<string, string> };
         if (t.docType === "CERT") expect(config.textBlocks.cert_statement).toBe("");
@@ -202,12 +206,12 @@ describe("public installation lifecycle", () => {
     });
   });
 
-  // No v1 SQL ships, so the v1 marker is written over a v2 install here.
-  it("refuses a heatsynq-public-v1 marker in a sentence of its own, and any other lineage as before", async ctx => {
+  // No earlier baseline's SQL ships, so each earlier marker is written over a v3 install here.
+  it("refuses a heatsynq-public-v1 or -v2 marker in a sentence of its own, and any other lineage as before", async ctx => {
     await withDatabase(ctx, async (db, url, exec) => {
       await bootstrapPublicDatabase(db, () => migrate(url, exec), expected);
       await db.$executeRawUnsafe('ALTER TABLE public."PublicInstallation" DROP CONSTRAINT "PublicInstallation_lineage_check"');
-      for (const [lineage, sentence] of [["heatsynq-public-v1", PUBLIC_V1_REFUSAL], ["other-lineage", GENERIC_REFUSAL]]) {
+      for (const [lineage, sentence] of [["heatsynq-public-v1", PUBLIC_V1_REFUSAL], ["heatsynq-public-v2", PUBLIC_V2_REFUSAL], ["other-lineage", GENERIC_REFUSAL]]) {
         await db.$executeRaw`UPDATE public."PublicInstallation" SET lineage = ${lineage}`;
         const before = await snapshot(db);
         const markerBefore = await marker(db);

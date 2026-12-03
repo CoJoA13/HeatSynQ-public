@@ -3,10 +3,10 @@ import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 export type ExpectedMigration = { name: string; sha256: string };
-export const PUBLIC_BASELINE = "20261120000000_public_baseline_v2";
-export const PUBLIC_LINEAGE = "heatsynq-public-v2";
-export const PUBLIC_BASELINE_SHA256 = "e1246256bd4b46cf95e97d81253f939fbe248fcbfcab8e3e78b5ee6e217fd715";
-const TEMPLATE_SHA256 = "be61662f0cdd2896e33def4815a6507810c1d7d08bfe3015392b545fa80350a2";
+export const PUBLIC_BASELINE = "20261203000000_public_baseline_v3";
+export const PUBLIC_LINEAGE = "heatsynq-public-v3";
+export const PUBLIC_BASELINE_SHA256 = "7aff781659b23d59b547780137fc9c978660831aac53bd135f5b41e490de255e";
+const TEMPLATE_SHA256 = "28b278650cf002396e03874e6a821fdd8edfe8e1396aaefe47a40194294f419a";
 // Bundled modules move; shipped artifacts remain under the documented application cwd.
 // The /*turbopackIgnore: true*/ is load-bearing (#334): without it the tracer copies all of prisma/ (seeds,
 // schema, generated client) into the standalone build; next.config.ts's outputFileTracingIncludes names the files read.

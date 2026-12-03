@@ -47,7 +47,7 @@ function sampleData(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
     attn: "Jordan Example",
     customerPhone: "312.555.0102",
     billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
-    introText: "We are pleased to provide you with the following quotation:",
+    introText: "Here is our quotation for the work described below:",
     lines: [{
       quotedQty: 80, quotedUnlimited: false,
       partNumber: "DEMO-Q-100", partName: "Sample bracket",
@@ -206,10 +206,10 @@ describe("buildQuoteDefinition — config-driven over the quote data", () => {
     const j = c.sections.findIndex((s) => s.key === "header");
     [c.sections[i], c.sections[j]] = [c.sections[j], c.sections[i]];
     const text = textOf(buildQuoteDefinition(sampleData(), checked(c)));
-    expect(text.indexOf("We are pleased")).toBeLessThan(text.indexOf("Quotation Number:"));
+    expect(text.indexOf("Here is our quotation")).toBeLessThan(text.indexOf("Quotation Number:"));
     // …the default order is the header first.
     const dflt = textOf(buildQuoteDefinition(sampleData()));
-    expect(dflt.indexOf("Quotation Number:")).toBeLessThan(dflt.indexOf("We are pleased"));
+    expect(dflt.indexOf("Quotation Number:")).toBeLessThan(dflt.indexOf("Here is our quotation"));
   });
 });
 
@@ -390,7 +390,7 @@ describe("buildQuoteDefinition — the §5.6 belt, both halves", () => {
     const c = cfg();
     c.sections = c.sections.filter((s) => s.key !== "intro");
     const text = textOf(buildQuoteDefinition(sampleData(), c));
-    expect(text).toContain("We are pleased to provide you with the following quotation:");
+    expect(text).toContain("Here is our quotation for the work described below:");
   });
 
   it("a raw config OMITTING a field entry inside a present section still renders it", () => {
@@ -611,7 +611,7 @@ describe("printQuote — resolution stamps the QUOTE version", () => {
     expect(text).toContain("CONFIG-INTRO-MARKER");
     expect(text).toContain("CONFIG-LIABILITY-MARKER");
     // The retired Setting no longer reaches paper: the seeded default intro is gone from this print.
-    expect(text).not.toContain("We are pleased to provide you with the following quotation:");
+    expect(text).not.toContain("Here is our quotation for the work described below:");
   });
 
   it("priceDecimals from the assigned template moves the unit price on paper (the two-money trap through the real path)", async () => {
@@ -673,7 +673,7 @@ describe("readQuotePdfData — the standing texts default to the QUOTE contract'
     await makeBillTo(customer.id);
     const quote = await quoteFor(customer);
     const data = await readQuotePdfData(prisma, quote.id);
-    expect(data.introText).toBe("We are pleased to provide you with the following quotation:");
+    expect(data.introText).toBe("Here is our quotation for the work described below:");
     expect(data.liabilityText).toBe("");
   });
 });

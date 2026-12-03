@@ -11,7 +11,7 @@
  * `STAND_IN_TEXT`.
  *
  * The public source holds no seed migration: a public install starts from the
- * heatsynq-public-v2 baseline (docs/public-baseline.md). The seed literals are therefore read from
+ * heatsynq-public-v3 baseline (docs/public-baseline.md). The seed literals are therefore read from
  * tests/fixtures/seed-literals.json, which holds, for each of the nine types, the literal the seed
  * migrations stored for an install's first Standard, with generic sample text of the same length and
  * shape in the three text blocks (both tickets' liability text and the certification statement) that held a

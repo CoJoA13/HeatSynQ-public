@@ -4,8 +4,8 @@
 
 ## Fresh public history
 
-This source distribution starts with migration `20261120000000_public_baseline_v2`
-and lineage `heatsynq-public-v2`. It contains the application schema, required
+This source distribution starts with migration `20261203000000_public_baseline_v3`
+and lineage `heatsynq-public-v3`. It contains the application schema, required
 BillingConfig/SetupState/UpdateHold defaults and one Standard document template for
 each document type, nine: TRAVELER, SHIPPER, MOS_SHIPPER, BOL, CERT, INVOICE,
 STATEMENT, QUOTE and CONTAINER_TAG. Each starts with one published **v1**, using
@@ -21,14 +21,17 @@ commands reject private or unknown history; private releases are unsupported for
 public databases and older private releases do not have these admission checks.
 There is no automatic conversion between the histories.
 
-## No upgrade from heatsynq-public-v1
+## No upgrade from heatsynq-public-v1 or heatsynq-public-v2
 
-An earlier public candidate used lineage `heatsynq-public-v1`, beginning with
-`20260915000000_public_baseline`. `heatsynq-public-v2` replaces that baseline and
-there is no upgrade path from it. Admission refuses a database whose
-`PublicInstallation` row names `heatsynq-public-v1`, with: "This database was
+Earlier public versions used lineage `heatsynq-public-v1`, beginning with
+`20260915000000_public_baseline`, and lineage `heatsynq-public-v2`, beginning with
+`20261120000000_public_baseline_v2`. `heatsynq-public-v3` replaces those baselines and
+there is no upgrade path from either. Admission refuses a database whose
+`PublicInstallation` row names one of them, with: "This database was
 installed from the heatsynq-public-v1 baseline, and there is no upgrade path to
-heatsynq-public-v2. Install into an empty database." It changes nothing in that
+heatsynq-public-v3. Install into an empty database." or "This database was
+installed from the heatsynq-public-v2 baseline, and there is no upgrade path to
+heatsynq-public-v3. Install into an empty database." It changes nothing in that
 database. Install this version into a new empty database instead.
 
 ## Completion and admission

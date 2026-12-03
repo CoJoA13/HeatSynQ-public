@@ -9,9 +9,9 @@
  *
  * A CONFIG-CONSUMER since Phase 7 Task 10 (P7 spec §5.4). The ELEVEN UDSBL legal form constants
  * that used to live in this file are the `BOL` contract's TEXT BLOCKS now
- * (src/lib/template-contracts/bol.ts, defaults transcribed verbatim, quirks intact — "here
- * under", "(I) … (2)", "Comerce"): spec §8's "edited in place" — the template designer is the
- * legal text's editing path, and the builder renders `config.textBlocks`, never a literal of its
+ * (src/lib/template-contracts/bol.ts, the standard form's wording as its defaults): spec §8's
+ * "edited in place" — the template designer is the legal text's editing path, and the builder
+ * renders `config.textBlocks`, never a literal of its
  * own. At that conversion the default config reproduced the paper exactly (the golden gate,
  * tests/bol.test.ts, which it left untouched).
  *

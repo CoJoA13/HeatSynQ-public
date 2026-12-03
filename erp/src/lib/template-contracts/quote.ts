@@ -33,7 +33,7 @@ import { NET_WEIGHT } from "../weight-terms";
  * match. The liability block SHIPS EMPTY — the owner keys the shop's limited-liability wording,
  * and the builder omits the strip entirely when the text is "".
  */
-const QUOTE_INTRO_TEXT_DEFAULT = "We are pleased to provide you with the following quotation:";
+const QUOTE_INTRO_TEXT_DEFAULT = "Here is our quotation for the work described below:";
 const QUOTE_LIABILITY_TEXT_DEFAULT = "";
 
 /** The quote canvas's floors (design 2026-11-12 §4.1), measured by tests/quote-canvas-floors.test.ts

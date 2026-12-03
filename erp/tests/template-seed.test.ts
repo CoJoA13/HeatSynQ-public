@@ -7,12 +7,12 @@ import { runWithContext } from "@/server/context";
 import { auditedUpdate, readAudit, redact } from "@/server/audit";
 import { TEMPLATE_DOC_TYPES, defaultConfigFor, type TemplateDocTypeString } from "@/lib/template-contracts/index";
 
-const SQL = readFileSync(join(process.cwd(), "prisma/migrations/20261120000000_public_baseline_v2/migration.sql"), "utf8");
+const SQL = readFileSync(join(process.cwd(), "prisma/migrations/20261203000000_public_baseline_v3/migration.sql"), "utf8");
 const frozen = JSON.parse(readFileSync(join(process.cwd(), "prisma/public-baseline-templates.json"), "utf8")) as Array<{ docType: TemplateDocTypeString; config: unknown }>;
 
 describe("public baseline template literals", () => {
   it("keeps the frozen baseline checksum and clean literals for all nine document types", () => {
-    expect(createHash("sha256").update(SQL).digest("hex")).toBe("e1246256bd4b46cf95e97d81253f939fbe248fcbfcab8e3e78b5ee6e217fd715");
+    expect(createHash("sha256").update(SQL).digest("hex")).toBe("7aff781659b23d59b547780137fc9c978660831aac53bd135f5b41e490de255e");
     const rows = [...SQL.matchAll(/INSERT INTO "DocumentTemplateVersion"[^\n]+? '((?:[^']|'')*)'::jsonb/g)];
     expect(rows).toHaveLength(9);
     for (const docType of TEMPLATE_DOC_TYPES) {
@@ -23,7 +23,7 @@ describe("public baseline template literals", () => {
       expect(config).toEqual(defaultConfigFor(docType));
       expect(line![0]).toContain("1, 'PUBLISHED'");
     }
-    // The lineage names v2; no template version past v1 may.
+    // No template version past v1 is in the baseline.
     expect(SQL).not.toMatch(/standard-[a-z-]+-v2/);
   });
   it("preserves the installation marker and migration history through test cleanup", async () => {

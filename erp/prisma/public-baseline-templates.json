@@ -1117,17 +1117,17 @@
         "smallSize": 5.5
       },
       "textBlocks": {
-        "bol_received_text": "RECEIVED, subject to individually determined rates of contracts that have been agreed upon in writing between the carrier and shipper. If applicable, otherwise to the rates, classifications and rules that have been established by the carrier and are available to the shipper, on request;",
-        "bol_property_text": "the property described below, in apparent good order, except as noted (contents and condition of contents of packages unknown), marked, consigned, and destined as indicated below, which said carrier (the word carrier being understood throughout the contract as meaning any person or corporation in possession of the property under the contract), agree to carry to its usual place of delivery at said destination, if on its route, otherwise to deliver to another carrier on the route to said destination. It is mutually agreed, as to each carrier of all or any of said property over all or any portion of said route to destination, and as to each party at any time interested in all or any said property, that every service to be performed here under shall be subject to all the terms and conditions of the Uniform Domestic Straight Bill of Lading set forth (I) in Official, Southern, Western and Illinois Freight Classification in effect on the date hereof, if this is a rail or a rail-water shipment, or (2) in the applicable motor carrier classification or tariff if this is a motor carrier shipment.",
-        "bol_certifies_text": "Shipper hereby certifies that he is familiar with all the terms and conditions of the said bill of lading, set forth in the classification of tariff which governs the transportation of this shipment, and the said terms and conditions are hereby agreed to by the shipper and accepted for himself and his assigns.",
+        "bol_received_text": "RECEIVED, subject to individually determined rates or contracts that have been agreed upon in writing between the carrier and shipper, if applicable, otherwise to the rates, classifications and rules that have been established by the carrier and are available to the shipper, on request;",
+        "bol_property_text": "the property described below, in apparent good order, except as noted (contents and condition of contents of packages unknown), marked, consigned, and destined as indicated below, which said carrier (the word carrier being understood throughout the contract as meaning any person or corporation in possession of the property under the contract), agree to carry to its usual place of delivery at said destination, if on its route, otherwise to deliver to another carrier on the route to said destination. It is mutually agreed, as to each carrier of all or any of said property over all or any portion of said route to destination, and as to each party at any time interested in all or any of said property, that every service to be performed hereunder shall be subject to all the terms and conditions of the Uniform Domestic Straight Bill of Lading set forth (1) in Official, Southern, Western and Illinois Freight Classification in effect on the date hereof, if this is a rail or a rail-water shipment, or (2) in the applicable motor carrier classification or tariff if this is a motor carrier shipment.",
+        "bol_certifies_text": "Shipper hereby certifies that he is familiar with all the terms and conditions of the said bill of lading, set forth in the classification or tariff which governs the transportation of this shipment, and the said terms and conditions are hereby agreed to by the shipper and accepted for himself and his assigns.",
         "bol_section_7_text": "Subject to Section 7 of Conditions of applicable bill of lading, if this shipment is to be delivered to the consignee without recourse on the consignor, the consignor shall sign the following statement.",
         "bol_no_delivery_text": "The carrier shall not make delivery of this shipment without payment of freight and all other lawful charges.",
-        "bol_imprint_text": "†Shipper's imprint in lieu of stamps, not a part of Bill of Lading approved by the Interstate Comerce Commission.",
+        "bol_imprint_text": "†Shipper's imprint in lieu of stamps, not a part of Bill of Lading approved by the Interstate Commerce Commission.",
         "bol_water_note": "* If the shipment moves between two ports by a carrier by water, the law requires that the bill of lading state whether it is carrier's or shipper's weight.",
         "bol_value_note": "NOTE - Where the rate is dependent on value, shippers are required to state specifically in writing the agreed or declared value of the property.",
         "bol_declared_value_text": "The agreed or declared value of the property is hereby specifically stated by the shipper to be not exceeding",
         "bol_liability_note": "Liability Limitation for loss or damage on this shipment may be applicable. See 49 U.S.C. § 14706(c)(1)(A) and (B).",
-        "bol_fibre_note": "†The fibre boxes used for this shipment conform to the specifications set forth in the box marker's certificate thereon, and all other requirements of the Consolidated Freight Classification."
+        "bol_fibre_note": "†The fibre boxes used for this shipment conform to the specifications set forth in the box maker's certificate thereon, and all other requirements of the Consolidated Freight Classification."
       },
       "logo": null,
       "pageFooter": false,
@@ -2093,7 +2093,7 @@
         "smallSize": 6.5
       },
       "textBlocks": {
-        "quote_intro_text": "We are pleased to provide you with the following quotation:",
+        "quote_intro_text": "Here is our quotation for the work described below:",
         "quote_liability_text": ""
       },
       "logo": null,

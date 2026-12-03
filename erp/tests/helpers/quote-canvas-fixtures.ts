@@ -98,7 +98,7 @@ export function sampleQuote(overrides: Partial<QuotePdfData> = {}): QuotePdfData
     attn: "Jordan Example",
     customerPhone: "312.555.0102",
     billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
-    introText: "We are pleased to provide you with the following quotation:",
+    introText: "Here is our quotation for the work described below:",
     lines: [{
       quotedQty: 80, quotedUnlimited: false,
       partNumber: "DEMO-Q-100", partName: "Sample bracket",

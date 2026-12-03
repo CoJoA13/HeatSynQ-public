@@ -5,7 +5,7 @@ import { prisma } from "./helpers/db";
  * #718 (review plan P9): the lookup indexes the code's `where` shapes need and the trigram indexes
  * behind global and board search. The indexes are read from `pg_indexes` on the test database (the
  * `tests/process-schema.test.ts` shape), so a dropped or retyped index reds here. The public tree
- * starts from the heatsynq-public-v2 baseline, which already holds them, so the migration's own
+ * starts from the heatsynq-public-v3 baseline, which already holds them, so the migration's own
  * backfill of a role permission is not tested here: a public install has nothing to backfill.
  */
 

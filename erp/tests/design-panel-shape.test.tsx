@@ -1666,7 +1666,7 @@ describe("the quote's blocks on the stage", () => {
   const count = (html: string, needle: string) => html.split(needle).length - 1;
   const withItem = (layout: CanvasLayout, next: CanvasItem) => layoutOf(layout.items.map((i) => (i.id === next.id ? next : i)));
   /** The Standard's two wordings, typed, so a case can show the list blocks never draw them. */
-  const WORDING = { quote_intro_text: "We are pleased to quote", quote_liability_text: "Our liability is limited" };
+  const WORDING = { quote_intro_text: "Here is our quotation", quote_liability_text: "Our liability is limited" };
 
   it("draws each rows block's visible rows in contract order over the hatch with no header strip, a value-only row by its contract name, muted", () => {
     // Red when the rows fallback's muted class is removed in CanvasStage.tsx: every value-only row then

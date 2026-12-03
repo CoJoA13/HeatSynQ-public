@@ -317,7 +317,7 @@ const quoteLine = (i: number, price: QuotePdfData["lines"][number]["prices"][num
 const QUOTE: QuotePdfData = {
   company: { name: COMPANY.name, address: ADDRESS, phone: COMPANY.phone }, quoteNumber: 4001, effectiveDate: "2026-10-11",
   expiryDate: "2026-11-10", termsName: "Net 30", rfqNumber: "RFQ 12", attn: "Jordan Example", customerPhone: "202 555 0102",
-  billTo: [CUSTOMER.name, CUSTOMER.street, "Exampleton, ZZ 00122"], introText: "We are pleased to provide you with the following quotation:",
+  billTo: [CUSTOMER.name, CUSTOMER.street, "Exampleton, ZZ 00122"], introText: "Here is our quotation for the work described below:",
   lines: [
     quoteLine(0, {
       stepName: "Austemper", notes: "", setupCharge: null, unitPrice: 0.36, minimumCharge: 100,

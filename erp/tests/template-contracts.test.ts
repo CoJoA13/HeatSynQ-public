@@ -867,7 +867,7 @@ describe("the bill-of-lading contract", () => {
     ]);
   });
 
-  it("carries the eleven UDSBL legal constants as text blocks, transcription quirks intact", () => {
+  it("carries the eleven UDSBL legal constants as text blocks, in the standard form's wording", () => {
     expect(BOL_CONTRACT.textBlocks.map((t) => t.key)).toEqual([
       "bol_received_text", "bol_property_text", "bol_certifies_text", "bol_section_7_text",
       "bol_no_delivery_text", "bol_imprint_text", "bol_water_note", "bol_value_note",
@@ -875,9 +875,12 @@ describe("the bill-of-lading contract", () => {
     ]);
     const texts = BOL_DEFAULT_CONFIG.textBlocks;
     expect(texts.bol_received_text.startsWith("RECEIVED, subject to individually determined")).toBe(true);
-    expect(texts.bol_property_text).toContain("here under");   // the sample's own spacing, preserved
-    expect(texts.bol_property_text).toContain("(I) in Official, Southern, Western");
-    expect(texts.bol_imprint_text).toContain("Comerce");        // the sample's own typo, preserved
+    expect(texts.bol_received_text).toContain("rates or contracts that have been agreed upon in writing between the carrier and shipper, if applicable,");
+    expect(texts.bol_property_text).toContain("all or any of said property, that every service to be performed hereunder");
+    expect(texts.bol_property_text).toContain("(1) in Official, Southern, Western");
+    expect(texts.bol_certifies_text).toContain("classification or tariff");
+    expect(texts.bol_imprint_text).toContain("Interstate Commerce Commission");
+    expect(texts.bol_fibre_note).toContain("box maker's certificate");
     expect(texts.bol_liability_note).toContain("49 U.S.C.");
     expect(texts.bol_fibre_note.startsWith("†The fibre boxes")).toBe(true);
     expect(texts.bol_water_note).toContain("carrier's or shipper's weight");
@@ -1242,7 +1245,7 @@ describe("the quote contract", () => {
       "quote_intro_text", "quote_liability_text",
     ]);
     expect(QUOTE_DEFAULT_CONFIG.textBlocks.quote_intro_text).toBe(
-      "We are pleased to provide you with the following quotation:",
+      "Here is our quotation for the work described below:",
     );
     // The liability block SHIPS EMPTY (the owner keys the shop's wording) — an empty default is
     // today's paper: the builder omits the strip entirely when the text is "".

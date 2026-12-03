@@ -10,15 +10,24 @@ type HistoryRow = {
 };
 const REFUSAL = "Public installation admission refused: baseline completion or migration history is unsupported. Keep services stopped and inspect the installation.";
 const refuse = (): never => { throw new Error(REFUSAL); };
-/** The first public lineage. heatsynq-public-v2 replaced its baseline, and nothing upgrades a v1 install. */
+/** The earlier public lineages. Each later lineage replaced the baseline, and nothing upgrades an
+ *  install of an earlier one. */
 export const PUBLIC_V1_LINEAGE = "heatsynq-public-v1";
-export const PUBLIC_V1_REFUSAL = "This database was installed from the heatsynq-public-v1 baseline, and there is no upgrade path to heatsynq-public-v2. Install into an empty database.";
+export const PUBLIC_V2_LINEAGE = "heatsynq-public-v2";
+export const PUBLIC_V1_REFUSAL = "This database was installed from the heatsynq-public-v1 baseline, and there is no upgrade path to heatsynq-public-v3. Install into an empty database.";
+export const PUBLIC_V2_REFUSAL = "This database was installed from the heatsynq-public-v2 baseline, and there is no upgrade path to heatsynq-public-v3. Install into an empty database.";
+const RETIRED_LINEAGE_REFUSALS: ReadonlyMap<string, string> = new Map([
+  [PUBLIC_V1_LINEAGE, PUBLIC_V1_REFUSAL],
+  [PUBLIC_V2_LINEAGE, PUBLIC_V2_REFUSAL],
+]);
 export const PUBLIC_COMMAND_REFUSAL = "Public command refused or failed. Keep services stopped and inspect installation history and completion.";
 
-/** The one line a public command prints when it fails. Only the fixed v1 sentence, matched exactly,
- *  is shown as raised; any other message may hold a path or a row, and gets the general line. */
+/** The one line a public command prints when it fails. Only an earlier lineage's fixed sentence,
+ *  matched exactly, is shown as raised; any other message may hold a path or a row, and gets the
+ *  general line. */
 export function publicCommandRefusalLine(error: unknown): string {
-  return error instanceof Error && error.message === PUBLIC_V1_REFUSAL ? PUBLIC_V1_REFUSAL : PUBLIC_COMMAND_REFUSAL;
+  const shown = error instanceof Error ? [...RETIRED_LINEAGE_REFUSALS.values()].find(sentence => sentence === error.message) : undefined;
+  return shown ?? PUBLIC_COMMAND_REFUSAL;
 }
 
 function checkHistory(rows: HistoryRow[], expected: ExpectedMigration[], options: AdmissionOptions): void {
@@ -55,7 +64,7 @@ export async function assertPublicMigrationHistory(db: RawDb, manifest: Expected
 export async function assertPublicInstallation(db: RawDb, manifest: ExpectedMigration[], options: AdmissionOptions = {}): Promise<void> {
   const expected = validateExpectedMigrations(manifest);
   // Decided inside the read and thrown after it, since the catch turns every other failure into REFUSAL.
-  let installedFromV1 = false;
+  let retiredRefusal: string | undefined;
   try {
     const [state] = await db.$queryRaw<{
       schema: string | null; history: HistoryRow[];
@@ -68,10 +77,11 @@ export async function assertPublicInstallation(db: RawDb, manifest: ExpectedMigr
             (logs IS NOT NULL AND logs <> '') AS has_logs FROM public._prisma_migrations
         ) h), '[]'::jsonb) AS history`;
     if (state?.schema !== "public") refuse();
-    // A v1 install keeps its marker, whose lineage CHECK allows no other value. It is refused in a
-    // sentence of its own, without its history being judged; admission writes nothing either way.
-    installedFromV1 = state.markers.some(m => m?.lineage === PUBLIC_V1_LINEAGE);
-    if (!installedFromV1) {
+    // An install of an earlier lineage keeps its marker, whose lineage CHECK allows no other value.
+    // It is refused in a sentence of its own, without its history being judged; admission writes
+    // nothing either way.
+    retiredRefusal = state.markers.map(m => RETIRED_LINEAGE_REFUSALS.get(m?.lineage)).find(Boolean);
+    if (retiredRefusal === undefined) {
       if (state.markers.length !== 1) refuse();
       const marker = state.markers[0];
       if (marker.id !== "singleton" || marker.lineage !== PUBLIC_LINEAGE
@@ -79,5 +89,5 @@ export async function assertPublicInstallation(db: RawDb, manifest: ExpectedMigr
       checkHistory(state.history, expected, options);
     }
   } catch { refuse(); }
-  if (installedFromV1) throw new Error(PUBLIC_V1_REFUSAL);
+  if (retiredRefusal !== undefined) throw new Error(retiredRefusal);
 }

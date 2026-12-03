@@ -143,7 +143,7 @@ const quote: QuotePdfData = {
   company: { name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100" },
   quoteNumber: 2418, effectiveDate: "2018-06-23", expiryDate: "2018-07-03", termsName: "Net 30", rfqNumber: "48213",
   attn: "Jordan Example", customerPhone: "312.555.0102", billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
-  introText: "We are pleased to provide you with the following quotation:",
+  introText: "Here is our quotation for the work described below:",
   lines: [{
     quotedQty: 80, quotedUnlimited: false, partNumber: "DEMO-Q-100", partName: "Sample bracket",
     partDescription: "Bracket, welded", eachWeight: 12, totalLbs: 960, surcharges: [], material: "1018 Steel",

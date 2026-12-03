@@ -16,7 +16,7 @@ const GL = { glAccountId: "gl1", glAccountName: "4010" };
 function row(over: Partial<PriceRowInput> = {}): PriceRowInput {
   return {
     processStepCodeId: "sc1", stepCode: "AUST", stepName: "Austemper", position: 1,
-    setupCharge: null, unitPrice: 6.51, minimumCharge: 600, pricePer: "EACH", breaks: [],
+    setupCharge: null, unitPrice: 5.69, minimumCharge: 500, pricePer: "EACH", breaks: [],
     ...GL, ...over,
   };
 }
@@ -25,37 +25,37 @@ function input(over: Partial<PricingInput> = {}): PricingInput {
   return {
     lines: [{
       orderLineId: "ol1", position: 1,
-      partNumber: "DEMO-9001-000", partName: "EQUALIZER-RR SUSP", partDescription: "",
-      eachWeight: 21, shippedQty: 144, shippedWeight: 3024, prices: [row()],
+      partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "",
+      eachWeight: 19, shippedQty: 168, shippedWeight: 3192, prices: [row()],
     }],
     surcharges: [], charges: [], freight: null, cert: null, tax: null,
     ...over,
   };
 }
 
-describe("pricing — the sample invoice", () => {
-  it("reproduces docs/samples/Invoice Sample.pdf exactly", () => {
+describe("pricing — the fixture invoice", () => {
+  it("reproduces the fixture invoice's figures exactly", () => {
     const result = priceOrder(input({
       surcharges: [{
-        surchargeId: "s1", name: "EnergySur", kind: "PERCENT", rate: 0.04,
+        surchargeId: "s1", name: "EnergyFee", kind: "PERCENT", rate: 0.04,
         amount: null, minimumAmount: null, scope: "ALL", stepCodeIds: [], position: 1,
         glAccountId: "gl2", glAccountName: "4200",
       }],
     }));
     const operation = result.lines.find((l) => l.kind === "OPERATION")!;
-    expect(operation.amount).toBe(937.44);          // 144 × 6.51, above the 600 minimum
+    expect(operation.amount).toBe(955.92);          // 168 × 5.69, above the 500 minimum
     expect(operation.minimumApplied).toBe(false);
     const surcharge = result.lines.find((l) => l.kind === "SURCHARGE")!;
-    expect(surcharge.amount).toBe(37.5);            // 4% of 937.44 = 37.4976, half-up
-    expect(result.subtotal).toBe(937.44);
-    expect(result.total).toBe(974.94);
+    expect(surcharge.amount).toBe(38.24);           // 4% of 955.92 = 38.2368, half-up
+    expect(result.subtotal).toBe(955.92);
+    expect(result.total).toBe(994.16);
   });
 
   it("emits a PART line carrying quantities and no money", () => {
     const part = priceOrder(input()).lines.find((l) => l.kind === "PART")!;
-    expect(part.qty).toBe(144);
-    expect(part.weight).toBe(3024);
-    expect(part.eachWeight).toBe(21);
+    expect(part.qty).toBe(168);
+    expect(part.weight).toBe(3192);
+    expect(part.eachWeight).toBe(19);
     expect(part.amount).toBe(0);
     expect(part.parentKey).toBeNull();
   });
@@ -70,11 +70,11 @@ describe("pricing — the sample invoice", () => {
 
 describe("pricing — price-per bases", () => {
   const bases: [PriceRowInput["pricePer"], number][] = [
-    ["EACH", 937.44],       // 144 × 6.51
-    ["PER_100", 9.37],      // 144/100 × 6.51 = 9.3744 → 9.37
-    ["PER_1000", 0.94],     // 144/1000 × 6.51 = 0.937 → 0.94
-    ["LB", 19686.24],       // 3024 × 6.51
-    ["LOT", 6.51],          // flat
+    ["EACH", 955.92],       // 168 × 5.69
+    ["PER_100", 9.56],      // 168/100 × 5.69 = 9.5592 → 9.56
+    ["PER_1000", 0.96],     // 168/1000 × 5.69 = 0.956 → 0.96
+    ["LB", 18162.48],       // 3192 × 5.69
+    ["LOT", 5.69],          // flat
   ];
   for (const [pricePer, expected] of bases) {
     it(`prices ${pricePer}`, () => {
@@ -109,27 +109,27 @@ describe("pricing — breaks", () => {
     const op = result.lines.find((l) => l.kind === "OPERATION")!;
     expect(op.breakThreshold).toBe(100);
     expect(op.unitPrice).toBe(6);
-    expect(op.amount).toBe(864);   // 144 × 6.00
+    expect(op.amount).toBe(1008);  // 168 × 6.00
   });
 });
 
 describe("pricing — minimum and setup", () => {
   it("floors at the minimum and flags it", () => {
     const result = priceOrder(input({
-      lines: [{ ...input().lines[0], shippedQty: 10, shippedWeight: 210,
-                prices: [row({ minimumCharge: 600 })] }],
+      lines: [{ ...input().lines[0], shippedQty: 10, shippedWeight: 190,
+                prices: [row({ minimumCharge: 500 })] }],
     }));
     const op = result.lines.find((l) => l.kind === "OPERATION")!;
-    expect(op.amount).toBe(600);         // 10 × 6.51 = 65.10, floored
+    expect(op.amount).toBe(500);         // 10 × 5.69 = 56.90, floored
     expect(op.minimumApplied).toBe(true);
   });
 
   it("adds setup ON TOP of the minimum, never inside it (ruling 13)", () => {
     const result = priceOrder(input({
-      lines: [{ ...input().lines[0], shippedQty: 10, shippedWeight: 210,
-                prices: [row({ minimumCharge: 600, setupCharge: 75 })] }],
+      lines: [{ ...input().lines[0], shippedQty: 10, shippedWeight: 190,
+                prices: [row({ minimumCharge: 500, setupCharge: 75 })] }],
     }));
-    expect(result.lines.find((l) => l.kind === "OPERATION")!.amount).toBe(675);
+    expect(result.lines.find((l) => l.kind === "OPERATION")!.amount).toBe(575);
   });
 });
 
@@ -158,7 +158,7 @@ describe("pricing — needs price", () => {
     expect(o.needsPrice).toBe(false);
     expect(o.unitPrice).toBe(6);
     expect(o.breakThreshold).toBe(100);
-    expect(o.amount).toBe(864); // 144 × 6.00, default shippedQty from `input()`
+    expect(o.amount).toBe(1008); // 168 × 6.00, default shippedQty from `input()`
   });
 
   it("flags an extra charge with no amount", () => {
@@ -187,19 +187,19 @@ describe("pricing — surcharge scope", () => {
 
   it("ALL bills every operation line", () => {
     const r = priceOrder(input({ lines: [twoOps], surcharges: [surcharge({})] }));
-    expect(r.surchargeTotal).toBe(43.2);        // 10% of (144 + 288)
+    expect(r.surchargeTotal).toBe(50.4);        // 10% of (168 + 336)
   });
 
   it("INCLUDE bills only the listed step codes", () => {
     const r = priceOrder(input({ lines: [twoOps],
       surcharges: [surcharge({ scope: "INCLUDE", stepCodeIds: ["sc2"] })] }));
-    expect(r.surchargeTotal).toBe(28.8);        // 10% of 288
+    expect(r.surchargeTotal).toBe(33.6);        // 10% of 336
   });
 
   it("EXCLUDE bills everything but the listed step codes", () => {
     const r = priceOrder(input({ lines: [twoOps],
       surcharges: [surcharge({ scope: "EXCLUDE", stepCodeIds: ["sc2"] })] }));
-    expect(r.surchargeTotal).toBe(14.4);        // 10% of 144
+    expect(r.surchargeTotal).toBe(16.8);        // 10% of 168
   });
 
   it("applies a flat amount and floors at the minimum", () => {
@@ -222,14 +222,14 @@ describe("pricing — surcharge scope", () => {
 describe("pricing — tax", () => {
   it("taxes operations, surcharges, charges and cert — never freight", () => {
     const r = priceOrder(input({
-      lines: [{ ...input().lines[0], prices: [row({ unitPrice: 1, minimumCharge: null })] }],  // 144.00
+      lines: [{ ...input().lines[0], prices: [row({ unitPrice: 1, minimumCharge: null })] }],  // 168.00
       surcharges: [], charges: [{ orderChargeId: "c1", position: 1, description: "Rush", amount: 10 }],
       cert: { amount: 25, description: "Certification", ...GL },
       freight: { amount: 100, ...GL },
       tax: { rate: 0.04, ...GL },
     }));
-    expect(r.taxTotal).toBe(7.16);        // 4% of (144 + 10 + 25) = 7.16 — freight excluded
-    expect(r.total).toBe(286.16);         // 144 + 10 + 25 + 100 + 7.16
+    expect(r.taxTotal).toBe(8.12);        // 4% of (168 + 10 + 25) = 8.12 — freight excluded
+    expect(r.total).toBe(311.12);         // 168 + 10 + 25 + 100 + 8.12
   });
 
   it("emits no TAX line when there is no tax config", () => {
@@ -239,8 +239,8 @@ describe("pricing — tax", () => {
 
 describe("roundCents", () => {
   it("rounds half away from zero and survives float error", () => {
-    expect(roundCents(937.4400000000001)).toBe(937.44);
-    expect(roundCents(37.4976)).toBe(37.5);
+    expect(roundCents(955.9200000000001)).toBe(955.92);
+    expect(roundCents(38.2368)).toBe(38.24);
     expect(roundCents(0.125)).toBe(0.13);
     expect(roundCents(-0.125)).toBe(-0.13);
     expect(roundCents(0.124999999)).toBe(0.12);
@@ -276,7 +276,7 @@ function line(over: Partial<OrderLineInput> = {}): OrderLineInput {
 
 function sur(over: Partial<SurchargeInput> = {}): SurchargeInput {
   return {
-    surchargeId: "s1", name: "EnergySur", kind: "PERCENT", rate: 0.1, amount: null,
+    surchargeId: "s1", name: "EnergyFee", kind: "PERCENT", rate: 0.1, amount: null,
     minimumAmount: null, scope: "ALL", stepCodeIds: [], position: 1,
     glAccountId: "gl2", glAccountName: "4200", ...over,
   };
@@ -299,7 +299,7 @@ describe("pricing — rounding happens once, at the extension", () => {
     ["per-100 half cent",         "PER_100", 50, 0, 0.05, 0.03],      // banker's → 0.02
     ["per-lb half cent",          "LB", 0, 0.5, 0.05, 0.03],          // banker's → 0.02
     ["per-lb fractional weight",  "LB", 0, 1234.56, 2.5, 3086.4],     // float drift → 3086.3999…
-    ["a million pieces",          "EACH", 1_000_000, 0, 6.51, 6_510_000],
+    ["a million pieces",          "EACH", 1_000_000, 0, 5.69, 5_690_000],
   ];
   for (const [what, pricePer, qty, weight, unitPrice, expected] of cases) {
     it(what, () => {
@@ -344,8 +344,8 @@ describe("pricing — the minimum floor", () => {
   it("bills the minimum plus setup at zero shipped quantity", () => {
     // Task 11 only feeds lines with a non-zero net shipped total, so this is the formula stated
     // (§5, ruling 13) rather than a carve-out: max(0, minimum) + setup.
-    expect(op({ minimumCharge: 600, setupCharge: 75 }, { shippedQty: 0, shippedWeight: 0 }))
-      .toMatchObject({ amount: 675, minimumApplied: true });
+    expect(op({ minimumCharge: 500, setupCharge: 75 }, { shippedQty: 0, shippedWeight: 0 }))
+      .toMatchObject({ amount: 575, minimumApplied: true });
     expect(op({ minimumCharge: null, setupCharge: 75 }, { shippedQty: 0, shippedWeight: 0 }))
       .toMatchObject({ amount: 75, minimumApplied: false });
   });
@@ -361,9 +361,9 @@ describe("pricing — what a needs-price line still bills", () => {
   });
 
   it("bills a minimum-only row at its minimum without flagging it", () => {
-    const o = op({ unitPrice: null, minimumCharge: 600 });
+    const o = op({ unitPrice: null, minimumCharge: 500 });
     expect(o.needsPrice).toBe(false);
-    expect(o.amount).toBe(600);
+    expect(o.amount).toBe(500);
     expect(o.minimumApplied).toBe(true);
   });
 
@@ -411,8 +411,8 @@ describe("pricing — a break threshold reads in the unit the row carries NOW", 
 
   it("selects nothing from an empty break list, and the single break it has", () => {
     expect(selectBreak(row({ breaks: [] }), 1_000_000, 1_000_000)).toBeNull();
-    expect(selectBreak(row({ breaks: [{ threshold: 144, price: 3 }] }), 144, 0)!.price).toBe(3);
-    expect(selectBreak(row({ breaks: [{ threshold: 144, price: 3 }] }), 143, 0)).toBeNull();
+    expect(selectBreak(row({ breaks: [{ threshold: 168, price: 3 }] }), 168, 0)!.price).toBe(3);
+    expect(selectBreak(row({ breaks: [{ threshold: 168, price: 3 }] }), 167, 0)).toBeNull();
   });
 });
 
@@ -431,11 +431,11 @@ describe("pricing — how surcharges compose", () => {
 
   it("computes on the operation amount as billed — minimum and setup included", () => {
     const r = priceOrder(input({
-      lines: [line({ shippedQty: 10, prices: [row({ minimumCharge: 600, setupCharge: 75 })] })],
+      lines: [line({ shippedQty: 10, prices: [row({ minimumCharge: 500, setupCharge: 75 })] })],
       surcharges: [sur()],
     }));
-    expect(r.subtotal).toBe(675);
-    expect(r.surchargeTotal).toBe(67.5);        // 10% of 675, not of 65.10
+    expect(r.subtotal).toBe(575);
+    expect(r.surchargeTotal).toBe(57.5);        // 10% of 575, not of 56.90
   });
 
   it("ignores freight, charges and the certification charge", () => {
@@ -553,7 +553,7 @@ describe("pricing — one surcharge rule (#586)", () => {
     const r = priceOrder(input({ lines: [twoOps], surcharges }));
     const lines = r.lines.filter((l) => l.kind === "SURCHARGE");
     expect(lines.map((l) => [l.surchargeId, l.amount])).toEqual(
-      [["all", 43.2], ["inc", 28.8], ["exc", 14.4], ["flat", 25]]);
+      [["all", 50.4], ["inc", 33.6], ["exc", 16.8], ["flat", 25]]);
     for (const l of lines) {
       const s = surcharges.find((x) => x.surchargeId === l.surchargeId)!;
       expect(l).toEqual(surchargeLine(s, l.amount, l.key));
@@ -613,7 +613,7 @@ describe("pricing — what each line snapshots", () => {
 
   it("labels each line the way the paper reads it", () => {
     expect(full().lines.map((l) => l.description)).toEqual(
-      ["", "Austemper", "EnergySur", "Freight", "Rush", "Certification", "Sales tax"]);
+      ["", "Austemper", "EnergyFee", "Freight", "Rush", "Certification", "Sales tax"]);
   });
 
   it("carries the GL account each revenue line posts to", () => {
@@ -638,9 +638,9 @@ describe("pricing — what each line snapshots", () => {
   it("snapshots the price inputs that explain an operation's amount", () => {
     const o = full().lines.find((l) => l.kind === "OPERATION")!;
     expect(o).toMatchObject({
-      pricePer: "EACH", unitPrice: 6.51, setupCharge: 75, minimumCharge: 600,
+      pricePer: "EACH", unitPrice: 5.69, setupCharge: 75, minimumCharge: 500,
       breakThreshold: null, processStepCodeId: "sc1", orderLineId: "ol1", surchargeId: null,
-      orderChargeId: null, amount: 1012.44,                       // 937.44 + 75.00
+      orderChargeId: null, amount: 1030.92,                       // 955.92 + 75.00
     });
     // Quantities live on the PART line, once, and the OPERATION hangs off it.
     expect(o).toMatchObject({ qty: null, weight: null, eachWeight: null });
@@ -658,10 +658,10 @@ describe("pricing — what each line snapshots", () => {
   it("bucket totals and the grand total agree", () => {
     const r = full();
     expect(r).toMatchObject({
-      subtotal: 1012.44, surchargeTotal: 101.24, chargeTotal: 10, certTotal: 25, freightTotal: 100,
+      subtotal: 1030.92, surchargeTotal: 103.09, chargeTotal: 10, certTotal: 25, freightTotal: 100,
     });
-    expect(r.taxTotal).toBe(45.95);   // 4% of (1012.44 + 101.24 + 10 + 25) = 45.9472
-    expect(r.total).toBe(1294.63);
+    expect(r.taxTotal).toBe(46.76);   // 4% of (1030.92 + 103.09 + 10 + 25) = 46.7604
+    expect(r.total).toBe(1315.77);
   });
 });
 
@@ -714,12 +714,12 @@ describe("pricing — the priceSource / sourceQuoteNumber pass-through (Phase 6 
   it("emits a supplied QUOTE source and quote number onto the OPERATION line, math untouched", () => {
     const result = priceOrder(input({
       lines: [{ ...input().lines[0],
-                prices: [row({ priceSource: "QUOTE", sourceQuoteNumber: 1006 })] }],
+                prices: [row({ priceSource: "QUOTE", sourceQuoteNumber: 2418 })] }],
     }));
     const op = result.lines.find((l) => l.kind === "OPERATION")!;
     expect(op.priceSource).toBe("QUOTE");
-    expect(op.sourceQuoteNumber).toBe(1006);
-    expect(op.amount).toBe(937.44); // identical to the defaulted sample case — no math change
+    expect(op.sourceQuoteNumber).toBe(2418);
+    expect(op.amount).toBe(955.92); // identical to the defaulted fixture case — no math change
   });
 
   it("the needs-price line of a rowless order line still carries no source at all", () => {
@@ -736,7 +736,7 @@ describe("roundCents — the rest of its contract", () => {
     expect(roundCents(1.005)).toBe(1.01);        // 1.005 × 100 is 100.49999999999999
     expect(roundCents(0)).toBe(0);
     expect(Math.abs(roundCents(-0.004))).toBe(0);
-    expect(roundCents(-37.4976)).toBe(-37.5);    // credits are negative money
+    expect(roundCents(-38.2368)).toBe(-38.24);    // credits are negative money
     expect(roundCents(1234.567)).toBe(1234.57);
   });
 });

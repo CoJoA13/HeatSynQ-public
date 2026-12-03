@@ -34,7 +34,10 @@ import { UnsavedBadge } from "./UnsavedBadge";
 // warning at `unsavedCount`); equal strings compare equal. The server has an empty registry.
 const labelsSnapshot = (): string => unsavedLabels().join("\u0000");
 
-export function RecordTabs({ label, tabs, panels, open = null }: {
+/** No further tab: one array for every render that passes none. */
+const NO_TABS: readonly string[] = [];
+
+export function RecordTabs({ label, tabs, panels, open = null, alsoUnsaved = NO_TABS }: {
   label: string;
   tabs: RecordTab[];
   /** Each tab's content by key; every one renders, the inactive ones hidden. */
@@ -44,6 +47,12 @@ export function RecordTabs({ label, tabs, panels, open = null }: {
    *  soft navigation can run this component's effects before the address bar holds the new hash,
    *  so a page that knows the target from its search params says so here. */
   open?: { id: string; key: string } | null;
+  /** The keys of further tabs that hold unsaved work, badged beside the ones the registry's
+   *  labels name. A tab's `sections` match a registration by its exact label, and a held box of a
+   *  row registers under a name that carries its row (`Address 2: Street`), which no leaf can
+   *  list: the page says which tab draws such a box, from its hold's store at render. Left out,
+   *  the badges are the registry's alone. */
+  alsoUnsaved?: readonly string[];
 }) {
   const params = useSearchParams();
   const search = params.toString() === "" ? "" : `?${params.toString()}`;
@@ -80,7 +89,7 @@ export function RecordTabs({ label, tabs, panels, open = null }: {
     if (decided.select !== null) setSelected(decided.select);
   }, [openKey, openId, tabIds]);
   const joined = useSyncExternalStore(subscribeUnsaved, labelsSnapshot, labelsSnapshot);
-  const unsaved = tabsWithUnsaved(tabs, joined === "" ? [] : joined.split("\u0000"));
+  const unsaved = new Set([...tabsWithUnsaved(tabs, joined === "" ? [] : joined.split("\u0000")), ...alsoUnsaved]);
   const select = (key: string) => {
     setSelected(key);
     // A hash-free URL, so a hash that opened one tab cannot re-open it on the next render.

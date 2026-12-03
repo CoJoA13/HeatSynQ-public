@@ -10,10 +10,12 @@ import { SaveButton } from "@/components/SaveButton";
 import { gridGate } from "@/lib/shipment-gates";
 import { newId } from "@/lib/client-id";
 import { decimalRefusal } from "@/lib/decimal-entry";
-import { CHARGE_AMOUNT } from "@/lib/order-boxes";
+import { CHARGE_AMOUNT, CHARGE_DESCRIPTION } from "@/lib/order-boxes";
+import { countText } from "@/lib/text-entry";
 import { PanelMessage } from "@/components/PanelMessage";
 import { gridAtRest, useMessageClearedAtRest } from "@/lib/grid-message";
 import { CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 type Fields = { description: string; amount: string };
 
@@ -54,8 +56,14 @@ export function ChargesSection({
     // Every row's refusals are collected and listed together; a request goes only when there is none.
     const refused: string[] = [];
     for (const [i, row] of rows.entries()) {
+      // Measured trimmed, as it is sent and as its schema measures it. A blank description keeps
+      // this grid's own sentence; one past the server's limit (`CHARGE_DESCRIPTION`, order-boxes.ts)
+      // takes New order's for the same box (ruling 17, T15).
       const description = row.description.trim();
       if (!description) refused.push(`Charge ${i + 1}: enter a description.`);
+      else if (description.length > CHARGE_DESCRIPTION.max) {
+        refused.push(`Charge ${i + 1}: enter a description of at most ${countText(CHARGE_DESCRIPTION.max)} characters.`);
+      }
       const amount = row.amount.trim();
       const amountRefusal = decimalRefusal(`Charge ${i + 1}, ${CHARGE_AMOUNT.label}`, amount, CHARGE_AMOUNT.box);
       if (amountRefusal) refused.push(amountRefusal);
@@ -98,7 +106,7 @@ export function ChargesSection({
       )}
       {rows.length === 0 && <p className="mb-2 text-sm text-ink-500">None.</p>}
       {rows.map((row, i) => (
-        <div key={row.key} className="mb-2 flex items-end gap-2 text-sm">
+        <div key={row.key} data-row-first={row.key} className="mb-2 flex items-end gap-2 text-sm">
           <label className="block flex-1">
             Description
             <input value={row.description} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
@@ -118,7 +126,7 @@ export function ChargesSection({
         </div>
       ))}
       <div className="mt-2 flex items-center gap-3">
-        <button onClick={() => grid.addRow({ description: "", amount: "" })} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
+        <button onClick={() => { focusAddedRow(grid.addRow({ description: "", amount: "" })); }} disabled={!editGate.allowed || !grid.canEdit} title={editGate.title}
                 className={`${LINK} text-sm`}>
           Add charge
         </button>

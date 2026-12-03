@@ -16,7 +16,11 @@
 // banner name the still-open, not-yet-fully-invoiced order (ruling 6's close warning — the
 // invoice DELIBERATELY stays a draft so the order qualifies); and finally backdates a second
 // quote to land in BOTH §5.4 worklist sections (follow-up due AND expired — the same-quote
-// overlap the spec calls information, not a bug).
+// overlap the spec calls information, not a bug). On that second quote's row it then edits the
+// follow-up date in place: the box saves when it is left or on Enter (the owner's answer of
+// 2026-11-29), so a date set in it sends nothing until then; the probe's keys, typed through an
+// impossible date, send one PATCH of the date typed; a date left impossible changes nothing; and
+// the row's date is put back as the bump set it, which a read of the quote proves.
 //
 // The invoice is NEVER finalized, for three stacked reasons: (1) the close warning above needs a
 // linked order that is not fully invoiced; (2) this flow runs AFTER close-month-end, which leaves
@@ -38,12 +42,12 @@
 // is a React controlled `<input>` (value invisible to getByText — the same §5a trap the
 // invoice-shipped-order flow documents), so it is read via `waitForValue` on its aria-label.
 import assert from "node:assert/strict";
-import { assertNeverVisible, pickCombobox, pickComboboxValue, waitForEnabled, waitForValue } from "../lib/ui.mjs";
+import { assertNeverVisible, pickCombobox, pickComboboxValue, waitForEnabled, waitForFocused, waitForState, waitForValue } from "../lib/ui.mjs";
 import { startNewShipment, orderPanel, waitForShipmentPage, openOrderTab } from "../lib/orders.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
 import { answerModal, modalTitle } from "../lib/modal.mjs";
 import { invoicesSection as registerSection, openInvoicingView } from "../lib/invoicing.mjs";
-import { redLine, waitForRedLines, watchRequests } from "../lib/refusal-lines.mjs";
+import { assertRefusalShown, redLine, waitForRedLines, watchRequests } from "../lib/refusal-lines.mjs";
 import { pageDown } from "../lib/order-entry-workspace.mjs";
 import { routeRequests } from "../route-keep-alive.mjs";
 
@@ -319,7 +323,8 @@ export async function run(page, shot, ctx) {
   // ---------------------------------------------------------------------------------------
   // 3b. Decimal entry (#517): the page checks every price box before it sends, names each
   //     refused box by its place, and lists every refusal. `.36` is a figure; `$4` and a break
-  //     threshold of `0` are not. What is stored is read from the API, never from a box.
+  //     threshold of `0` are not. A text over its box's limit joins the same list (ruling 17).
+  //     What is stored is read from the API, never from a box.
   // ---------------------------------------------------------------------------------------
   const storedFirstOperation = async () => {
     const res = await page.request.get(`${ctx.baseURL}/api/quotes/${quote.id}`, { maxRetries: 1 });
@@ -336,12 +341,23 @@ export async function run(page, shot, ctx) {
   const quoteSaves = watchRequests(page, "PATCH", `/api/quotes/${quote.id}`);
   await card1.getByLabel("Unit price", { exact: true }).fill("$4");
   await card1.locator("table tbody tr input").first().fill("0");
+  // Ruling 17: a text typed past its box's limit is refused in the same list, by the box's label
+  // after its line's place, in screen order (the free-text line is the second card).
+  await card2.getByLabel("Name", { exact: true }).fill("N".repeat(201));
   await page.getByRole("button", { name: "Save quote", exact: true }).click();
   await waitForRedLines(redLine(page), [
     "Line 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36.",
     "Line 1, operation 1, break 1, Threshold: must be greater than zero.",
+    "Line 2: Name must be at most 200 characters.",
   ]);
   await shot("quote-decimal-refusals");
+  // The owner's ruling of 2026-11-28: the banner stays in the window with the page scrolled to its
+  // foot, and each box a refusal names is marked, as on New order and New shipment.
+  await assertRefusalShown(page, redLine(page), [
+    card1.getByLabel("Unit price", { exact: true }),
+    card1.locator("table tbody tr input").first(),
+    card2.getByLabel("Name", { exact: true }),
+  ], "the quote page's refused Save");
   assert.equal(quoteSaves.count(), 0, "a Save with refused boxes must send nothing");
   assert.deepEqual(await storedFirstOperation(), { unitPrice: 0.36, breaks: [[100, 4]] },
     "a Save the page refused must leave the stored figures unchanged");
@@ -350,10 +366,29 @@ export async function run(page, shot, ctx) {
   // Put the figures the invoice below prices from back, through the page's own Save.
   await card1.getByLabel("Unit price", { exact: true }).fill("4.50");
   await card1.locator("table tbody tr input").first().fill("100");
+  await card2.getByLabel("Name", { exact: true }).fill("E2E Free Text Widget");
   await saveQuoteForm(page, quote.id);
   assert.deepEqual(await storedFirstOperation(), { unitPrice: 4.5, breaks: [[100, 4]] },
     "the corrected boxes must save");
   await assertNeverVisible(redLine(page), "a saved quote must clear the red line");
+
+  // Ruling 17, the owner's ruling 7 of 2026-11-27: a refusal whose box sits on another tab opens
+  // that tab and takes the cursor to the box. The RFQ number is typed past its limit on Details &
+  // wording, and Save is clicked from Parts & pricing.
+  await openRecordTab(page, "Details & wording");
+  const rfqBox = page.getByLabel("RFQ number (prints)", { exact: true });
+  await rfqBox.fill("R".repeat(201));
+  await openRecordTab(page, "Parts & pricing");
+  await page.getByRole("button", { name: "Save quote", exact: true }).click();
+  await waitForRedLines(redLine(page), ["RFQ number must be at most 200 characters."]);
+  await page.getByRole("tabpanel", { name: "Details & wording" }).waitFor({ state: "visible" });
+  await waitForFocused(rfqBox, "the RFQ number box after a Save refused from another tab");
+  assert.equal(await rfqBox.getAttribute("aria-invalid"), "true", "the refused box is marked");
+  await shot("quote-refusal-opens-its-tab");
+  await rfqBox.fill("E2E-RFQ-17");
+  await saveQuoteForm(page, quote.id);
+  await assertNeverVisible(redLine(page), "a saved quote must clear the red line");
+  await openRecordTab(page, "Parts & pricing");
 
   // ---------------------------------------------------------------------------------------
   // 4. Print: the Task 10 print→archive seam — the stored QUOTE document appears in the page's
@@ -535,23 +570,115 @@ export async function run(page, shot, ctx) {
     await selectPreset(label);
     await quoteLink(quote2.number).waitFor({ state: "visible", timeout: 15000 });
     assert.equal(await preset(label).getAttribute("aria-pressed"), "true", `${label} is lit`);
-    assert.equal(await quoteLink(quote.number).count(), 0,
+    // The register draws a preset's rows a moment after its read answers (seen 2026-11-29: a
+    // count taken at once read the old view). Under the first preset the first quote is in the
+    // view being replaced, so it is waited out. Under the second the view being replaced does
+    // not list it either, so that wait passes at once: the row is then watched for as long as the
+    // redraw could take, and a closed quote the preset wrongly listed would show within it.
+    await waitForState(quoteLink(quote.number), "hidden",
       `the CLOSED first quote must not sit under ${label} (the worklists are OPEN-only)`);
+    await assertNeverVisible(quoteLink(quote.number),
+      `the CLOSED first quote must not sit under ${label} (the worklists are OPEN-only)`, 1500);
   }
   await shot("worklist-sections");
 
   // The follow-up date edited in place (the "bump it a week" action): under Follow-up due a date
   // moved into the future PATCHes the quote, the list is read again and the row leaves it, the
-  // tab still lit (review focus 2 of PR 3's plan).
+  // tab still lit (review focus 2 of PR 3's plan). The box saves when it is left or on Enter (the
+  // owner's answer of 2026-11-29), so the date set in it sends nothing until then.
   await selectPreset("Follow-up due");
   await quoteLink(quote2.number).waitFor({ state: "visible", timeout: 15000 });
-  const bumped = page.waitForResponse((res) =>
-    res.url().endsWith(`/api/quotes/${quote2.id}`) && res.request().method() === "PATCH" && res.ok());
-  await register.getByLabel(`Quote ${quote2.number} follow-up date`, { exact: true }).fill(daysAgo(-7));
-  await bumped;
+  const quote2Path = `/api/quotes/${quote2.id}`;
+  const followUp = register.getByLabel(`Quote ${quote2.number} follow-up date`, { exact: true });
+  const quotePatch = () => page.waitForResponse((res) =>
+    new URL(res.url()).pathname === quote2Path && res.request().method() === "PATCH" && res.ok());
+  /** The list read that follows a landed follow-up save, under the preset that is lit. */
+  const listRead = (label) => page.waitForResponse((res) => res.request().method() === "GET"
+    && res.url().includes("/api/quotes?") && res.url().includes(PRESET_QUERY[label]) && res.ok());
+  const storedFollowUp = async () => {
+    const res = await page.request.get(`${ctx.baseURL}${quote2Path}`, { maxRetries: 1 });
+    assert.equal(res.ok(), true, "reading the stored quote must succeed");
+    return (await res.json()).followUpDate;
+  };
+  /** Every PATCH of the quote the page sends from here on, by its body. Armed before the keys. */
+  const watchQuotePatches = () => {
+    const sent = [];
+    const onRequest = (request) => {
+      if (request.method() === "PATCH" && new URL(request.url()).pathname === quote2Path) sent.push(request.postData());
+    };
+    page.on("request", onRequest);
+    return { bodies: () => [...sent], stop: () => page.off("request", onRequest) };
+  };
+
+  const bumpPatches = watchQuotePatches();
+  await followUp.fill(daysAgo(-7));
+  assert.equal(await storedFollowUp(), daysAgo(5), "a follow-up date set in the box must not be saved before the box is left");
+  assert.deepEqual(bumpPatches.bodies(), [], "a follow-up date set in the box must send nothing before the box is left");
+  // Left with `blur()`: inside a date input Tab walks its month, day and year parts.
+  await Promise.all([quotePatch(), followUp.blur()]);
   await quoteLink(quote2.number).waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await preset("Follow-up due").getAttribute("aria-pressed"), "true", "a bump keeps the preset lit");
+  assert.deepEqual(bumpPatches.bodies(), [JSON.stringify({ followUpDate: daysAgo(-7) })], "a bump is one PATCH");
+  bumpPatches.stop();
   await selectPreset("Expired");
   await quoteLink(quote2.number).waitFor({ state: "visible", timeout: 15000 });
   await shot("worklist-bumped");
+
+  // The probe's keys on that row (docs/execution/2026-11-29-date-boxes/probe.md), under Expired,
+  // where the row stays listed whatever its follow-up date. With 01/31 stored, the month typed
+  // over as `02` passes through 02/31, which the box reports as empty: saved on each change, the
+  // follow-up was cleared with a PATCH of null and then saved at every date the edit passed
+  // through, and the box was disabled while each was out. Now nothing is sent while the date is
+  // typed, the box is never disabled under the cursor, and leaving it sends one PATCH, of 02/15.
+  // The dates are in a year no run falls in, so the row never already holds one.
+  const keyPatches = watchQuotePatches();
+  await followUp.fill("2024-01-31");
+  await Promise.all([quotePatch(), listRead("Expired"), followUp.blur()]);
+  assert.equal(await storedFollowUp(), "2024-01-31");
+  await followUp.focus();
+  await page.keyboard.type("02");
+  await page.keyboard.type("15");
+  await waitForValue(followUp, "2024-02-15");
+  assert.equal(await storedFollowUp(), "2024-01-31", "nothing may be saved while a follow-up date is being typed");
+  assert.deepEqual(keyPatches.bodies(), [JSON.stringify({ followUpDate: "2024-01-31" })],
+    "typing a follow-up date must send nothing, a clearing PATCH least of all");
+  await Promise.all([quotePatch(), listRead("Expired"), followUp.blur()]);
+  await page.getByRole("status", { name: `Quote ${quote2.number} follow-up date saved` }).waitFor({ state: "visible" });
+  await waitForValue(followUp, "2024-02-15");
+  assert.equal(await storedFollowUp(), "2024-02-15", "the stored follow-up date must be the one typed, 02/15");
+  assert.deepEqual(keyPatches.bodies(), [JSON.stringify({ followUpDate: "2024-01-31" }), JSON.stringify({ followUpDate: "2024-02-15" })],
+    "one edit is one PATCH, of the date the box held when it was left");
+  await shot("follow-up-saved-on-leaving");
+
+  // A follow-up date left on an impossible date is not a change (the owner's answer of
+  // 2026-11-29): with 02/15 stored, the day typed over as `31` makes 02/31. Nothing is sent, no
+  // message shows under the row, and the box shows the saved date again.
+  await followUp.focus();
+  await page.keyboard.type("02");
+  await page.keyboard.type("31");
+  assert.equal(await followUp.evaluate((el) => el.validity.badInput), true, "02/31 must read as an impossible date");
+  await waitForValue(followUp, "");
+  await followUp.blur();
+  await waitForValue(followUp, "2024-02-15");
+  await assertNeverVisible(register.getByRole("alert"), "a follow-up date left on an impossible date must show no message", 500);
+  assert.equal(await storedFollowUp(), "2024-02-15", "a follow-up date left on an impossible date must stay as it was saved");
+  assert.deepEqual(keyPatches.bodies(), [JSON.stringify({ followUpDate: "2024-01-31" }), JSON.stringify({ followUpDate: "2024-02-15" })],
+    "a follow-up date left on an impossible date must send nothing");
+
+  // The row's date put back, on Enter: one PATCH, and the cursor is still in the box when the save
+  // and the list read behind it have landed (the box is not disabled while its save is out;
+  // whether a box disabled under the cursor would lose it was not measured on this page). Leaving
+  // the box then sends nothing more.
+  await followUp.fill(daysAgo(-7));
+  await Promise.all([quotePatch(), listRead("Expired"), followUp.press("Enter")]);
+  await page.getByRole("status", { name: `Quote ${quote2.number} follow-up date saved` }).waitFor({ state: "visible" });
+  assert.equal(await followUp.evaluate((el) => el === document.activeElement), true,
+    "the cursor stays in the follow-up date box through its own save");
+  await followUp.blur();
+  assert.equal(await storedFollowUp(), daysAgo(-7), "the probe must leave the quote's follow-up date as the bump set it");
+  assert.deepEqual(keyPatches.bodies(), [
+    JSON.stringify({ followUpDate: "2024-01-31" }), JSON.stringify({ followUpDate: "2024-02-15" }),
+    JSON.stringify({ followUpDate: daysAgo(-7) }),
+  ], "leaving the box after Enter stored the date must send nothing more");
+  keyPatches.stop();
 }

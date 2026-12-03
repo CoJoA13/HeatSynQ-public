@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, truncateAll } from "./helpers/db";
 import { runWithContext } from "@/server/context";
 import { PROVISIONAL_KEY, parametersFromSuggestions, type ProcessDocumentStep, type ProcessDraftStep, type ProcessParameterInput } from "@/lib/process-document";
-import { appendProcessStep, readProcessDocument, resolveParameterKeys, sameStoredRows, saveProcessDocument } from "@/server/process-document";
+import { appendProcessStep, readProcessDocument, readProcessDocumentProjection, resolveParameterKeys, sameStoredRows, saveProcessDocument, validateProcessDocumentDraft } from "@/server/process-document";
 import * as processHelpers from "@/server/part-process-steps";
 import { getRevision, lockRevision, lockCurrentRevision, saveRecipeNumber } from "@/server/part-process-steps";
 import { setStepFields, updateStepCodeWithFields } from "@/server/process-step-codes";
@@ -330,6 +330,31 @@ describe("the baseline token's scope (R11, #659)", () => {
     const input = await draft(part.id);
     await expect(asSystem(() => saveProcessDocument(part.id, { ...input, steps: [{ ...input.steps[0], instruction: "x", codeSeen: { code: "HT", name: "Heat" } }] })))
       .rejects.toThrow(/Only a new step names the code it was added as/); // a ZodError, which `handle` answers 400
+  });
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review, WORDING-TABLE.md row T-3. The page refuses the
+// document before it sends, and through the route the request's own 413 answers first; these are
+// the service's two size checks, each a 400 in the owner's sentence, never an unmapped error.
+describe("a document too long to save (T-3)", () => {
+  beforeEach(truncateAll);
+  const tooLong = { status: 400, message: "The process steps are too long to save. Shorten the instructions." };
+  it("the save and the shared semantic check each refuse it in the owner's sentence, and nothing is saved", async () => {
+    const { part, code } = await fixture();
+    const empty = await draft(part.id);
+    const rows = Array.from({ length: 30 }, (_, i) => text(`Row ${i}`, "v".repeat(500)));
+    const steps = Array.from({ length: 80 }, () => fresh(code, "", rows));
+    expect(Buffer.byteLength(JSON.stringify(steps))).toBeGreaterThan(1024 * 1024);
+    await expect(asSystem(() => saveProcessDocument(part.id, { ...empty, steps }))).rejects.toMatchObject(tooLong);
+    expect(await prisma.partProcessRevision.count({ where: { partId: part.id } })).toBe(0);
+    // A refusal with no approved sentence is left as the schema raised it, for `handle` to map.
+    await expect(asSystem(() => saveProcessDocument(part.id, { ...empty, steps: [fresh(code, "", [text("x".repeat(61))])] }))).rejects.toMatchObject({ name: "ZodError" });
+    // `validateProcessDocumentDraft` measures the steps again, for a caller that did not parse.
+    await prisma.$transaction(async tx => {
+      const before = await readProcessDocumentProjection(tx, part.id);
+      expect(() => validateProcessDocumentDraft(before, { ...empty, steps }, new Set())).toThrow(expect.objectContaining(tooLong));
+      expect(validateProcessDocumentDraft(before, { ...empty, steps: steps.slice(0, 2) }, new Set())).toBe(false);
+    });
   });
 });
 

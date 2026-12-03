@@ -9,9 +9,10 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { decimalRefusal } from "../src/lib/decimal-entry";
 import { ApiError } from "../src/lib/fetcher";
-import { CHARGE_AMOUNT } from "../src/lib/order-boxes";
+import { CHARGE_AMOUNT, CHARGE_DESCRIPTION } from "../src/lib/order-boxes";
 import { orderAckSnapshot, projectCharges, type ChargeFields } from "../src/lib/order-bulk-recovery";
 import type { Gate } from "../src/lib/permission-ui";
+import { countText } from "../src/lib/text-entry";
 import { orderBulkFixture } from "./helpers/order-bulk-fixture";
 import { all, run } from "./helpers/source-lift";
 
@@ -40,6 +41,7 @@ function saver(rows: Row[]) {
     applyMutation: async (mutation: () => Promise<unknown>) => { await mutation(); },
     api: async (url: string, init: { method: string; body: string }) => { requests.push({ url, init }); return response; },
     ApiError, orderId: "order-1", projectCharges, orderAckSnapshot, decimalRefusal, CHARGE_AMOUNT,
+    CHARGE_DESCRIPTION, countText,
   });
   return { save, onError, requests, binding };
 }
@@ -61,6 +63,10 @@ describe("the saved order's Charges grid: Save charges", () => {
 
   it.each<[string, Partial<ChargeFields>, string]>([
     ["a blank description", { description: "  " }, "Charge 1: enter a description."],
+    // Ruling 17, T15: the description's limit is the server's 500, measured trimmed as it is sent.
+    // A blank one keeps its own sentence above; a long one takes New order's.
+    ["a description of 501 characters", { description: "d".repeat(501) }, "Charge 1: enter a description of at most 500 characters."],
+    ["a description of 501 characters inside spaces", { description: `  ${"d".repeat(501)} ` }, "Charge 1: enter a description of at most 500 characters."],
     ["a negative amount", { amount: "-1" }, "Charge 1, Amount: cannot be negative."],
     ["an amount that is not a number", { amount: "abc" }, "Charge 1, Amount: enter a number without $ or commas, such as 0.36."],
     ["an amount with three decimals", { amount: "1.005" }, "Charge 1, Amount: use at most 2 digits after the point."],
@@ -73,14 +79,24 @@ describe("the saved order's Charges grid: Save charges", () => {
     expect(binding.capture).not.toHaveBeenCalled();
   });
 
+  it("takes a description of exactly 500 characters, measured trimmed as the server measures it, and sends it trimmed", async () => {
+    const description = "d".repeat(500);
+    const { save, onError, requests } = saver([row({ description: `  ${description} ` })]);
+    await save();
+    expect(onError.mock.calls).toEqual([[null]]);
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0].init.body)).toStrictEqual([{ description, amount: "12.50" }]);
+  });
+
   it("lists every refusal of every row at once, the description's first, and sends nothing", async () => {
     const { save, onError, requests, binding } = saver([
-      row({ description: "", amount: "-1" }), row(), row({ amount: "1.234" }, "added-1"),
+      row({ description: "", amount: "-1" }), row(), row({ description: "d".repeat(501), amount: "1.234" }, "added-1"),
     ]);
     await save();
     expect(onError.mock.calls).toEqual([[[
       "Charge 1: enter a description.",
       "Charge 1, Amount: cannot be negative.",
+      "Charge 3: enter a description of at most 500 characters.",
       "Charge 3, Amount: use at most 2 digits after the point.",
     ].join("\n")]]);
     expect(requests).toEqual([]);

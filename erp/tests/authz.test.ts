@@ -48,6 +48,7 @@ describe("route-level authorization (403)", () => {
     const res = await usersGet(new Request("http://t/api/admin/users", { headers: { cookie } }), TEST_CTX);
     const body = await res.json();
     expect(res.status).toBe(403);
-    expect(body.error).toMatch(/permission/i);
+    // Ruling 13: the refusal names the permission in the Roles page's words.
+    expect(body.error).toBe('Requires the "manage users" special action.');
   });
 });

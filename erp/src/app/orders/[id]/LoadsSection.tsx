@@ -16,8 +16,10 @@ import { PanelMessage } from "@/components/PanelMessage";
 import { gridAtRest, useMessageClearedAtRest } from "@/lib/grid-message";
 import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { decimalRefusal, decimalSentence } from "@/lib/decimal-entry";
-import { LOAD_NET_WEIGHT } from "@/lib/order-boxes";
+import { LOAD_NET_WEIGHT, LOAD_QUANTITY } from "@/lib/order-boxes";
+import { wholeNumberSentence } from "@/lib/whole-number-entry";
 import { CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 type Fields = { loadNumber: string; qty: string; weight: string };
 
@@ -105,7 +107,8 @@ export function LoadsSection({
     else grid.removeExisting(row.key);
   }
   function addRow() {
-    grid.addRow({ loadNumber: String(rows.length + 1), qty: "", weight: "" });
+    // Ruling 3: the cursor goes to the new row's first box.
+    focusAddedRow(grid.addRow({ loadNumber: String(rows.length + 1), qty: "", weight: "" }));
   }
   function renumber() {
     const byKey = new Map(rows.map((r, i) => [r.key, String(i + 1)]));
@@ -134,7 +137,11 @@ export function LoadsSection({
     const refused: string[] = [];
     for (const [i, r] of parsed.entries()) {
       if (!Number.isInteger(r.loadNumber) || r.loadNumber < 1) refused.push(`Load ${i + 1}: load # must be a whole number of at least 1.`);
-      if (r.qty !== null && (!Number.isInteger(r.qty) || r.qty < 1)) refused.push(`Load ${i + 1}: quantity must be a whole number of at least 1.`);
+      // The quantity's bounds are the server's own (`LOAD_QUANTITY`, order-boxes.ts): the floor as
+      // before and the column's ceiling, in the box's existing sentence (ruling 17, T16).
+      if (r.qty !== null && (!Number.isInteger(r.qty) || r.qty < LOAD_QUANTITY.min || r.qty > LOAD_QUANTITY.max)) {
+        refused.push(wholeNumberSentence(LOAD_QUANTITY, `Load ${i + 1}`));
+      }
       // Fix-wave R3 finding 3: a load carrying a qty may legitimately weigh 0 (cumulative
       // rounding on an auto-split — load-split.test.ts's counter-example); only a WEIGHT-ONLY row
       // (no qty at all) still needs a strictly positive weight, mirroring order-loads.ts's own
@@ -269,7 +276,7 @@ export function LoadsSection({
               : grid.dirty || row.isNew ? "Save or discard load changes before printing"
               : !sameSaved ? "Refresh order before printing the recovered loads" : undefined;
             return (
-            <tr key={row.key} id={!row.isNew && row.key === selectedId ? `load-${loadNumber}` : undefined}
+            <tr key={row.key} data-row-first={row.key} id={!row.isNew && row.key === selectedId ? `load-${loadNumber}` : undefined}
                 aria-current={row.key === selectedId ? "true" : undefined}
                 className={`border-t ${row.key === selectedId ? "bg-link-50 outline outline-2 outline-accent-600" : ""}`}>
               <td className="py-1">

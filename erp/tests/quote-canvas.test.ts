@@ -198,13 +198,13 @@ describe("the flow prints at the widths it exports", () => {
 
 describe("the header fields' text QUOTE_FLOW hands on", () => {
   it("the address lines are the company address's non-blank lines, trimmed", () => {
-    const d = sampleQuote({ company: { name: "N", address: "  600 Example Street  \n\n \t\nCrystal Lake IL 60014", phone: "" } });
-    expect(QUOTE_FLOW.addressLines(d)).toEqual(["600 Example Street", "Crystal Lake IL 60014"]);
+    const d = sampleQuote({ company: { name: "N", address: "  600 Example Street  \n\n \t\nExample Falls ZZ 00411", phone: "" } });
+    expect(QUOTE_FLOW.addressLines(d)).toEqual(["600 Example Street", "Example Falls ZZ 00411"]);
   });
 
   it("the number line is the label, bold with its space, then the number (pin)", () => {
     expect(QUOTE_FLOW.numberText("Quotation Number:", sampleQuote())).toEqual([
-      { text: "Quotation Number: ", bold: true }, "1006",
+      { text: "Quotation Number: ", bold: true }, "2418",
     ]);
   });
 });
@@ -261,9 +261,9 @@ describe("the quote's field families (design 2026-11-12 §4.2)", () => {
     { key: "company_name", oracle: () => hidingHeader("title", "company_address", "quote_number"), lines: [d.company.name] },
     {
       key: "company_address", oracle: () => hidingHeader("title", "company_name", "quote_number"),
-      lines: ["600 Example Street", "Crystal Lake IL 60014"],
+      lines: ["600 Example Street", "Example Falls ZZ 00411"],
     },
-    { key: "quote_number", oracle: () => hidingHeader("title", "company_name", "company_address"), lines: ["Quotation Number: 1006"] },
+    { key: "quote_number", oracle: () => hidingHeader("title", "company_name", "company_address"), lines: ["Quotation Number: 2418"] },
   ];
 
   it("the four keys are the contract's field keys less the profile's notFields and the column headers' columns (pin)", () => {
@@ -288,7 +288,7 @@ describe("the quote's field families (design 2026-11-12 §4.2)", () => {
       quoteField("title", { label: "Price Quotation", box: { ...LINE_BOX, h: 24 } }),
       quoteField("quote_number", { label: "Quote No.", box: { ...LINE_BOX, y: 200 } }),
     ];
-    expect(await linesOf(renderItems(items))).toEqual(["Price Quotation", "Quote No. 1006"]);
+    expect(await linesOf(renderItems(items))).toEqual(["Price Quotation", "Quote No. 2418"]);
   });
 
   it("the number's label is bold whatever the item's bold, the number takes the item's, both at the item's size", async () => {
@@ -298,7 +298,7 @@ describe("the quote's field families (design 2026-11-12 §4.2)", () => {
       const runs = runFonts(await renderItems([quoteField("quote_number", {
         box: { ...LINE_BOX }, style: { size: 12, bold, align: "left" },
       })]));
-      expect(runs.map((r) => r.text).join(" ").replace(/\s+/g, " ").trim()).toBe("Quotation Number: 1006");
+      expect(runs.map((r) => r.text).join(" ").replace(/\s+/g, " ").trim()).toBe("Quotation Number: 2418");
       // A run is the label's while the runs so far, joined, are still a prefix of the label (by
       // position, never by substring).
       const LABEL = "Quotation Number:";
@@ -344,10 +344,10 @@ describe("the quote's field families (design 2026-11-12 §4.2)", () => {
     // Red when the address prints `d.company.address` raw: its blank lines open gaps between the two
     // lines and its padding moves them off the box's left. Literals, never the flow's own helper,
     // which the canvas shares.
-    const padded = sampleQuote({ company: { ...d.company, address: "  600 Example Street \n\n   \nCrystal Lake IL 60014" } });
-    const clean = sampleQuote({ company: { ...d.company, address: "600 Example Street\nCrystal Lake IL 60014" } });
+    const padded = sampleQuote({ company: { ...d.company, address: "  600 Example Street \n\n   \nExample Falls ZZ 00411" } });
+    const clean = sampleQuote({ company: { ...d.company, address: "600 Example Street\nExample Falls ZZ 00411" } });
     const item = quoteField("company_address", { box: { ...LINE_BOX, h: 30 }, style: { size: 10, bold: false, align: "left" } });
-    expect(await linesOf(renderItems([item], padded))).toEqual(["600 Example Street", "Crystal Lake IL 60014"]);
+    expect(await linesOf(renderItems([item], padded))).toEqual(["600 Example Street", "Example Falls ZZ 00411"]);
     const runsOf = async (data: QuotePdfData) => textRunsWithY(await renderItems([item], data))[0];
     const [p, c] = [await runsOf(padded), await runsOf(clean)];
     const ys = (runs: { y: number }[]) => [...new Set(runs.map((r) => r.y))].sort((a, b) => b - a);
@@ -788,7 +788,7 @@ describe("a canvas quote (design 2026-11-12 §4.4, §5.2)", () => {
       const closingEnd = at(group, CANVAS_IDS.end("closing")).top;
       expect(rawRuns(pdf).filter((r) => r.text.trim() !== "" && r.top > closingEnd)).toEqual([]);
       // Not vacuous: the closing prints above its end.
-      expect(rawRuns(pdf).some((r) => r.text.includes("Ending") && r.top < closingEnd)).toBe(true);
+      expect(rawRuns(pdf).some((r) => r.text.includes("Prices") && r.top < closingEnd)).toBe(true);
     }, 60_000);
   });
 
@@ -1009,7 +1009,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       "P-1001", "Gear housing", "Cast iron, machined", "Material: 4140 steel", "PRICE",
       "Harden", "Rockwell C 40-45", "Setup charge: $25.00 Plus", "Price per Each: $0.15 Or", "Minimum charge: $100.00",
       "Temper", "Price per Per lb: $0.08", "1,000 lb or more: $0.07", "5,000 lb or more: $0.06",
-      "EnergySur 4% (estimate):", "Fuel surcharge 2.5% (estimate)",
+      "EnergyFee 4% (estimate):", "Fuel surcharge 2.5% (estimate)",
       "P-1002", "Pin",
       "P-1003", "Bushing", "Sintered", "Material: 1018 steel", "PRICE",
       "Carburize", "Case depth .020", "Price per Each: $0.055 Or", "Minimum charge: $75.00", "5,000 or more: $0.05",
@@ -1034,7 +1034,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       expectSameBlock(lines, await flowBlockLines(d, flowOnly(["lines"])));
       expect(lines.filter((l) => l.text.includes("Unpriced line surcharge"))).toEqual([]);
       const lastBreak = lineIndex(lines, "5,000 lb or more:");
-      const first = lineIndex(lines, "EnergySur");
+      const first = lineIndex(lines, "EnergyFee");
       const second = lineIndex(lines, "Fuel surcharge");
       expect(first).toBe(lastBreak + 1);
       expect(second).toBe(first + 1);
@@ -1048,12 +1048,12 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       const lines = canvasBlockLines(pdf, group, layout, "lines");
       const amount = standardCtx().money(8.2);
       expect(amount).toBe("$8.20");
-      const energy = lines[lineIndex(lines, "EnergySur")];
+      const energy = lines[lineIndex(lines, "EnergyFee")];
       // The label and the figure share a baseline: the figure is its own run, right of the label's.
       const figure = energy.runs.filter((r) => r.text.trim() === amount);
       expect(figure).toHaveLength(1);
       const label = energy.runs.filter((r) => r.text.trim() !== amount);
-      expect(label.map((r) => r.text).join("").replace(/\s+/g, " ").trim()).toBe("EnergySur 4% (estimate):");
+      expect(label.map((r) => r.text).join("").replace(/\s+/g, " ").trim()).toBe("EnergyFee 4% (estimate):");
       expect(Math.max(...label.map((r) => r.x))).toBeLessThan(figure[0].x);
       const fuel = lines[lineIndex(lines, "Fuel surcharge")];
       expect(fuel.text).toBe("Fuel surcharge 2.5% (estimate)");
@@ -1089,7 +1089,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       const money = standardCtx().money;
       const texts = lines.flatMap((l) => l.runs.map((r) => r.text.trim()));
       for (const figure of [money(102.5), money(80), money(110), money(8.2)]) expect(texts, figure).not.toContain(figure);
-      expect(lines[lineIndex(lines, "EnergySur")].text).toBe("EnergySur 4% (estimate)");
+      expect(lines[lineIndex(lines, "EnergyFee")].text).toBe("EnergyFee 4% (estimate)");
       // Not vacuous: the unhidden print prints them.
       const shown = (await renderQuote(d, quoteCfg(layout))).pdf;
       const shownTexts = rawRuns(shown).map((r) => r.text.trim());
@@ -1192,7 +1192,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
     const leftEdge = box.x + box.w - QUOTE_WIDTHS.quoteFields;
     const left = linesOfRuns(runsInBlock(pdf, group, layout, "parties").filter((r) => r.x < leftEdge));
     expect(left.map((l) => l.text)).toEqual([
-      "Attn: Casey Example", "Accounts Payable", "Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345",
+      "Attn: Jordan Example", "Accounts Payable", "Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412",
     ]);
     for (const line of left) expect(Math.abs(line.runs[0].x - (box.x + QUOTE_WIDTHS.partiesIndent)), line.text).toBeLessThanOrEqual(RUN_TOL);
     expectSameBlock(canvasBlockLines(pdf, group, layout, "parties"), await flowBlockLines(d, flowOnly(["parties"])));
@@ -1210,14 +1210,14 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       expectSameBlock(lines, canvasBlockLines(hidden.pdf, hidden.group, hiddenLayout, "closing"));
       expect(Math.abs(blockHeight(blank.group, layout, "closing") - blockHeight(hidden.group, hiddenLayout, "closing")))
         .toBeLessThanOrEqual(MARK_TOL);
-      expect(lines.filter((l) => l.text.includes("Ending"))).toEqual([]);
+      expect(lines.filter((l) => l.text.includes("Prices are valid"))).toEqual([]);
       expect(lines.some((l) => l.text.includes(d.notes))).toBe(true);
       expectSameBlock(lines, await flowBlockLines(d, flowOnly(["closing"])));
     }, 60_000);
 
     it("a blank signer title prints nothing under the name: it prints as the row hidden", async () => {
       // Red when the flow's `closingBlock` (pdf/quote.ts) prints the title line whatever its text.
-      const d = richQuote({ signer: { name: "Mr. Johnathen Smith", title: "" } });
+      const d = richQuote({ signer: { name: "Morgan Example", title: "" } });
       const blank = await renderQuote(d, quoteCfg(layout));
       const hiddenLayout = hidingRow(layout, "closing", "signer_title");
       const hidden = await renderQuote(d, quoteCfg(hiddenLayout));
@@ -1230,7 +1230,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
       expect(signature(blank.pdf, blank.group)).toEqual([d.signer.name]);
       // Not vacuous: with a title, a line prints under the name.
       const titled = await renderQuote(richQuote(), quoteCfg(layout));
-      expect(signature(titled.pdf, titled.group)).toEqual([d.signer.name, "V.P. Sales"]);
+      expect(signature(titled.pdf, titled.group)).toEqual([d.signer.name, "Sales Manager"]);
     }, 60_000);
 
     it("the signature's rule is 230 pt, ending at the block's right edge", async () => {

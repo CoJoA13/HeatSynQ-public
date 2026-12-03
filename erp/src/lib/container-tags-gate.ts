@@ -9,8 +9,10 @@
 // A tag prints the order's lines (part number and quantity) and its container total, so the Lines
 // and Containers sections block; Serials, Charges and Loads are not on a tag, and a DENY list keeps a
 // section added later blocking until someone decides otherwise (`unsavedPresentExcluding`). The PO
-// box is an Overview blur-save that registers no section, the same accepted residual as the
-// traveler's (#518): a tag printed while a PO save is out can carry the old PO.
+// box is an Overview blur-save that registers no section while its save is out, the same accepted
+// residual as the traveler's (#518): a tag printed while a PO save is out can carry the old PO. An
+// Overview or Notes box that holds a text too long to save does register, under its own label
+// (ruling 17, PR 7a), and closes Print tags like any other unsaved work.
 //
 // Client-safe: imports a type only. tests/container-tags-gate.test.ts holds each rung and sentence.
 import type { Gate } from "./permission-ui";

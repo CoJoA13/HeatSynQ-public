@@ -78,8 +78,8 @@ describe("moveGate", () => {
 
   it("puts the gate's reason first, on every row, the ends included", () => {
     for (let index = 0; index < 3; index++) {
-      expect(moveGate(refused, index, 3, -1)).toEqual({ disabled: true, title: "Requires parts.edit" });
-      expect(moveGate(refused, index, 3, 1)).toEqual({ disabled: true, title: "Requires parts.edit" });
+      expect(moveGate(refused, index, 3, -1)).toEqual({ disabled: true, title: "Requires the Parts edit permission." });
+      expect(moveGate(refused, index, 3, 1)).toEqual({ disabled: true, title: "Requires the Parts edit permission." });
     }
   });
 

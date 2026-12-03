@@ -31,7 +31,7 @@ export function EntryContainerRow({ container: c, index, containerTypes, errorFi
   // so a change of type below writes `typeId` alone and an untyped box follows the new type.
   const shown = entryTareEach(c.tareEachOverride, typeDefaultTare(containerTypes, c.typeId));
   return (
-    <div className="mb-4 border-b border-line pb-3 text-sm">
+    <div data-row-first={c.id} className="mb-4 border-b border-line pb-3 text-sm">
       <div className="grid items-end gap-3 sm:grid-cols-5">
         <label className="block">
           Type

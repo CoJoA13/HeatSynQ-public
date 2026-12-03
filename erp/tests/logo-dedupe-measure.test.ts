@@ -100,26 +100,26 @@ describe("#670 measurement: a placed logo in a merged print, once per sheet grou
     const shipTo = await prisma.customerAddress.create({
       data: {
         customerId: customer.id, kind: "SHIP_TO", name: "Measure Dock", street: "1 Dock Way",
-        city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+        city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
       },
     });
     const code = await prisma.processStepCode.create({ data: { code: "M670", name: "Bake" } });
     const orders: OrderDetail[] = [];
     for (let i = 1; i <= 20; i++) {
       const part = await prisma.part.create({
-        data: { customerId: customer.id, partNumber: `M670-${i}`, name: `Measure Part ${i}`, eachWeight: "21.5000" },
+        data: { customerId: customer.id, partNumber: `M670-${i}`, name: `Measure Part ${i}`, eachWeight: "18.5000" },
       });
       const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
       await prisma.partProcessStep.create({
         data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Bake." },
       });
       const { order } = await asSystem(() => createOrder({
-        customerId: customer.id, poNumber: `PO-${i}`, lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+        customerId: customer.id, poNumber: `PO-${i}`, lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
       }));
       orders.push(order);
     }
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: orders.map((order) => ({
         orderId: order.id,
         lines: [{ orderLineId: order.lines[0].id, qty: order.lines[0].qty, weight: order.lines[0].weight, lineComplete: true }],

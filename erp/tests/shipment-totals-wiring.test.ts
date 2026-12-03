@@ -237,7 +237,9 @@ describe("ShipmentDetail: one call feeds every table", () => {
   });
 
   it("works every table out in one call, over the saved orders and the reports", () => {
-    expect(declared(SD, "totals")).toEqual(["shipmentTotals(savedShipmentTotalsInput(shipper.orders, reports))"]);
+    // One input feeds the tables and, since #819's ruling was built, the card's Pieces shipped.
+    expect(declared(SD, "totalsInput")).toEqual(["savedShipmentTotalsInput(shipper.orders, reports)"]);
+    expect(declared(SD, "totals")).toEqual(["shipmentTotals(totalsInput)"]);
   });
 
   it("hands each panel its own order's table and the reporter", () => {

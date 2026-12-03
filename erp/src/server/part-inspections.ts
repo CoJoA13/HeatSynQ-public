@@ -6,7 +6,7 @@ import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
-import { INSPECTION_MAX, INSPECTION_MIN } from "@/lib/part-boxes";
+import { INSPECTION_LOCATION, INSPECTION_MAX, INSPECTION_MIN, INSPECTION_SAMPLE_QTY } from "@/lib/part-boxes";
 
 export type InspectionRow = {
   id: string; inspectionCodeId: string; inspectionCodeName: string;
@@ -24,8 +24,10 @@ const FIELDS = {
   // traveler's Key-Characteristic Quantity column carries "8" on one row and "100%" on the
   // next, so anything numeric here would reject half of the real values. 60 chars is a column
   // width, not a domain rule — it exists so a paste of a paragraph can't blow the PDF's layout.
-  sampleQty: z.string().max(60).optional(),
-  location: z.string().max(200).optional(),
+  // Both limits are src/lib/part-boxes.ts's, which the Add row reads before it sends (ruling 17,
+  // T-118 and T-120).
+  sampleQty: z.string().max(INSPECTION_SAMPLE_QTY.max).optional(),
+  location: z.string().max(INSPECTION_LOCATION.max).optional(),
   sort: z.number().int().min(0),
 };
 const ADD = z.object(FIELDS).strict().superRefine((v, ctx) => {

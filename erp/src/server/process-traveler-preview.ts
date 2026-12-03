@@ -2,14 +2,15 @@ import { z } from "zod";
 import { Prisma } from "../../prisma/generated/prisma/client";
 import { prisma } from "./db";
 import { HttpError } from "./errors";
-import { assertProcessSize, parseProcessDocument, type ProcessDocumentInput } from "@/lib/process-document";
-import { deletedAddedCodes, readProcessDocumentProjection, validateProcessDocumentDraft } from "./process-document";
+import { PROCESS_TOO_LONG_TO_PREVIEW, assertProcessSize, parseProcessDocument, type ProcessDocumentInput } from "@/lib/process-document";
+import { deletedAddedCodes, readProcessDocumentProjection, refusedAs400, validateProcessDocumentDraft } from "./process-document";
 import { validateStepValue } from "./part-process-steps";
 import { travelerSettings, readTravelerData, buildTravelerDefinitions, type TravelerStep } from "./traveler";
 import { readSampleTravelerData } from "./traveler-sample";
 import { resolveTemplateForPrint } from "./template-assignments";
 import { templatePlacesLogo } from "@/lib/template-contracts/template-logo";
 import { renderDraftTraveler, jpegDataUri, pngDataUri } from "./pdf/render";
+import { permissionPhrase } from "../lib/permission-words";
 
 export type ProcessPreviewContext = { orderId: string; orderNumber: number; loadNumber: number };
 /** `context: null` asks for the SAMPLE preview (spec 2026-09-26 §5): the part's own details around
@@ -89,13 +90,18 @@ function draftTravelerSteps(before: Projection, document: ProcessDocumentInput, 
 }
 
 export async function renderProcessTravelerPreview(partId: string, input: unknown, access: ProcessPreviewAccess): Promise<{ pdf: Buffer; pageCount: number; generation: number; templateId: string; templateName: string; sample: boolean }> {
-  assertProcessSize(input);
+  // The whole request as read (the document, its context and generation), in the preview's own
+  // sentence: a preview is not a save. The document's parse below takes the same sentence for its
+  // own size checks, which a request round the page can still trip (an empty unit is parsed to
+  // null, two bytes more). Through the route the reader's 413 answers a longer body first, and the
+  // dialog refuses before it posts (`previewRequestBody`).
+  refusedAs400(() => assertProcessSize(input, PROCESS_TOO_LONG_TO_PREVIEW));
   const parsed = envelope.parse(input);
   const { context, generation } = parsed;
   // A real order needs orders.view (spec 2026-09-26 §5). Refused before the transaction opens, so a
   // refused request reads nothing: not whether the order, its load, the part or the baseline exist.
-  if (context !== null && !access.orders) throw new HttpError(403, "Previewing an order needs orders.view access");
-  const document = parseProcessDocument({ expectedBaselineToken: parsed.expectedBaselineToken, steps: parsed.steps });
+  if (context !== null && !access.orders) throw new HttpError(403, `Previewing an order requires ${permissionPhrase(["orders.view"])}.`);
+  const document = refusedAs400(() => parseProcessDocument({ expectedBaselineToken: parsed.expectedBaselineToken, steps: parsed.steps }, PROCESS_TOO_LONG_TO_PREVIEW));
   const snapshot = await prisma.$transaction(async tx => {
     const customerId = context === null ? await sampleCustomerId(tx, partId) : await orderCustomerId(tx, partId, context);
     const before = await readProcessDocumentProjection(tx, partId);

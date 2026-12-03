@@ -10,8 +10,14 @@ import { headerFormFrom, lineFormsFrom, type QuoteDetailData } from "../src/app/
 import {
   quoteBaselineFrom, quoteDraftFrom, quoteRecoveryAdapter, quoteSaveDirty, prepareQuoteSave,
   addQuoteLine, addQuotePrice, addQuoteBreak, removeQuoteLine, removeQuotePrice,
-  runQuoteSave, runQuoteNative, runQuoteDelete, type QuoteRecoveryCatalogs,
+  runQuoteSave, runQuoteNative, runQuoteDelete, type QuoteDraft, type QuoteRecoveryCatalogs,
 } from "../src/lib/quote-recovery";
+import { QUOTE_BOX, QUOTE_TAB_ANCHOR, quoteBreakBoxId, quoteLineBoxId, quoteOperationBoxId, quoteTabForBox } from "../src/lib/quote-box-ids";
+import { quoteTabs } from "../src/lib/quote-tabs";
+import { openDecision } from "../src/lib/record-tabs";
+import { focusWhenShown } from "../src/lib/focus-when-shown";
+import { markRefused, refusedBox } from "../src/lib/refused-boxes";
+import { denialSentence } from "@/lib/permission-words";
 
 const catalogs: QuoteRecoveryCatalogs = {
   permissions: ["quotes.edit", "quotes.view", "parts.view", "customers.view", "action.manage_users"],
@@ -161,7 +167,8 @@ describe("quote recovery", () => {
       prices: [{ ...d.lines[0].prices[0], unitPrice: "$4.50" }] }] }));
     const capture = vi.spyOn(binding, "capture");
     expect(prepareQuoteSave(binding, "invalid")).toEqual({ kind: "invalid", error:
-      "Line 1, Each weight (lb): must be greater than zero.\nLine 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36." });
+      "Line 1, Each weight (lb): must be greater than zero.\nLine 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36.",
+      fieldIds: [quoteLineBoxId("line-a", "eachWeight"), quoteOperationBoxId("price-a", "unitPrice")] });
     expect(capture).not.toHaveBeenCalled(); expect(store.getSnapshot().rows[0].pending).toBe(false);
   });
   it("a recovered draft keeps a refused decimal's text and is refused at Save, never at restore", () => {
@@ -173,7 +180,8 @@ describe("quote recovery", () => {
     expect(binding.getSnapshot().current!.data.lines[0].prices[0].unitPrice).toBe("not-a-unit-price");
     const capture = vi.spyOn(binding, "capture");
     expect(prepareQuoteSave(binding, "recovered")).toEqual({ kind: "invalid",
-      error: "Line 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36." });
+      error: "Line 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36.",
+      fieldIds: [quoteOperationBoxId("price-a", "unitPrice")] });
     expect(capture).not.toHaveBeenCalled();
   });
   it("a header-only Save is never refused for a line's stored text", () => {
@@ -188,6 +196,101 @@ describe("quote recovery", () => {
     binding.change(d => ({ ...d, header: { ...d.header, rfqNumber: "Header only" } }));
     const prepared = prepareQuoteSave(binding, "header"); expect(prepared.kind).toBe("ready"); if (prepared.kind !== "ready") return;
     expect(prepared.submission.payload).toEqual({ rfqNumber: "Header only" });
+  });
+  // Ruling 17 (T44 to T46, approved 2026-11-27): the header's three texts are refused by label
+  // before anything is sent, ahead of the line refusals, in one answer of one sentence per line.
+  it("refuses the header's over-long texts by label, ahead of the line refusals, before capture", () => {
+    const { binding, store } = openQuote(); binding.change(d => ({ ...d,
+      header: { ...d.header, rfqNumber: "R".repeat(201), notes: "N".repeat(4001), internalNotes: "I".repeat(4001) },
+      lines: [{ ...d.lines[0], partNameText: "P".repeat(201), prices: [{ ...d.lines[0].prices[0], unitPrice: "$4.50" }] }] }));
+    const capture = vi.spyOn(binding, "capture");
+    expect(prepareQuoteSave(binding, "invalid")).toEqual({ kind: "invalid", error: [
+      "RFQ number must be at most 200 characters.",
+      "Notes must be at most 4,000 characters.",
+      "Internal notes must be at most 4,000 characters.",
+      "Line 1: Name must be at most 200 characters.",
+      "Line 1, operation 1, Unit price: enter a number without $ or commas, such as 0.36.",
+    ].join("\n"), fieldIds: [QUOTE_BOX.rfqNumber, QUOTE_BOX.notes, QUOTE_BOX.internalNotes,
+      quoteLineBoxId("line-a", "name"), quoteOperationBoxId("price-a", "unitPrice")] });
+    expect(capture).not.toHaveBeenCalled(); expect(store.getSnapshot().rows[0].pending).toBe(false);
+  });
+  it("refuses an over-long header text when the lines did not change, each box alone", () => {
+    for (const [key, text, sentence] of [
+      ["rfqNumber", "R".repeat(201), "RFQ number must be at most 200 characters."],
+      ["notes", "N".repeat(4001), "Notes must be at most 4,000 characters."],
+      ["internalNotes", "I".repeat(4001), "Internal notes must be at most 4,000 characters."],
+    ] as const) {
+      const { binding } = openQuote(); binding.change(d => ({ ...d, header: { ...d.header, [key]: text } }));
+      const capture = vi.spyOn(binding, "capture");
+      expect(prepareQuoteSave(binding, "invalid")).toEqual({ kind: "invalid", error: sentence, fieldIds: [QUOTE_BOX[key]] });
+      expect(capture).not.toHaveBeenCalled();
+    }
+  });
+  it("a date still answers first and alone, as before", () => {
+    const { binding } = openQuote(); binding.change(d => ({ ...d, header: { ...d.header, expiryDate: "", rfqNumber: "R".repeat(201) } }));
+    expect(prepareQuoteSave(binding, "invalid")).toEqual({ kind: "invalid", error: "Expiry date is required.", fieldIds: [QUOTE_BOX.expiryDate] });
+  });
+  // Owner ruling 7 of 2026-11-27: each refusal answers the box it names, for the jump.
+  it("a blank date answers its own box, first and alone: the earliest of the three, whatever else is refused", () => {
+    for (const [blank, sentence, box] of [
+      [["quoteDate"], "Quote date is required.", QUOTE_BOX.quoteDate],
+      [["effectiveDate"], "Effective date is required.", QUOTE_BOX.effectiveDate],
+      [["expiryDate"], "Expiry date is required.", QUOTE_BOX.expiryDate],
+      [["expiryDate", "effectiveDate"], "Effective date is required.", QUOTE_BOX.effectiveDate],
+      [["expiryDate", "effectiveDate", "quoteDate"], "Quote date is required.", QUOTE_BOX.quoteDate],
+    ] as const) {
+      const { binding } = openQuote(); binding.change(d => ({ ...d,
+        header: { ...d.header, ...Object.fromEntries(blank.map(k => [k, ""])), notes: "N".repeat(4001) },
+        lines: [{ ...d.lines[0], quotedQty: "bad" }] }));
+      const capture = vi.spyOn(binding, "capture");
+      expect(prepareQuoteSave(binding, "invalid")).toEqual({ kind: "invalid", error: sentence, fieldIds: [box] });
+      expect(capture).not.toHaveBeenCalled();
+    }
+  });
+  it("answers one box a sentence, in the banner's order, the header's ahead of the lines'", () => {
+    const { binding } = openQuote(); binding.change(d => ({ ...d,
+      header: { ...d.header, internalNotes: "I".repeat(4001) },
+      lines: [{ ...d.lines[0], partNumberText: "", prices: [{ ...d.lines[0].prices[0], breaks: [{ ...d.lines[0].prices[0].breaks[0], price: "" }] }] }] }));
+    const prepared = prepareQuoteSave(binding, "invalid");
+    expect(prepared).toEqual({ kind: "invalid", error: [
+      "Internal notes must be at most 4,000 characters.",
+      "Line 1: pick a part or enter a free-text part number.",
+      "Line 1: a price break needs both a threshold and a price — delete the break instead of blanking it.",
+    ].join("\n"), fieldIds: [QUOTE_BOX.internalNotes, quoteLineBoxId("line-a", "partNumber"), quoteBreakBoxId("break-a", "price")] });
+    // One id a sentence, so the first id is the first sentence's box.
+    expect(prepared.kind === "invalid" && prepared.fieldIds.length).toBe(3);
+    expect(prepared.kind === "invalid" && prepared.error.split("\n").length).toBe(3);
+    // The first refused box decides the tab: a header text on Details & wording, a line's on Parts & pricing.
+    expect(prepared.kind === "invalid" && quoteTabForBox(prepared.fieldIds[0])).toBe("details");
+    const linesOnly = openQuote().binding; linesOnly.change(d => ({ ...d, lines: [{ ...d.lines[0], quotedQty: "bad" }] }));
+    const second = prepareQuoteSave(linesOnly, "invalid");
+    expect(second).toEqual({ kind: "invalid", error: "Line 1: quoted quantity must be a whole number from 1 to 2,147,483,647.",
+      fieldIds: [quoteLineBoxId("line-a", "quotedQty")] });
+    expect(second.kind === "invalid" && quoteTabForBox(second.fieldIds[0])).toBe("parts");
+  });
+  it("takes the header's texts exactly at their limits, the RFQ number measured trimmed as the server measures it", () => {
+    const { binding } = openQuote();
+    const header = { rfqNumber: `  ${"R".repeat(200)}  `, notes: "N".repeat(4000), internalNotes: "I".repeat(4000) };
+    binding.change(d => ({ ...d, header: { ...d.header, ...header } }));
+    const prepared = prepareQuoteSave(binding, "limits"); expect(prepared.kind).toBe("ready"); if (prepared.kind !== "ready") return;
+    // Sent as typed: the server's schema trims the RFQ number.
+    expect(prepared.submission.payload).toEqual(header);
+    // Notes are measured as typed: a trailing space is a character.
+    const typed = openQuote().binding; typed.change(d => ({ ...d, header: { ...d.header, notes: `${"N".repeat(4000)} ` } }));
+    expect(prepareQuoteSave(typed, "typed")).toEqual({ kind: "invalid", error: "Notes must be at most 4,000 characters.", fieldIds: [QUOTE_BOX.notes] });
+  });
+  it("a Save is never refused for a header text the operator did not change", () => {
+    // Review focus 4: a stored value is never refused. The header is sent by changed key
+    // (`headerPatch`), so a text the baseline already holds is neither sent nor checked.
+    const loaded = quoteBaselineFrom(detail(), catalogs);
+    const baseline = { ...loaded, header: { ...loaded.header, rfqNumber: "R".repeat(201), notes: "N".repeat(4001), internalNotes: "I".repeat(4001) } };
+    const clean = quoteDraftFrom(baseline);
+    const store = createDraftStore(); const owner = store.acceptIdentity(store.beginIdentityCheck(), "u1")!;
+    const binding = store.bind({ owner, record: { kind: "quote", id: "quote-a" }, editor: quoteRecoveryAdapter.kind }, { label: "Quote", href: "/quotes/quote-a" }, quoteRecoveryAdapter);
+    binding.attach("first"); const readId = binding.beginRead(); binding.acceptRead({ kind: "authorized", readId, baseline, editable: true }, clean);
+    binding.change(d => ({ ...d, header: { ...d.header, followUpDate: "2026-12-01" } }));
+    const prepared = prepareQuoteSave(binding, "stored"); expect(prepared.kind).toBe("ready"); if (prepared.kind !== "ready") return;
+    expect(prepared.submission.payload).toEqual({ followUpDate: "2026-12-01" });
   });
   it("known rejection retains current raw decimal text and unknown result never restores automatically", () => {
     // " 4.50 " passes the page's check (the server trims), so the write is sent and rejected there.
@@ -398,7 +501,25 @@ function actualQuoteCallback<T>(name: string, environment: Record<string, unknow
   }
   visit(source); if (!found) throw new Error(`Missing actual quote callback ${name}`);
   const code = ts.transpileModule(`return (${found.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-  return new Function(...Object.keys(environment), code)(...Object.values(environment)) as T;
+  // The lifted source words a denial through the leaf (ruling 13), so it is always in scope.
+  const withLeaf = { denialSentence, ...environment };
+  return new Function(...Object.keys(withLeaf), code)(...Object.values(withLeaf)) as T;
+}
+/** One of the page's own effects, found by a call its callback makes: the arrow handed to
+ *  `useEffect`, as written, over `environment`. */
+function actualQuoteEffect<T>(calls: string, environment: Record<string, unknown>): T {
+  const path = new URL("../src/app/quotes/[id]/QuoteDetail.tsx", import.meta.url);
+  const source = ts.createSourceFile(path.pathname, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: ts.Expression[] = [];
+  function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && node.expression.getText(source) === "useEffect" && node.arguments[0]?.getText(source).includes(`${calls}(`)) found.push(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  }
+  visit(source); if (found.length !== 1) throw new Error(`Expected one quote effect calling ${calls}, found ${found.length}`);
+  const code = ts.transpileModule(`return (${found[0].getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
+  // The lifted source words a denial through the leaf (ruling 13), so it is always in scope.
+  const withLeaf = { denialSentence, ...environment };
+  return new Function(...Object.keys(withLeaf), code)(...Object.values(withLeaf)) as T;
 }
 describe("actual QuoteDetail callbacks", () => {
   for (const scenario of ["empty", "invalid", "persisted-followup-failure"] as const) it(`actual save uses recovery seam for ${scenario}`, async () => {
@@ -411,10 +532,140 @@ describe("actual QuoteDetail callbacks", () => {
       getBrowserDraftSession: () => ({ readAuthorizationTicket: () => ({}), isReadAuthorized: () => true }), mounted: { current: true },
       setSaving: vi.fn(), runQuoteSave, newId: () => "actual-save", api, id: "quote-a", ApiError,
       invalidateHistory: history, setOverlapWarnings: vi.fn(), setError, load: async () => { throw new Error("follow-up read failed"); },
+      setRefused: vi.fn(), jumpToRefused: vi.fn(),
     });
     await save();
     if (scenario === "persisted-followup-failure") { expect(api).toHaveBeenCalledTimes(1); expect(history).toHaveBeenCalledTimes(1); expect(setError).toHaveBeenCalledWith("follow-up read failed"); expect(store.getSnapshot().count).toBe(0); }
     else { expect(api).not.toHaveBeenCalled(); expect(history).not.toHaveBeenCalled(); }
+  });
+  // Owner ruling 7 of 2026-11-27: a Save the PAGE refuses opens the tab of its first refused box,
+  // puts the cursor there and marks every box it names, as New shipment's does (R13). The page's
+  // own `save`, `jumpToRefused` and its two effects are lifted and run over the real leaves.
+  describe("a refused Save quote jumps to its first refused box", () => {
+    function actualSave(change: (d: QuoteDraft) => QuoteDraft, api: (...args: unknown[]) => Promise<unknown>) {
+      const { binding, store } = openQuote(); binding.change(change);
+      const setError = vi.fn(); const setRefused = vi.fn(); const jumpToRefused = vi.fn(); const write = vi.fn(api);
+      const save = actualQuoteCallback<() => Promise<void>>("save", {
+        binding, detail: detail(), header: binding.getSnapshot().current!.data.header, saving: false, editGate: { disabled: false },
+        getBrowserDraftSession: () => ({ readAuthorizationTicket: () => ({}), isReadAuthorized: () => true }), mounted: { current: true },
+        setSaving: vi.fn(), runQuoteSave, newId: () => "actual-save", api: write, id: "quote-a", ApiError,
+        invalidateHistory: vi.fn(), setOverlapWarnings: vi.fn(), setError, load: async () => {}, setRefused, jumpToRefused,
+      });
+      return { save, binding, store, write, setError, setRefused, jumpToRefused };
+    }
+    it("hands the banner's sentence and its boxes to the jump, sends nothing and leaves the draft as typed", async () => {
+      const p = actualSave(d => ({ ...d, header: { ...d.header, notes: "N".repeat(4001) }, lines: [{ ...d.lines[0], quotedQty: "bad" }] }), async () => ({}));
+      const before = p.binding.getSnapshot().current;
+      await p.save();
+      const message = "Notes must be at most 4,000 characters.\nLine 1: quoted quantity must be a whole number from 1 to 2,147,483,647.";
+      expect(p.setError.mock.calls).toEqual([[message]]);
+      expect(p.jumpToRefused.mock.calls).toEqual([[message, [QUOTE_BOX.notes, quoteLineBoxId("line-a", "quotedQty")]]]);
+      expect(p.write).not.toHaveBeenCalled();
+      // The draft store is untouched: the same draft, still counted as unsaved work, nothing pending.
+      expect(p.binding.getSnapshot().current).toBe(before);
+      expect(p.store.getSnapshot().count).toBe(1); expect(p.store.getSnapshot().rows[0].pending).toBe(false);
+    });
+    it("a blank date jumps to its own box alone", async () => {
+      const p = actualSave(d => ({ ...d, header: { ...d.header, effectiveDate: "", notes: "N".repeat(4001) } }), async () => ({}));
+      await p.save();
+      expect(p.jumpToRefused.mock.calls).toEqual([["Effective date is required.", [QUOTE_BOX.effectiveDate]]]);
+      expect(p.write).not.toHaveBeenCalled();
+    });
+    it("an accepted save jumps nowhere, and a new Save takes the last refusal's marks off first", async () => {
+      const p = actualSave(d => ({ ...d, header: { ...d.header, rfqNumber: "submitted" } }), async () => ({ ...detail(), rfqNumber: "submitted", warnings: [] }));
+      await p.save();
+      expect(p.write).toHaveBeenCalledTimes(1);
+      expect(p.jumpToRefused).not.toHaveBeenCalled();
+      expect(p.setRefused.mock.calls).toEqual([[null]]);
+      expect(p.setError.mock.calls).toEqual([[null]]);
+    });
+    it("a refusal the server makes keeps the banner and jumps nowhere", async () => {
+      const sentence = "lines.0.partNameText: Too big: expected string to have <=200 characters";
+      const p = actualSave(d => ({ ...d, header: { ...d.header, rfqNumber: "submitted" } }), async () => { throw new ApiError(sentence, 400); });
+      await p.save();
+      expect(p.write).toHaveBeenCalledTimes(1);
+      expect(p.setError.mock.calls).toEqual([[sentence]]);
+      expect(p.jumpToRefused).not.toHaveBeenCalled();
+      expect(p.setRefused.mock.calls).toEqual([[null]]);
+    });
+
+    function actualJump() {
+      const setRefused = vi.fn(); const setRefusedOpen = vi.fn();
+      const jumpToRefused = actualQuoteCallback<(message: string, ids: readonly string[]) => void>("jumpToRefused", {
+        setRefused, setRefusedOpen, refusalSeq: { current: 0 }, QUOTE_TAB_ANCHOR, quoteTabForBox,
+      });
+      /** The tab RecordTabs selects for the newest request, by its own decision over the page's tabs. */
+      const opened = (honoured: string | null = null) => openDecision(honoured, setRefusedOpen.mock.lastCall![0] as { id: string; key: string } | null, quoteTabs());
+      return { jumpToRefused, setRefused, setRefusedOpen, opened };
+    }
+    it("asks RecordTabs for the first refused box's tab: Details & wording for a header box, Parts & pricing for a row's", () => {
+      const j = actualJump();
+      const header = [QUOTE_BOX.rfqNumber, quoteLineBoxId("line-a", "name")]; const rows = [quoteBreakBoxId("break-a", "price"), QUOTE_BOX.notes];
+      // Parts & pricing is the tab the page opens on; a header refusal asks for Details & wording.
+      j.jumpToRefused("first", header);
+      expect(j.setRefused.mock.lastCall).toEqual([{ message: "first", ids: header }]);
+      expect(j.setRefusedOpen.mock.lastCall).toEqual([{ id: "header", key: "1" }]);
+      expect(j.opened()).toEqual({ honoured: "1", select: "details" });
+      // And the reverse: with Details & wording open, a row's refusal asks for Parts & pricing.
+      j.jumpToRefused("second", rows);
+      expect(j.setRefusedOpen.mock.lastCall).toEqual([{ id: "lines", key: "2" }]);
+      expect(j.opened("1")).toEqual({ honoured: "2", select: "parts" });
+      // The same refusal again takes a fresh key and a fresh object, so the tab is asked for and
+      // the box focused again after the operator moved away.
+      j.jumpToRefused("second", rows);
+      expect(j.setRefusedOpen.mock.lastCall).toEqual([{ id: "lines", key: "3" }]);
+      expect(j.opened("2")).toEqual({ honoured: "3", select: "parts" });
+      expect(j.setRefused.mock.calls[2][0]).not.toBe(j.setRefused.mock.calls[1][0]);
+      expect(j.setRefused.mock.calls[2][0]).toEqual(j.setRefused.mock.calls[1][0]);
+    });
+    it("asks for no tab when a refusal names no box", () => {
+      const j = actualJump(); j.jumpToRefused("nothing named", []);
+      expect(j.setRefusedOpen.mock.calls).toEqual([[null]]);
+    });
+
+    /** A stand-in box: enough of an element for `refusedBox`, `markRefused` and `focusWhenShown`. */
+    function box(shown: () => boolean = () => true) {
+      const attrs: Record<string, string> = {};
+      return { attrs, focus: vi.fn(), scrollIntoView: vi.fn(), get offsetParent() { return shown() ? {} : null; },
+        matches: (selector: string) => selector.split(",").includes("input"), querySelector: () => null,
+        hasAttribute: (name: string) => name in attrs, setAttribute: (name: string, value: string) => { attrs[name] = value; },
+        removeAttribute: (name: string) => { delete attrs[name]; } };
+    }
+    const page = (boxes: Record<string, ReturnType<typeof box>>) => ({ getElementById: (id: string) => boxes[id] ?? null });
+    it("puts the cursor in the first refused box once its panel shows, and in no other", () => {
+      const frames: (() => void)[] = []; vi.stubGlobal("requestAnimationFrame", (cb: () => void) => { frames.push(cb); return frames.length; });
+      vi.stubGlobal("cancelAnimationFrame", () => {});
+      try {
+        const step = () => { const run = frames.splice(0); run.forEach(cb => cb()); };
+        let shown = false; const first = box(() => shown); const second = box();
+        const document = page({ [QUOTE_BOX.notes]: first, [quoteLineBoxId("line-a", "quotedQty")]: second });
+        const effect = (refused: unknown) => actualQuoteEffect<() => (() => void) | undefined>("focusWhenShown", { refused, focusWhenShown, refusedBox, document });
+        const cancel = effect({ message: "m", ids: [QUOTE_BOX.notes, quoteLineBoxId("line-a", "quotedQty")] })();
+        expect(typeof cancel).toBe("function");
+        // The box's tab is still opening: a box in a hidden panel takes no focus.
+        step(); step(); expect(first.focus).not.toHaveBeenCalled();
+        shown = true; step();
+        expect(first.focus).toHaveBeenCalledTimes(1); expect(first.scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(second.focus).not.toHaveBeenCalled();
+        // Nothing refused, or a refusal naming no box: nothing is waited for.
+        expect(effect(null)()).toBeUndefined(); expect(effect({ message: "m", ids: [] })()).toBeUndefined();
+        expect(frames).toEqual([]);
+      } finally { vi.unstubAllGlobals(); }
+    });
+    it("marks every refused box while the banner shows that Save's sentence, and takes the marks off after", () => {
+      const a = box(); const b = box(); const untouched = box();
+      const document = page({ [QUOTE_BOX.rfqNumber]: a, [quoteOperationBoxId("price-a", "notes")]: b, [QUOTE_BOX.notes]: untouched });
+      const refused = { message: "the Save's sentence", ids: [QUOTE_BOX.rfqNumber, quoteOperationBoxId("price-a", "notes")] };
+      const effect = (error: string | null, held: unknown = refused) => actualQuoteEffect<() => (() => void) | undefined>("markRefused", { refused: held, error, markRefused, document });
+      const cleanup = effect("the Save's sentence")();
+      expect([a.attrs, b.attrs, untouched.attrs]).toEqual([{ "aria-invalid": "true" }, { "aria-invalid": "true" }, {}]);
+      // React runs the cleanup when the banner changes or a new Save starts (`refused` goes null).
+      cleanup!();
+      expect([a.attrs, b.attrs]).toEqual([{}, {}]);
+      // Another message in the banner (a later action's, or none): no box is marked.
+      expect(effect("Another sentence")()).toBeUndefined(); expect(effect(null)()).toBeUndefined(); expect(effect("the Save's sentence", null)()).toBeUndefined();
+      expect([a.attrs, b.attrs]).toEqual([{}, {}]);
+    });
   });
   it("actual delete blocker GET never adopts or erases the current quote", async () => {
     const { binding, store } = openQuote(); binding.change(d => ({ ...d, header: { ...d.header, rfqNumber: "keep this input" } }));
@@ -464,7 +715,7 @@ describe("fresh quote read authorization race", () => {
       getBrowserDraftSession: () => session, checkIdentity, readCatalogs, quoteBaselineFrom, quoteDraftFrom, showAccepted, setError, readIdRef: { current: 0 },
     });
     let failure: unknown; try { await load(); } catch (error) { failure = error; }
-    expect((failure as Error | undefined)?.message).toBe("Requires quotes.view");
+    expect((failure as Error | undefined)?.message).toBe("Requires the Quotes view permission.");
     expect(seen).toEqual(["/api/quotes/quote-a", "/api/auth/me"]);
     expect(showAccepted).not.toHaveBeenCalled(); expect(binding.getSnapshot().mode).toBe("unavailable");
     expect(binding.getSnapshot().savedBaseline).toBeUndefined(); expect(binding.getSnapshot().current).toBeUndefined();
@@ -476,7 +727,7 @@ describe("fresh quote read authorization race", () => {
     const result = await runQuoteNative({ binding, write: async () => detail(), detail: d => d,
       catalogs: async () => ({ ...catalogs, permissions: ["quotes.edit"] }), authorized: () => true, acknowledged, accepted });
     expect(result.kind).toBe("failed");
-    if (result.kind === "failed") expect((result.error as Error).message).toBe("Requires quotes.view");
+    if (result.kind === "failed") expect((result.error as Error).message).toBe("Requires the Quotes view permission.");
     expect(acknowledged).toHaveBeenCalledTimes(1); expect(accepted).not.toHaveBeenCalled();
     expect(binding.getSnapshot().mode).toBe("unavailable"); expect(binding.getSnapshot().savedBaseline).toBeUndefined();
     expect(binding.getSnapshot().current).toBeUndefined(); expect(binding.getSnapshot().reference).toBeUndefined(); expect(store.getSnapshot().count).toBe(1);
@@ -487,7 +738,7 @@ describe("fresh quote read authorization race", () => {
     const result = await runQuoteNative({ binding, write: async () => { throw new Error("close refused"); }, detail: (d: QuoteDetailData) => d,
       catalogs: async () => ({ ...catalogs, permissions: ["quotes.edit"] }), authorized: () => true, acknowledged, accepted: vi.fn(), rollback: async () => detail(), rolledBack });
     expect(result.kind).toBe("failed");
-    if (result.kind === "failed") expect((result.error as Error).message).toBe("Requires quotes.view");
+    if (result.kind === "failed") expect((result.error as Error).message).toBe("Requires the Quotes view permission.");
     expect(acknowledged).not.toHaveBeenCalled(); expect(rolledBack).not.toHaveBeenCalled();
     expect(binding.getSnapshot().mode).toBe("unavailable"); expect(binding.getSnapshot().savedBaseline).toBeUndefined();
     expect(binding.getSnapshot().current).toBeUndefined(); expect(binding.getSnapshot().reference).toBeUndefined();

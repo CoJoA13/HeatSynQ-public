@@ -15,5 +15,6 @@ export const CONTACT_FLAGS = [
   { key: "getsCerts", label: "Certs" },
 ] as const;
 
-/** Column order for spreadsheet paste, and the header hint shown above the paste box. */
+/** Column order for spreadsheet paste, as the schema keys them. The hint above the paste box and
+ *  the too-many-columns sentence name them by `CUSTOMER_PASTE_LABELS` (`customer-boxes.ts`). */
 export const CUSTOMER_PASTE_COLUMNS = ["code", "name", "defaultPo", "orderNotes"] as const;

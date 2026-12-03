@@ -57,8 +57,9 @@ function section() {
   return { ...h, owner, stamps, intents, holder, log, navigationLifetime, answers, router, askDiscard, setError, load, run };
 }
 
-/** What one run logs up to its POST, the answer still out. */
-const SENT = ["capture", "confirm", "creating true", "POST"];
+/** What one run logs up to its POST, the answer still out. A create that is sent clears the last
+ *  create's refusal first (`error null`): the read has a line of its own, so nothing else would. */
+const SENT = ["capture", "confirm", "error null", "creating true", "POST"];
 
 /** Lets every pending promise reaction and timer run. */
 const flush = () => new Promise((done) => setTimeout(done, 0));
@@ -86,7 +87,7 @@ describe("hub Create invoice: a Create whose departure was cancelled reads the I
       settle(s.answers[0]); await pending; await flush();
       expect(s.log).toEqual([...SENT, "load", "creating false"]);
       expect(s.load).toHaveBeenCalledExactlyOnceWith();
-      expect(s.setError).not.toHaveBeenCalled(); expect(shell.isCurrent()).toBe(true);
+      expect(s.setError).not.toHaveBeenCalledWith(expect.any(String)); expect(shell.isCurrent()).toBe(true);
     },
   );
 

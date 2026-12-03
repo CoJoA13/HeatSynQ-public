@@ -42,7 +42,7 @@ describe("A/R receipts ledger", () => {
     });
     const order = await prisma.order.create({
       data: {
-        orderNumber: 91001, customerId: customer.id,
+        orderNumber: 58501, customerId: customer.id,
         receivedDate: new Date("2026-08-01"), requestDate: new Date("2026-08-05"),
       },
     });

@@ -4,8 +4,10 @@ import { storedTareEach } from "./helpers/shipment-rows";
 import { runWithContext } from "@/server/context";
 import { readAudit } from "@/server/audit";
 import { createOrder, getOrder, updateOrder, updateLine, type OrderDetail } from "@/server/orders";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import {
-  createShipper, getShipper, voidShipper, reverseShipper, replaceShipperLines, readShippingTicketData, ticketSettings,
+  createShipper, getShipper, voidShipper, reverseShipper, replaceShipperLines, replaceShipperContainers, updateShipper,
+  readShippingTicketData, ticketSettings,
   type ShipperCreateResult,
 } from "@/server/shippers";
 import { SUPERSEDED_CLOSE_SHORT_REASON } from "@/server/ship-ledger";
@@ -13,6 +15,7 @@ import { createInvoice, finalizeInvoice, getInvoice } from "@/server/invoices";
 import { reportTurnaround, type TurnaroundDetailRow } from "@/server/reports/turnaround";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
 import type { CertScopeValue } from "@/lib/cert-constants";
+import { readCreditHoldRefusal } from "@/lib/credit-hold-refusal";
 
 const asSystem = <T>(fn: () => Promise<T>) =>
   runWithContext({ actor: { id: null, name: "test" }, user: null }, fn);
@@ -154,8 +157,15 @@ describe("createShipper", () => {
 
   it("blocks a customer on credit hold and names them", async () => {
     const { order, customer } = await savedOrder({ creditHold: true });
-    await expect(createShipper(oneOrderInput(order), { canOverrideCreditHold: false }))
-      .rejects.toThrow(new RegExp(`${customer.name}.*credit hold`, "i"));
+    // R5: the sentence New shipment's banner reads into a link (tests/credit-hold-refusal.test.tsx).
+    const refusal = await createShipper(oneOrderInput(order), { canOverrideCreditHold: false }).then(() => null, (e: unknown) => e);
+    expect(refusal).toMatchObject({
+      status: 400,
+      message: `${customer.code} · ${customer.name} is on credit hold — see /customers/${customer.id} to lift it`,
+    });
+    expect(readCreditHoldRefusal((refusal as Error).message))
+      .toEqual({ lead: `${customer.code} · ${customer.name} is on credit hold`, href: `/customers/${customer.id}` });
+    expect(await prisma.shipper.count()).toBe(0);
   });
 
   it("allows the override with a reason and records it in the audit entry", async () => {
@@ -965,5 +975,134 @@ describe("getOrder shipped-to-date (the /shipping/new prefill seam)", () => {
     await voidShipper(prior.shipper.id, "loaded onto the wrong truck");
     ledger = new Map((await getOrder(order.id)).orderLineShippedToDate.map((e) => [e.orderLineId, e]));
     expect(ledger.get(lineA.id)).toMatchObject({ shippedToDateQty: 2, shippedToDateWeight: 5 });
+  });
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review (sentences approved 2026-11-27, rows T24 and T27
+// to T40). Both shipment pages state a box's ceiling in their own refusal, and that figure is one
+// the schemas here read from src/lib/shipment-boxes.ts. Every figure below is spelled out, never
+// read from the leaf: a limit moved there reds these cases as it reds the screens'
+// (shipment-line-save, shipment-container-rows, new-shipment-recovery, shipment-package-count,
+// modal). At its limit a value is stored and read back; one past it is refused by the schema, at
+// that field's path, before any transaction opens. No shipment schema trims, so a text at its
+// limit with one more space is refused too. The create schema and the header's update schema each
+// state the header limits, so each is driven on its own.
+describe("a shipment's boxes: the server's limits are the ones the screens state (ruling 17)", () => {
+  beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
+
+  const TEXTS = [["route", 200], ["comments", 4000], ["freightClass", 30], ["freightDescription", 200], ["proNumber", 30], ["scacCode", 30]] as const;
+  /** Every header text exactly at its limit, with a leading space: stored as sent means not trimmed. */
+  const atLimit = () => Object.fromEntries(TEXTS.map(([field, max]) => [field, ` ${"x".repeat(max - 1)}`]));
+  const shipments = () => prisma.shipper.count();
+
+  it("New shipment's six header texts (T31 to T37): each is stored at its limit as sent, and refused one character over", async () => {
+    const { order } = await savedOrder();
+    const texts = atLimit();
+    const { shipper } = await asSystem(() => createShipper({ ...oneOrderInput(order), ...texts }, { canOverrideCreditHold: false }));
+    expect(await getShipper(shipper.id)).toMatchObject(texts);
+    for (const [field, max] of TEXTS) {
+      await refusedTooBig(() => asSystem(() => createShipper({ ...oneOrderInput(order), [field]: "x".repeat(max + 1) }, { canOverrideCreditHold: false })), [field], max);
+      await refusedTooBig(() => asSystem(() => createShipper({ ...oneOrderInput(order), [field]: `${"x".repeat(max)} ` }, { canOverrideCreditHold: false })), [field], max);
+    }
+    expect(await shipments()).toBe(1);
+  });
+
+  it("the saved shipment's six header texts: the update schema holds the same limits", async () => {
+    const { order } = await savedOrder();
+    const { shipper } = await asSystem(() => createShipper(oneOrderInput(order), { canOverrideCreditHold: false }));
+    const texts = atLimit();
+    expect(await asSystem(() => updateShipper(shipper.id, texts))).toMatchObject(texts);
+    for (const [field, max] of TEXTS) {
+      await refusedTooBig(() => asSystem(() => updateShipper(shipper.id, { [field]: "x".repeat(max + 1) })), [field], max);
+      await refusedTooBig(() => asSystem(() => updateShipper(shipper.id, { [field]: `${"x".repeat(max)} ` })), [field], max);
+    }
+    expect(await getShipper(shipper.id)).toMatchObject(texts);
+  });
+
+  it("Package count (T24, T35): 2,147,483,647 is stored and one more refused, on a new shipment and on a saved one", async () => {
+    const { order } = await savedOrder();
+    const { shipper } = await asSystem(() => createShipper({ ...oneOrderInput(order), packageCount: 2_147_483_647 }, { canOverrideCreditHold: false }));
+    expect((await getShipper(shipper.id)).packageCount).toBe(2_147_483_647);
+    await refusedTooBig(() => asSystem(() => createShipper({ ...oneOrderInput(order), packageCount: 2_147_483_648 }, { canOverrideCreditHold: false })),
+      ["packageCount"], 2_147_483_647);
+    expect(await shipments()).toBe(1);
+    // The saved shipment's own schema: down to 7, back up to the ceiling, never past it.
+    expect((await asSystem(() => updateShipper(shipper.id, { packageCount: 7 }))).packageCount).toBe(7);
+    expect((await asSystem(() => updateShipper(shipper.id, { packageCount: 2_147_483_647 }))).packageCount).toBe(2_147_483_647);
+    await refusedTooBig(() => asSystem(() => updateShipper(shipper.id, { packageCount: 2_147_483_648 })), ["packageCount"], 2_147_483_647);
+    expect((await getShipper(shipper.id)).packageCount).toBe(2_147_483_647);
+  });
+
+  it("a line's ship-now quantity (T27, T39): 2,147,483,647 is stored and one more refused, at both doors", async () => {
+    const { order } = await savedOrder();
+    const line = (qty: number) => ({ orderLineId: order.lines[0].id, qty, weight: "1.00", lineComplete: false });
+    const input = oneOrderInput(order);
+    const { shipper } = await asSystem(() => createShipper({ ...input, orders: [{ ...input.orders[0], lines: [line(2_147_483_647)] }] }, { canOverrideCreditHold: false }));
+    expect(shipper.orders[0].lines[0].qty).toBe(2_147_483_647);
+    await refusedTooBig(() => asSystem(() => createShipper({ ...input, orders: [{ ...input.orders[0], lines: [line(2_147_483_648)] }] }, { canOverrideCreditHold: false })),
+      ["orders", 0, "lines", 0, "qty"], 2_147_483_647);
+    expect(await shipments()).toBe(1);
+    // Save lines: the bare list and the wrapped form that carries an override reason.
+    const so = shipper.orders[0].id;
+    await refusedTooBig(() => asSystem(() => replaceShipperLines(shipper.id, so, [line(2_147_483_648)])), [0, "qty"], 2_147_483_647);
+    await refusedTooBig(() => asSystem(() => replaceShipperLines(shipper.id, so, { lines: [line(2_147_483_648)] })), ["lines", 0, "qty"], 2_147_483_647);
+    expect((await asSystem(() => replaceShipperLines(shipper.id, so, [line(2_147_483_646)]))).orders[0].lines[0].qty).toBe(2_147_483_646);
+    expect((await asSystem(() => replaceShipperLines(shipper.id, so, [line(2_147_483_647)]))).orders[0].lines[0].qty).toBe(2_147_483_647);
+  });
+
+  it("a container row's number of containers (T28, T40): 2,147,483,647 is stored and one more refused, at both doors", async () => {
+    const { order } = await savedOrder();
+    const containerType = await prisma.containerType.create({ data: { name: "SR Basket" } });
+    const orderContainer = await prisma.orderContainer.create({ data: { orderId: order.id, typeId: containerType.id, position: 1, count: 2 } });
+    const row = (count: number) => ({ orderContainerId: orderContainer.id, count });
+    const input = oneOrderInput(order);
+    const { shipper } = await asSystem(() => createShipper({ ...input, orders: [{ ...input.orders[0], containers: [row(2_147_483_647)] }] }, { canOverrideCreditHold: false }));
+    expect(shipper.orders[0].containers[0].count).toBe(2_147_483_647);
+    await refusedTooBig(() => asSystem(() => createShipper({ ...input, orders: [{ ...input.orders[0], containers: [row(2_147_483_648)] }] }, { canOverrideCreditHold: false })),
+      ["orders", 0, "containers", 0, "count"], 2_147_483_647);
+    expect(await shipments()).toBe(1);
+    const so = shipper.orders[0].id;
+    await refusedTooBig(() => asSystem(() => replaceShipperContainers(shipper.id, so, { containers: [row(2_147_483_648)] })), ["containers", 0, "count"], 2_147_483_647);
+    expect((await asSystem(() => replaceShipperContainers(shipper.id, so, { containers: [row(5)] }))).orders[0].containers[0].count).toBe(5);
+    expect((await asSystem(() => replaceShipperContainers(shipper.id, so, { containers: [row(2_147_483_647)] }))).orders[0].containers[0].count).toBe(2_147_483_647);
+  });
+
+  it("New shipment's credit hold override reason (T38): 1,000 characters are recorded, 1,001 refused, and it is not trimmed before it is measured", async () => {
+    const { order } = await savedOrder({ creditHold: true });
+    const reason = "r".repeat(1000);
+    await refusedTooBig(() => asSystem(() => createShipper({ ...oneOrderInput(order), creditHoldReason: `${reason}r` }, { canOverrideCreditHold: true })), ["creditHoldReason"], 1000);
+    await refusedTooBig(() => asSystem(() => createShipper({ ...oneOrderInput(order), creditHoldReason: `${reason} ` }, { canOverrideCreditHold: true })), ["creditHoldReason"], 1000);
+    expect(await shipments()).toBe(0);
+    const { shipper } = await asSystem(() => createShipper({ ...oneOrderInput(order), creditHoldReason: reason }, { canOverrideCreditHold: true }));
+    const entry = await prisma.auditLog.findFirst({ where: { entity: "shipper", entityId: shipper.id } });
+    expect(JSON.stringify(entry)).toContain(reason);
+  });
+
+  it("Save lines' credit hold override reason (T29): 1,000 characters are recorded, 1,001 refused", async () => {
+    const { order, customer } = await savedOrder();
+    const { shipper } = await asSystem(() => createShipper(oneOrderInput(order), { canOverrideCreditHold: false }));
+    await prisma.customer.update({ where: { id: customer.id }, data: { creditHold: true } });
+    const so = shipper.orders[0].id;
+    const lines = [{ orderLineId: order.lines[0].id, qty: 4, weight: "10.00", lineComplete: false }];
+    const reason = "r".repeat(1000);
+    await refusedTooBig(() => asSystem(() => replaceShipperLines(shipper.id, so, { lines, creditHoldReason: `${reason}r` }, { canOverrideCreditHold: true })), ["creditHoldReason"], 1000);
+    await refusedTooBig(() => asSystem(() => replaceShipperLines(shipper.id, so, { lines, creditHoldReason: `${reason} ` }, { canOverrideCreditHold: true })), ["creditHoldReason"], 1000);
+    expect((await getShipper(shipper.id)).orders[0].lines[0].qty).toBe(order.lines[0].qty);
+    const after = await asSystem(() => replaceShipperLines(shipper.id, so, { lines, creditHoldReason: reason }, { canOverrideCreditHold: true }));
+    expect(after.orders[0].lines[0].qty).toBe(4);
+    const entries = await prisma.auditLog.findMany({ where: { entity: "shipper", entityId: shipper.id } });
+    expect(entries.some((entry) => entry.reason === reason)).toBe(true);
+  });
+
+  it("the Reverse dialog's reason (T30): 1,000 characters are recorded, 1,001 refused, and it is not trimmed before it is measured", async () => {
+    const { order } = await savedOrder();
+    const { shipper } = await asSystem(() => createShipper(oneOrderInput(order), { canOverrideCreditHold: false }));
+    const reason = "r".repeat(1000);
+    await refusedTooBig(() => asSystem(() => reverseShipper(shipper.id, { reason: `${reason}r` })), ["reason"], 1000);
+    await refusedTooBig(() => asSystem(() => reverseShipper(shipper.id, { reason: `${reason} ` })), ["reason"], 1000);
+    expect(await shipments()).toBe(1);
+    const { shipper: reversal } = await asSystem(() => reverseShipper(shipper.id, { reason }));
+    const entry = await prisma.auditLog.findFirst({ where: { entity: "shipper", entityId: reversal.id } });
+    expect(JSON.stringify(entry)).toContain(reason);
   });
 });

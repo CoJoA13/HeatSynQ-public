@@ -2,8 +2,14 @@
 // (#517). The grid keeps its amounts as text; each typed Amount and Write-off goes through the one
 // decimal rule against the server's apply-line box, so a refused box is named by its document and
 // column, and a save lists every refusal at once, in row order and, within a row, in column order.
+//
+// A write-off's Reason (owner ruling 17 of the 2026-11-26 screen review, row T61) is named by its
+// document alone, as the grid's `a write-off needs a reason.` is. The grid sends the reason
+// trimmed, so the trimmed text is what is measured against the limit the apply schema reads
+// (`WRITE_OFF_REASON`). A reason typed beside no write-off amount is not sent, so it is not read.
 import { decimalRefusal } from "./decimal-entry";
-import { APPLY_LINE_AMOUNT, APPLY_LINE_WRITE_OFF } from "./money-boxes";
+import { APPLY_LINE_AMOUNT, APPLY_LINE_WRITE_OFF, WRITE_OFF_REASON } from "./money-boxes";
+import { textRefusal } from "./text-entry";
 
 export type ApplyLine = { invoiceId: string; type: "PAYMENT" | "DISCOUNT" | "WRITE_OFF"; amount: string; reason?: string };
 
@@ -32,11 +38,13 @@ export function paymentApplyPayload(
     const writeOff = row.writeOffAmount.trim();
     if (writeOff !== "") {
       // Without the permission nothing else about the box matters: the gate's own sentence, alone.
-      if (!writeOffGate.allowed) return { ok: false, error: writeOffGate.title ?? "Write-off access is required." };
+      if (!writeOffGate.allowed) return { ok: false, error: writeOffGate.title ?? "" };
       const refusal = decimalRefusal(`${row.documentNumber}, ${APPLY_LINE_WRITE_OFF.label}`, writeOff, APPLY_LINE_WRITE_OFF.box);
       if (refusal !== null) refusals.push(refusal);
       const reason = row.writeOffReason.trim();
+      const tooLong = textRefusal(reason, WRITE_OFF_REASON, { place: row.documentNumber });
       if (!reason) refusals.push(`${row.documentNumber}: a write-off needs a reason.`);
+      else if (tooLong !== null) refusals.push(tooLong);
       else if (refusal === null) lines.push({ invoiceId: row.key, type: "WRITE_OFF", amount: writeOff, reason });
     }
   }

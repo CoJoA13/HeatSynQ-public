@@ -60,10 +60,10 @@ async function fixture() {
   const other = await prisma.customer.create({ data: { code: "BETA", name: "Beta Co" } });
   const code = await prisma.processStepCode.create({ data: { code: "HT-01", name: "Austenitize" } });
   const lead = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "12.5000" },
   });
   const rider = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "12.5000" },
   });
   await giveSteps(lead.id, code.id);
   const containerType = await prisma.containerType.create({ data: { name: "Basket" } });
@@ -105,7 +105,7 @@ describe("order routes", () => {
 
     const creator = await signInWith(["orders.create"], "list-create-1");
     const created = await createRoute(bodyReq("http://t/api/orders", "POST", creator, {
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }), noParams);
     expect(created.status).toBe(200);
     const body = await created.json();
@@ -397,7 +397,7 @@ describe("order routes", () => {
     const lineId: string = (await added.json()).lines[1].id;
 
     const { order: otherOrder } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     const crossPatch = await patchLineRoute(
@@ -443,7 +443,7 @@ describe("order routes", () => {
     const editor = await signInWith(["orders.edit"], "serials-cross-1");
 
     const { order: otherOrder } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     const res = await replaceSerialsRoute(
@@ -778,7 +778,7 @@ describe("order routes", () => {
   it("GET /api/orders/[id]/process requires orders.view, renders the locked recipe, and stays 200 after the order voids and the part is soft-deleted", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     expect((await processRoute(

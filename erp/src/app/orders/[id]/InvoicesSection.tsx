@@ -14,6 +14,8 @@ import {
 import type { OrderStatusValue } from "@/lib/order-constants";
 import { askDiscard, captureDiscardNavigation } from "@/lib/use-unsaved-section";
 import { BUTTON_PRIMARY_COMPACT, CARD, LINK, NOTICE } from "@/lib/ui-classes";
+import { PanelMessage } from "@/components/PanelMessage";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 /** Local mirror of src/server/invoices.ts's `InvoiceListRow` — not imported from src/server/**
  *  (CLAUDE.md). Same shape `GET /api/orders/[id]/invoices` (`invoicesForOrder`, Task 16) and
@@ -53,6 +55,10 @@ export function InvoicesSection({
   // genuinely empty, healthy list — and must not leave `hasLiveInvoice` trusting an empty
   // `rows` it never actually got to fill. Mirrors InvoicingList.tsx's `loadCandidates`.
   const [loaded, setLoaded] = useState(false);
+  // The list read's own line, apart from Create invoice's `error` (the Certifications section's
+  // `loadError` shape): sharing one state closed the button, titled as a failed read, after any
+  // refused create, and only a reload opened it again.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -69,26 +75,26 @@ export function InvoicesSection({
       data = await api<InvoiceRow[]>(`/api/orders/${orderId}/invoices`);
     } catch (e) {
       if (latest.isCurrent(t)) {
-        setError((e as Error).message);
+        setLoadError((e as Error).message);
         setLoaded(true);
       }
       return;
     }
     if (!latest.isCurrent(t)) return;
     setRows(data);
-    setError(null);
+    setLoadError(null);
     setLoaded(true);
   }, [orderId, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
   // Trustworthy only once the load actually succeeded — an empty `rows` after a failed or
   // never-completed load says nothing about whether a live invoice exists.
-  const hasLiveInvoice = loaded && !error && rows.some((r) => r.kind === "INVOICE" && r.deletedAt === null);
+  const hasLiveInvoice = loaded && !loadError && rows.some((r) => r.kind === "INVOICE" && r.deletedAt === null);
   const createTitle = !createGate.allowed
     ? createGate.title
     : orderStatus !== "SHIPPED"
       ? "Only a fully shipped order can be invoiced"
-      : !loaded || error
+      : !loaded || loadError
         ? "Could not confirm this order's invoice status — reload the page to try again"
         : hasLiveInvoice
           ? "This order already has an invoice — open it below"
@@ -111,6 +117,9 @@ export function InvoicesSection({
     // attempt and the request are proved current again after it.
     if (!(await askDiscard())) { attempt.cancel(); return; }
     if (!attempt.isCurrent() || !ownRequest()) { attempt.cancel(); return; }
+    // A create that is sent clears the last create's refusal, and nothing else does: the server
+    // refuses a second live invoice for the order, so the button may open again after one.
+    setError(null);
     setCreating(true);
     let res: { invoice: { id: string } };
     try {
@@ -153,7 +162,7 @@ export function InvoicesSection({
     return (
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Invoices</h2>
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view invoices."}</p>
+        <PermissionNotice gate={viewGate} />
       </section>
     );
   }
@@ -168,9 +177,12 @@ export function InvoicesSection({
         </button>
       </div>
 
-      {error && <p className={`${NOTICE.refusal} mb-3`}>{error}</p>}
+      <PanelMessage message={error} />
+      {loadError && <p className={`${NOTICE.refusal} mb-3`}>{loadError}</p>}
 
-      {loaded && !error && rows.length === 0 ? (
+      {!loaded ? (
+        <p className="text-sm text-ink-500">Loading…</p>
+      ) : !loadError && rows.length === 0 ? (
         <p className="text-sm text-ink-500">No invoices raised against this order yet.</p>
       ) : rows.length > 0 ? (
         <table className="w-full text-sm">

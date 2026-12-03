@@ -77,7 +77,7 @@ async function orderWithChildren(customer: Customer): Promise<OrderDetail> {
     const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: `ASS-P${seq}-${n}`, eachWeight: "1.0000" } });
     const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
     await prisma.partProcessStep.create({ data: { revisionId: rev.id, position: 1, codeId: code.id, instruction: "Run." } });
-    await asSystem(() => addPartPrice(part.id, { processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH" }));
+    await asSystem(() => addPartPrice(part.id, { processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH" }));
     parts.push(part);
   }
   const binType = await prisma.containerType.create({ data: { name: `Bin ${seq}` } });

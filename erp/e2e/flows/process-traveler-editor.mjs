@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { login } from "../lib/auth.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
 import { assertNeverVisible, fillReliable, pickCombobox, pickProcessCode, processRows, processSection, waitForFocused, waitForValue, waitForProcessSaveSettled } from "../lib/ui.mjs";
@@ -22,7 +23,7 @@ const defaultText = "Heat to target.\n\nTime in: ________";
 const secondDefaultText = "Wash until clean.\n\nInspector: ________";
 const changedDefault = "Changed after the part copied it";
 const SEARCH = "Add a step — search code or name";
-const REQUIRES_EDIT = "Requires processes.edit";
+const REQUIRES_EDIT = "Requires the Processes edit permission.";
 const button = (page, name) => section(page).getByRole("button", { name, exact: true });
 const labelled = (page, name) => section(page).getByLabel(name, { exact: true });
 const dialogOf = page => page.getByRole("dialog", { name: "Traveler preview" });
@@ -46,6 +47,19 @@ async function table(page) {
   })));
 }
 const ids = async page => (await table(page)).map(row => row.id);
+/** Waits until the table reads `expected`, then asserts it, so a mismatch still prints the diff. For
+ *  a read the section makes on its own (the re-read after a refused save): the table can read no
+ *  rows for a moment after that read's last response, before the section draws the draft again
+ *  (public PR 6's first `e2e`, 2026-11-26, on a GitHub-hosted runner). */
+async function waitForTable(page, expected, label, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = await table(page);
+  while (!isDeepStrictEqual(last, expected) && Date.now() < deadline) {
+    await new Promise(r => { setTimeout(r, 100); });
+    last = await table(page);
+  }
+  assert.deepEqual(last, expected, label);
+}
 const withoutIds = state => state.map(({ code, instruction, parameters }) => ({ code, instruction, parameters }));
 
 async function save(page) {
@@ -369,7 +383,7 @@ export async function run(page, shot, ctx) {
   await reread;
   await identityRead;
   await stopRefuse();
-  assert.deepEqual(await table(page), beforeRefusal, "A refused save keeps the draft");
+  await waitForTable(page, beforeRefusal, "A refused save keeps the draft");
   await section(page).getByText("Save failed — draft retained", { exact: true }).waitFor();
 
   // 6. Save. Hold the real acknowledged save: both saves are disabled while it is open, and input
@@ -730,7 +744,7 @@ export async function run(page, shot, ctx) {
   await assertDisabledChipsRevealOnHover(page, 1, REQUIRES_EDIT);
   const restrictedPreview = page.waitForResponse(r => r.url() === previewUrl && r.request().method() === "POST");
   await button(page, "Preview traveler").click();
-  await dialog.getByText("A real order needs orders.view access, so this preview has a SAMPLE header.", { exact: true }).waitFor();
+  await dialog.getByText("A real order requires the Orders view permission, so this preview has a SAMPLE header.", { exact: true }).waitFor();
   const restrictedSample = await restrictedPreview;
   assert.equal(restrictedSample.status(), 200);
   assert.equal(restrictedSample.headers()["x-preview-sample"], "1", "Without orders.view the preview is a SAMPLE");

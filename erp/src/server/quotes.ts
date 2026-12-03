@@ -30,6 +30,10 @@ import { buildQuoteDefinition, type QuotePdfData, type QuotePdfLine } from "./pd
 import { PRICE_PER, PRICE_PER_LABELS, type PricePerValue } from "../lib/part-constants";
 import { INT4_MAX } from "../lib/order-constants";
 import {
+  LINE_PART_DESCRIPTION, LINE_PART_NAME, LINE_PART_NUMBER, OPERATION_QUOTE_NOTES, QUOTED_QTY,
+  QUOTE_INTERNAL_NOTES, QUOTE_NOTES, RFQ_NUMBER,
+} from "../lib/quote-boxes";
+import {
   QUOTE_STATUS_LABELS, QUOTE_EXPIRED_LABEL, type QuoteStatusValue,
 } from "../lib/quote-constants";
 
@@ -139,26 +143,29 @@ const PRICE = z.object({
   unitPrice: decimalBoxField(UNIT_PRICE.box),
   minimumCharge: decimalBoxField(MINIMUM_CHARGE.box),
   pricePer: z.enum(PRICE_PER).optional(),
-  notes: z.string().max(500).default(""), // the sample's per-row "Quote Notes" line
+  notes: z.string().max(OPERATION_QUOTE_NOTES.max).default(""), // the per-row notes line, printed under the step name
   breaks: z.array(BREAK).default([]),
 }).strict();
 
 // Free-text caps mirror the columns they stand in for: Part.partNumber max 60 / name max 200 /
 // description max 4000 (parts.ts FIELDS), reference names max 100 (reference.ts BASE) for the
 // material text. eachWeight mirrors Part.eachWeight's Decimal(10, 4), positive.
+// The three text caps, the operation's notes above, the header's three texts below and the quoted
+// quantity's bounds are read from `../lib/quote-boxes`, which the screens check before they send
+// (ruling 17): a limit is stated once.
 // `materialId` is a pick from the Materials list (#541); `materialText` stays accepted so a page
 // that predates it still saves, and `materialColumns` decides what is stored when both arrive. An
 // older page sending only `materialText` turns a pick into typed text on save (the constraint
 // mandates it: a line stores a pick or text, never both; rare, a tab left open across the deploy).
 const LINE = z.object({
   partId: z.string().min(1).nullable().optional(),
-  partNumberText: z.string().trim().max(60).default(""),
-  partNameText: z.string().max(200).default(""),
-  partDescriptionText: z.string().max(4000).default(""),
+  partNumberText: z.string().trim().max(LINE_PART_NUMBER.max).default(""),
+  partNameText: z.string().max(LINE_PART_NAME.max).default(""),
+  partDescriptionText: z.string().max(LINE_PART_DESCRIPTION.max).default(""),
   materialId: z.string().min(1).nullable().optional(),
   materialText: z.string().trim().max(100).default(""),
   eachWeight: decimalBoxField(QUOTE_EACH_WEIGHT.box),
-  quotedQty: z.number().int().min(1).max(INT4_MAX).nullable().optional(),
+  quotedQty: z.number().int().min(QUOTED_QTY.min).max(QUOTED_QTY.max).nullable().optional(),
   quotedUnlimited: z.boolean().default(false),
   prices: z.array(PRICE).default([]),
 }).strict();
@@ -170,13 +177,13 @@ const CREATE = z.object({
   effectiveDate: z.string().optional(),
   expiryDate: z.string().optional(),
   followUpDate: z.string().nullable().optional(),
-  rfqNumber: z.string().trim().max(200).default(""),
+  rfqNumber: z.string().trim().max(RFQ_NUMBER.max).default(""),
   quotedById: z.string().min(1).optional(),
   // Explicit id = validated pick; explicit null = none; ABSENT = the kind's live default row
   // (ruling 13) — three distinct states, so `.nullable().optional()`, never `.default(...)`.
   endingStatementId: z.string().min(1).nullable().optional(),
-  notes: z.string().max(4000).default(""), // prints
-  internalNotes: z.string().max(4000).default(""), // never prints (the cert notes-pair precedent)
+  notes: z.string().max(QUOTE_NOTES.max).default(""), // prints
+  internalNotes: z.string().max(QUOTE_INTERNAL_NOTES.max).default(""), // never prints (the cert notes-pair precedent)
   lines: z.array(LINE).min(1),
 }).strict();
 
@@ -1021,13 +1028,13 @@ const UPDATE = z.object({
   effectiveDate: z.string().optional(),
   expiryDate: z.string().optional(),
   followUpDate: z.string().nullable().optional(),
-  rfqNumber: z.string().trim().max(200).optional(),
+  rfqNumber: z.string().trim().max(RFQ_NUMBER.max).optional(),
   quotedById: z.string().min(1).optional(),
   // Explicit id = validated; explicit null = none; ABSENT = keep the stored pick. No re-default:
   // the kind's default row is an ENTRY default (spec §5.1), not a standing rule.
   endingStatementId: z.string().min(1).nullable().optional(),
-  notes: z.string().max(4000).optional(),
-  internalNotes: z.string().max(4000).optional(),
+  notes: z.string().max(QUOTE_NOTES.max).optional(),
+  internalNotes: z.string().max(QUOTE_INTERNAL_NOTES.max).optional(),
   // Whole-array replace when present (min 1 — a quote must keep at least one line, the create
   // rule); ABSENT leaves the line tree completely untouched (a header-only patch).
   lines: z.array(UPDATE_LINE).min(1).optional(),

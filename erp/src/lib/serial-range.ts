@@ -17,7 +17,7 @@ const MAX_EXPANSION = 10_000;
  *
  * - No `{...}` group: the trimmed input is the one serial.
  * - One `{start-end}` group: every integer from `start` to `end` inclusive, zero-padded to the
- *   width of the FIRST bound as written — "EC{001-25}" pads like "EC{001-025}" (Visual Shop's
+ *   width of the FIRST bound as written — "EC{001-25}" pads like "EC{001-025}" (the legacy system's
  *   convention: the end bound borrows the start's width, not its own).
  * - A prefix and/or suffix around the group carries through to every row unchanged
  *   ("{01-04}-B" → "01-B", "02-B", "03-B", "04-B").

@@ -14,7 +14,7 @@
  *
  * This contract is `negativeStyle`'s first real declarer (ruling 3): a credit's negative
  * amounts are what the knob formats. Today's value is `SIGN_AFTER_SYMBOL` — the 5A ruling's
- * "$-937.44", the sign between the "$" and the digits.
+ * "$-955.92", the sign between the "$" and the digits.
  *
  * Its canvas profile (`INVOICE_CANVAS`, design 2026-11-10 §4.1) was admitted in PR 1 of its lane ahead
  * of its paper; PR 3 put the docType in `CANVAS_PRINTS` (template-contracts/index.ts), so a layout is
@@ -268,8 +268,8 @@ export const INVOICE_CONTRACT: TemplateContract = {
     },
   ],
   textBlocks: [], // the invoice carries no standing paragraph — its texts are all data or labels
-  // `money()` prints "$937.44" / "$-937.44" (SIGN_AFTER_SYMBOL, 2 decimals, grouped thousands);
-  // `longDate` prints "July 29, 2026" — "MMMM D, YYYY" is the fixed set's token for that long
+  // `money()` prints "$955.92" / "$-955.92" (SIGN_AFTER_SYMBOL, 2 decimals, grouped thousands);
+  // `longDate` prints "July 23, 2026" — "MMMM D, YYYY" is the fixed set's token for that long
   // FULL-month style (the Task 1 DATE_FORMATS note; Task 12 maps token → rendering).
   formats: {
     negativeStyle: "SIGN_AFTER_SYMBOL", priceDecimals: 2, thousandsSeparator: true,

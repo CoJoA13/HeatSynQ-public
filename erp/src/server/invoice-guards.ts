@@ -106,7 +106,7 @@ export async function finalizedInvoicesFor(
 }
 
 /** Names the blocker and links to it — §5.14's discoverability rule, the shape every shipment
- *  refusal in Phase 4 already uses ("Packing List 092826, linked to its page"). An invoice carries
+ *  refusal in Phase 4 already uses ("Packing List 061744, linked to its page"). An invoice carries
  *  no number column of its own: its identifier IS the order number (P5A design §10 — the paper's
  *  `Invoice No.` is `invoice_number_prefix` + the order number), which is why discarding a draft
  *  "frees the order number for a new invoice" (§5.5). That prefix is a print-time setting and is

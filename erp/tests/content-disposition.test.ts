@@ -32,8 +32,8 @@ describe("contentDispositionValue — the shared leaf", () => {
   it("leaves a plain ASCII name byte-for-byte today's header (no filename* — the download tests' pin)", () => {
     expect(contentDispositionValue("inline", "statement-C100.pdf"))
       .toBe('inline; filename="statement-C100.pdf"');
-    expect(contentDispositionValue("inline", "traveler-91246.pdf"))
-      .toBe('inline; filename="traveler-91246.pdf"');
+    expect(contentDispositionValue("inline", "traveler-63508.pdf"))
+      .toBe('inline; filename="traveler-63508.pdf"');
   });
 
   it("strips CR/LF (header-injection / crash defense) — the whole value is free of line breaks", () => {

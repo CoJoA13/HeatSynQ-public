@@ -4,8 +4,8 @@
 //
 // Money never passes through a float multiplication. Prices are scaled to ten-thousandths and
 // quantities/weights to their own integer units, the products are integers, and the single
-// division back to cents rounds half away from zero. `144 × 6.51 = 937.4400000000001` in IEEE
-// 754; the invoice says $937.44.
+// division back to cents rounds half away from zero. `168 × 5.69 = 955.9200000000001` in IEEE
+// 754; the invoice says $955.92.
 //
 // Three choices this module makes deliberately, because each is money and none is visible in the
 // arithmetic on its own:

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { tabForLocation, tabsWithUnsaved } from "@/lib/record-tabs";
 import { INVOICE_TAB_LABEL, invoiceActionLabels, invoiceTabs, invoiceTitle } from "@/lib/invoice-tabs";
+import { INVOICE_HEADER_TEXTS } from "@/lib/money-boxes";
 
 describe("the invoice page's tabs", () => {
   it("names the three tabs in order, Header first", () => {
@@ -23,6 +24,19 @@ describe("the invoice page's tabs", () => {
   it("badges the lines grid's unsaved work on Lines alone (review focus 3)", () => {
     expect([...tabsWithUnsaved(invoiceTabs(), ["Invoice lines"])]).toEqual(["lines"]);
     expect(tabsWithUnsaved(invoiceTabs(), []).size).toBe(0);
+  });
+
+  it("badges Header for each of its four text boxes, which register only while one is marked Not saved (ruling 17, PR 7a)", () => {
+    // The labels the boxes register under, typed in the tab leaf and held here to the boxes' own.
+    const labels = Object.values(INVOICE_HEADER_TEXTS).map((text) => text.label);
+    expect(labels).toEqual(["PO number", "Terms", "Bill to", "Ship to"]);
+    expect(invoiceTabs().find((tab) => tab.key === "header")!.sections).toEqual(labels);
+    for (const label of labels) expect([...tabsWithUnsaved(invoiceTabs(), [label])]).toEqual(["header"]);
+    // A held box beside an unsaved grid badges both tabs; Documents & history lists nothing.
+    expect([...tabsWithUnsaved(invoiceTabs(), ["Invoice lines", "Ship to"])]).toEqual(["header", "lines"]);
+    expect(invoiceTabs().find((tab) => tab.key === "documents")!.sections).toEqual([]);
+    // The Invoice date, on the same tab, is not a text with a limit and registers nothing.
+    expect(tabsWithUnsaved(invoiceTabs(), ["Invoice date"]).size).toBe(0);
   });
 });
 

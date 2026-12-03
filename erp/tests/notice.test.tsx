@@ -9,7 +9,8 @@ import { NOTICE } from "@/lib/ui-classes";
 
 /**
  * The redesign's Notice (spec 2026-10-30 §4.3) and the shared controls that took its skin in PR 1a.
- * PanelMessage is deliberately NOT here: it keeps its text-only `<p role="alert">` form (ledger
+ * PanelMessage is deliberately NOT here: it keeps its `<p role="alert">` form, text but for the one
+ * credit-hold sentence's link (`RefusalText`, ruling 17's fourth pull request) (ledger
  * ruling, Task 4), because the E2E refusal readers (e2e/lib/refusal-lines.mjs) tell a page banner
  * (`p.bg-red-50`) from a panel message (`p[role="alert"].whitespace-pre-line`) by that very class,
  * and tests/shipment-panel-messages.test.ts pins its markup.

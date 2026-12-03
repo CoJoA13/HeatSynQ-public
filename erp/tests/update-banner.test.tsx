@@ -29,7 +29,7 @@ describe("UpdateBannerView", () => {
     expect(on).not.toContain("disabled");
     const off = render({ pending, hold: NOT_HELD, canHold: false });
     expect(off).toContain("disabled");
-    expect(off).toContain('title="Requires admin.edit"');
+    expect(off).toContain('title="Requires the Admin edit permission."');
   });
   it("a held release prints no install time and says who held it", () => {
     const out = render({ pending, hold: { held: true, fromVersion: "1.3.0", by: "Dana", at: "2026-11-19T15:00:00Z" }, canHold: false });
@@ -37,7 +37,7 @@ describe("UpdateBannerView", () => {
     expect(out).not.toContain("Tonight");
     expect(out).toContain("is held.");
     expect(out).toContain("Release hold");
-    expect(out).toContain('title="Requires admin.edit"');
+    expect(out).toContain('title="Requires the Admin edit permission."');
   });
   it("an agent-held release shows its reason", () => {
     const out = render({ pending: { ...pending, state: "held", reason: "Held for the month-end close." }, hold: NOT_HELD, canHold: true });

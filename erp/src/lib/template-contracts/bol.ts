@@ -302,8 +302,8 @@ export const BOL_CONTRACT: TemplateContract = {
     { key: "bol_liability_note", name: "Liability limitation note", defaultText: LIABILITY_NOTE },
     { key: "bol_fibre_note", name: "Fibre-box certification", defaultText: FIBRE_NOTE },
   ],
-  // `num()` groups thousands ("11,415"); the date knob defaults to `bolDate`'s own style
-  // ("Jul - 06 - 2026").
+  // `num()` groups thousands ("12,630"); the date knob defaults to `bolDate`'s own style
+  // ("Jul - 09 - 2026").
   formats: { thousandsSeparator: true, dateFormat: "MMM - DD - YYYY" },
   // Today's builder: defaultStyle 7pt; "STRAIGHT BILL OF LADING" (15pt) is the heading; 5.5pt is
   // the fine-print clause size.

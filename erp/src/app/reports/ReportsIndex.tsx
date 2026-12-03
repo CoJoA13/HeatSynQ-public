@@ -15,7 +15,7 @@ import type { ReportEntry } from "@/lib/report-registry";
 import { CARD, LINK, NOTICE } from "@/lib/ui-classes";
 
 export function ReportsIndex() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
   // never render as a genuinely empty, healthy index.
@@ -34,13 +34,11 @@ export function ReportsIndex() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<><ReportsNav /><PageHeader title="Reports" subtitle="Read-only answers to practical shop questions." /></>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -52,7 +50,9 @@ export function ReportsIndex() {
       {error && (
         <p className={`${NOTICE.refusal} mb-3`}>{error}</p>
       )}
-      {reports.length === 0 && loaded && !error ? (
+      {!loaded ? (
+        <p className="text-sm text-ink-500">Loading…</p>
+      ) : reports.length === 0 && !error ? (
         <p className="text-sm text-ink-500">No reports are available to you yet.</p>
       ) : (
         <ul className="space-y-2">

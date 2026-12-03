@@ -121,7 +121,7 @@ describe("SetupBanner (#110)", () => {
   // navigation retries (cheap for non-admins: the route 403s at mustCan, before any argon2).
   // The assertion IS that this await resolves rather than rejects.
   it("a failed fetch (the non-admin 403) clears data and re-arms for a retry", async () => {
-    stubFetch(403, { error: "You do not have permission for that" });
+    stubFetch(403, { error: "Requires the Admin view permission." });
 
     const next = await advanceSetupBannerState("/customers", INITIAL_SETUP_BANNER_STATE);
 

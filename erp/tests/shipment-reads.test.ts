@@ -254,7 +254,7 @@ describe("saved shipment: applyMutation registers each dispatch (#573, the hub's
       new ApiError("Order #1032 line 1: ship-now quantity exceeds the remainder", 409),
       new ApiError("Request failed (500)", 500),
       new ApiError("Not signed in", 401),
-      new ApiError("You do not have permission for that", 403),
+      new ApiError("Requires the Shipping edit permission.", 403),
       new TypeError("Failed to fetch"),
       new UnreadableAnswerError(WRITE_ANSWER_UNREADABLE, { cause: new SyntaxError("Unexpected end of JSON input") }),
     ];

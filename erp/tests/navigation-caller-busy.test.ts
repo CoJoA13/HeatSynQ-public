@@ -35,8 +35,8 @@ describe.each(["invoice", "reversal"] as const)("%s original-request busy owners
     const shell = h.holder.capture({ owner: h.owner, stamps: [] }); shell.cancel();
     h.finish(0); await pending; await new Promise((done) => setTimeout(done, 0)); // lets the re-read land (both kinds read again after a cancelled departure, #568 and #581)
     expect(h.setBusy.mock.calls).toEqual([[true], [false]]); expect(h.router.push).not.toHaveBeenCalled();
-    // The reversal re-read clears the action line first (#581); the invoice section sets no message (#568). Neither sets a message after the landed success.
-    expect(h.setError.mock.calls).toEqual(kind === "reversal" ? [[null]] : []);
+    // The reversal re-read clears the action line first (#581); the invoice section clears its create's own line when the create is sent (the list read has a line of its own). Neither sets a message after the landed success.
+    expect(h.setError.mock.calls).toEqual([[null]]);
   });
   it("older same-component completion cannot clear a newer request's busy state", async () => {
     const h = fixture(kind); const first = h.run(); await answered(); const second = h.run(); await answered(); expect(h.api).toHaveBeenCalledTimes(2);

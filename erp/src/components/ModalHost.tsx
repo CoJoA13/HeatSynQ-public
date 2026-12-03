@@ -8,7 +8,8 @@
 //
 // A reason request shows the leaf's question as the title and its "Reason for <verb>…" line as the
 // box's label; a blank answer keeps the dialog open and shows the caller's own refusal sentence
-// (the leaf marks the request `blank`). Enter in the box submits. No request is sent from here:
+// (the leaf marks the request `blank`), and an answer the caller's own check refuses shows that
+// check's sentence in the same place (`refused`, ruling 17). Enter in the box submits. No request is sent from here:
 // the caller does its own work with the answer, so the message-slot and write sweeps see nothing.
 // A password request hands the typed text to the caller's own `submit` (`sendPassword`), empties
 // the box on each send, and shows what the caller answered under it.
@@ -55,7 +56,7 @@ function Body({ request, titleId }: { request: ModalRequest; titleId: string }) 
     void sendPassword(request.id, reason);
   };
   const password = request.kind === "password";
-  const refusal = request.kind === "reason" ? (request.blank ? request.blankRefusal : null)
+  const refusal = request.kind === "reason" ? (request.blank ? request.blankRefusal : request.refused)
     : request.kind === "password" ? request.refusal : null;
   const sending = request.kind === "password" && request.sending;
   // The button a click sent from is closed during the send, which leaves the cursor nowhere, so a

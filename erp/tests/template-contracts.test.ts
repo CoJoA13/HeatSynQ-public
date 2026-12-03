@@ -1110,7 +1110,7 @@ describe("the invoice contract", () => {
     expect(labels.title).toBe("");            // "Invoice" / "Credit" is DATA (the row's own kind)
   });
 
-  it("declares ruling 3's negative style — today's $-937.44 (sign after symbol) as the default of a three-option picker", () => {
+  it("declares ruling 3's negative style — today's $-955.92 (sign after symbol) as the default of a three-option picker", () => {
     // 5A's ruling: the sign sits between the "$" and the digits. Credits are covered by this
     // contract (spec §4.1) — a credit's negative amounts are what this knob formats.
     expect(NEGATIVE_STYLES).toEqual(["SIGN_AFTER_SYMBOL", "LEADING_MINUS", "PARENTHESES"]);

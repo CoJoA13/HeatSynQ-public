@@ -42,8 +42,8 @@ const tags = files.flatMap(tagsOf);
 
 describe("DangerButton (#641)", () => {
   it("draws the red bordered title-row button, passing the gate through", () => {
-    expect(renderToStaticMarkup(<DangerButton onClick={() => {}} disabled title="Requires quotes.delete">Delete…</DangerButton>))
-      .toBe('<button type="button" disabled="" title="Requires quotes.delete" class="rounded-md border border-danger-600 px-3 py-1.5 text-sm text-danger-600">Delete…</button>');
+    expect(renderToStaticMarkup(<DangerButton onClick={() => {}} disabled title="Requires the Quotes delete permission.">Delete…</DangerButton>))
+      .toBe('<button type="button" disabled="" title="Requires the Quotes delete permission." class="rounded-md border border-danger-600 px-3 py-1.5 text-sm text-danger-600">Delete…</button>');
     expect(renderToStaticMarkup(<DangerButton onClick={() => {}} className="ml-auto">Delete part</DangerButton>))
       .toContain('class="rounded-md border border-danger-600 px-3 py-1.5 text-sm text-danger-600 ml-auto"');
   });

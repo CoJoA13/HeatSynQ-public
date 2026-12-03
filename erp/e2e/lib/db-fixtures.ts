@@ -620,6 +620,23 @@ async function deletePartsAndCustomers(partIds: string[], customerIds: string[])
     await prisma.auditLog.deleteMany({ where: { entity: "customerSurcharge", entityId: { in: overrideIds } } });
     await prisma.customerSurcharge.deleteMany({ where: { id: { in: overrideIds } } });
   }
+  // `enter-saves` adds an address to the shipping fixture customer through the app, marks it
+  // inactive and deletes it (the hold's two asks, ruling 17, PR 7b). The row is soft-deleted, so it
+  // goes with its customer on the next line (`CustomerAddress.customerId` cascades), but each of
+  // those writes left a `customerAddress` history row keyed by the address's id, which nothing
+  // cascades. Swept for every address of these customers, deleted or not; the fixture's own
+  // address is written raw and has none.
+  if (customerIds.length > 0) {
+    const addresses = await prisma.customerAddress.findMany({ where: { customerId: { in: customerIds } }, select: { id: true } });
+    await prisma.auditLog.deleteMany({ where: { entity: "customerAddress", entityId: { in: addresses.map((row) => row.id) } } });
+    // The same flow adds a contact to that customer through the app, marks it inactive and deletes
+    // it (a contact marked inactive leaves the list at once; the owner's answer 2 of 2026-11-29).
+    // The soft-deleted row cascades with its customer too (`CustomerContact.customerId`), and its
+    // `customerContact` history rows, keyed by the contact's id, do not. Swept for every contact of
+    // these customers, deleted or not; a fixture contact written raw has none.
+    const contacts = await prisma.customerContact.findMany({ where: { customerId: { in: customerIds } }, select: { id: true } });
+    await prisma.auditLog.deleteMany({ where: { entity: "customerContact", entityId: { in: contacts.map((row) => row.id) } } });
+  }
   if (customerIds.length > 0) await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
 }
 
@@ -1697,7 +1714,7 @@ async function create(): Promise<Fixtures> {
     // for the Tare cell of the order's and of the shipment's totals table to read Incomplete.
     // pick-list-saves, the one flow that writes the tote's tare each, runs after both and puts it
     // back to none before it ends, or fails.
-    const binType = await tx.containerType.create({ data: { name: FIXTURE.binTypeName, tareEach: "310.00" } });
+    const binType = await tx.containerType.create({ data: { name: FIXTURE.binTypeName, tareEach: "295.00" } });
     const skidType = await tx.containerType.create({ data: { name: FIXTURE.skidTypeName } });
     const wireBasketType = await tx.containerType.create({ data: { name: FIXTURE.wireBasketTypeName } });
 
@@ -1748,11 +1765,11 @@ async function create(): Promise<Fixtures> {
       customerId: shipCustomer.id, partNumber: FIXTURE.shipPartBNumber,
       name: "E2E Ship Part B", eachWeight: "5.0000", certRequired: false,
     });
-    // 21.5 lb each. orderablePart() sets no load limit, so an order of this part is one load
+    // 18.5 lb each. orderablePart() sets no load limit, so an order of this part is one load
     // whatever its quantity (splitLoads in src/lib/load-split.ts).
     const binsPart = await orderablePart({
       customerId: shipCustomer.id, partNumber: FIXTURE.binsPartNumber,
-      name: "E2E Bins Part", eachWeight: "21.5000", certRequired: false,
+      name: "E2E Bins Part", eachWeight: "18.5000", certRequired: false,
     });
     // The cert flow's part: cert required at ORDER scope, so the order save itself creates the
     // order-scope cert (§6.2), seeded from these two inspections (frozen min/max/scale/location).

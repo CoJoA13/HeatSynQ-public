@@ -9,7 +9,7 @@ import { billToLines, cityLine, pickDefaultAddress } from "@/server/party-addres
  */
 
 const row = (over: Partial<{ kind: string; isDefault: boolean; name: string; street: string; city: string; state: string; zip: string }> = {}) => ({
-  kind: "BILL_TO", isDefault: false, name: "", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201",
+  kind: "BILL_TO", isDefault: false, name: "", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122",
   ...over,
 });
 
@@ -39,9 +39,9 @@ describe("pickDefaultAddress", () => {
 
 describe("cityLine", () => {
   it("is 'city, ST zip', dropping what is blank", () => {
-    expect(cityLine(row())).toBe("Anniston, AL 36201");
-    expect(cityLine(row({ zip: "" }))).toBe("Anniston, AL");
-    expect(cityLine(row({ city: "" }))).toBe("AL 36201");
+    expect(cityLine(row())).toBe("Exampleton, ZZ 00122");
+    expect(cityLine(row({ zip: "" }))).toBe("Exampleton, ZZ");
+    expect(cityLine(row({ city: "" }))).toBe("ZZ 00122");
     expect(cityLine(row({ city: "", state: "", zip: "" }))).toBe("");
   });
 });
@@ -49,17 +49,17 @@ describe("cityLine", () => {
 describe("billToLines (R14)", () => {
   it("stacks the row's name above the customer's, then the street and the city line", () => {
     expect(billToLines("Titan Tool & Die", row({ name: "Accounts payable" })))
-      .toEqual(["Accounts payable", "Titan Tool & Die", "300 Example Way", "Anniston, AL 36201"]);
+      .toEqual(["Accounts payable", "Titan Tool & Die", "300 Example Way", "Exampleton, ZZ 00122"]);
   });
 
   it("prints the customer's name alone when the row has no name", () => {
     expect(billToLines("Titan Tool & Die", row()))
-      .toEqual(["Titan Tool & Die", "300 Example Way", "Anniston, AL 36201"]);
+      .toEqual(["Titan Tool & Die", "300 Example Way", "Exampleton, ZZ 00122"]);
   });
 
   it("does not stack a row name equal to the customer's (the quote's de-duplication)", () => {
     expect(billToLines("Titan Tool & Die", row({ name: "Titan Tool & Die" })))
-      .toEqual(["Titan Tool & Die", "300 Example Way", "Anniston, AL 36201"]);
+      .toEqual(["Titan Tool & Die", "300 Example Way", "Exampleton, ZZ 00122"]);
   });
 
   it("with no row at all, the customer's name is the whole block", () => {

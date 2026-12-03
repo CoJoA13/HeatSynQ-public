@@ -5,6 +5,10 @@ import { readFileSync } from "node:fs";
 import { adoptTitle } from "../src/app/admin/users/title-cell";
 import { caughtUp } from "../src/lib/settings-landed";
 import { enterBox, focusRecord, heldText, leaveBox, noteFocus, type BoxCommit } from "../src/lib/focus-record";
+import { PART_FIELD_NAME_REQUIRED, PART_FIELD_SORT_MIN, PART_FIELD_SORT_REFUSAL } from "../src/lib/part-field-boxes";
+import { SURCHARGE_NAME_REQUIRED, surchargePositionRefusal } from "../src/lib/surcharge-boxes";
+import { settingNumberBox, settingNumberRefusal } from "../src/lib/setting-boxes";
+import { coerceForSubmit, widgetKindFor } from "../src/lib/settings-ui";
 
 // Owner ruling R7, P8 step 5: the commits of the blur-save boxes outside the edit guard, lifted from
 // their pages. A commit that refuses the text answers `false` (the box is back on what it held and
@@ -25,7 +29,7 @@ describe("Part fields: Name and Sort", () => {
     const saveBox = callback<(key: string, id: string, body: object, shown: string, sent: string) => Promise<string | false>>(
       PAGE, "PartFieldsPage", "saveBox", { save, savedMarks, dropSettledDraft });
     const putBack = vi.fn();
-    const env = { load, setError, clearDraft, putBack, saveBox };
+    const env = { load, setError, clearDraft, putBack, saveBox, PART_FIELD_NAME_REQUIRED, PART_FIELD_SORT_MIN, PART_FIELD_SORT_REFUSAL };
     const name = callback<(id: string) => (value: string) => false | Promise<string | false>>(PAGE, "PartFieldsPage", "commitName", env);
     const sort = callback<(id: string) => (value: string) => false | Promise<string | false>>(PAGE, "PartFieldsPage", "commitSort", env);
     return { name, sort, save, setError, clearDraft, putBack, dropSettledDraft, savedMarks };
@@ -54,12 +58,20 @@ describe("Part fields: Name and Sort", () => {
   it("a Sort that is not a whole number of 0 or more is refused: false, nothing sent", () => {
     const r = lift();
     for (const typed of ["", "-1", "1.5", "x"]) expect(r.sort("f1")(typed)).toBe(false);
+    // The screen's own sentence, which the Add row says too (ruling 17, T-160 and T-161).
+    expect(r.setError.mock.calls).toEqual(Array.from({ length: 4 }, () => ["Sort must be a whole number, 0 or greater"]));
     expect(r.save).not.toHaveBeenCalled();
   });
   it("a Sort that lands answers the figure the box shows", async () => {
     const r = lift();
     await expect(r.sort("f1")("07")).resolves.toBe("7");
     expect(r.save).toHaveBeenCalledWith("f1", { sort: 7 });
+  });
+  it("a Sort of 0, the floor the leaf states, is saved", async () => {
+    const r = lift();
+    await expect(r.sort("f1")("0")).resolves.toBe("0");
+    expect(r.save).toHaveBeenCalledWith("f1", { sort: 0 });
+    expect(r.setError).not.toHaveBeenCalled();
   });
 });
 
@@ -71,16 +83,20 @@ describe("Surcharges: Name and Position", () => {
     const saveBox = callback<(key: string, saved: Promise<boolean>, shown: string) => Promise<string | false>>(
       PAGE, "SurchargesPage", "saveBox", { savedMarks });
     const dropSettledDraft = vi.fn();
-    const env = { save, load, setError, clearDraft, putBack: vi.fn(), dropSettledDraft, saveBox };
+    const env = { save, load, setError, clearDraft, putBack: vi.fn(), dropSettledDraft, saveBox, SURCHARGE_NAME_REQUIRED, surchargePositionRefusal };
     const name = callback<(id: string, value: string) => false | Promise<string | false>>(PAGE, "SurchargesPage", "commitName", env);
     const position = callback<(id: string, value: string) => false | Promise<string | false>>(PAGE, "SurchargesPage", "commitPosition", env);
     return { name, position, save, setError, savedMarks, clearDraft, dropSettledDraft };
   }
-  it("a blank Name and a Position that is not a number are refused: false, nothing sent", () => {
+  it("a blank Name and a Position that is no whole number of at least 0 are refused: false, nothing sent", () => {
     const r = lift();
     expect(r.name("s1", " ")).toBe(false);
-    expect(r.position("s1", "")).toBe(false);
-    expect(r.position("s1", "x")).toBe(false);
+    // The screen's own sentence, which the Add form says too (ruling 17, T-149).
+    expect(r.setError.mock.calls).toEqual([["Name is required"]]);
+    // One sentence for all four (ruling 17, T-156 and T-157; the table's point 13). A fraction and
+    // a negative used to be sent. tests/surcharge-self-saving-boxes.test.ts drives the box itself.
+    for (const typed of ["", "x", "1.5", "-1"]) expect(r.position("s1", typed)).toBe(false);
+    expect(r.setError.mock.calls.slice(1)).toEqual(Array.from({ length: 4 }, () => ["Position must be a whole number of at least 0."]));
     expect(r.save).not.toHaveBeenCalled();
   });
   it("a Name and a Position that land answer what the box shows and mark it", async () => {
@@ -134,21 +150,23 @@ describe("Settings: a single-line box", () => {
   it("a blank number is refused before any request, and the commit answers false once it settles", async () => {
     const api = vi.fn(async () => ({})); const setError = vi.fn(); const load = vi.fn();
     const save = callback<(row: unknown, raw: string) => Promise<boolean>>(PAGE, "SettingsPage", "save", {
-      api, setError, load, widgetKindFor: () => "number", coerceForSubmit: (_k: string, v: string) => v,
+      api, setError, load, widgetKindFor, coerceForSubmit, settingNumberBox, settingNumberRefusal,
       invalidateSetupBanner: vi.fn(), savedMarks: { mark: vi.fn() },
     });
     const landed = { current: {} as Record<string, { text: string; attempt: number }> };
     const commit = callback<(row: unknown) => (value: string) => Promise<string | false>>(PAGE, "SettingsPage", "commitSetting",
       { save, landed, newest: { current: {} }, attempts: { current: 0 } });
-    await expect(commit({ key: "k", value: 3 })(" ")).resolves.toBe(false);
+    await expect(commit({ key: "session_timeout_minutes", value: 480 })(" ")).resolves.toBe(false);
     expect(landed.current).toEqual({});
     expect(api).not.toHaveBeenCalled();
-    expect(setError).toHaveBeenCalledWith("Enter a value");
+    // The box's own sentence (ruling 17, WORDING.md 1.6 row 14); every box and every other refusal
+    // of a number is in tests/setting-boxes.test.ts.
+    expect(setError).toHaveBeenCalledWith("Session timeout (minutes) must be a whole number from 5 to 1440.");
   });
   it("a value that lands answers the typed text and marks the box; one refused by the server answers false", async () => {
     const savedMarks = { mark: vi.fn() };
     const api = vi.fn(async () => ({}));
-    const env = { api, setError: vi.fn(), load: vi.fn(), widgetKindFor: () => "text", coerceForSubmit: (_k: string, v: string) => v,
+    const env = { api, setError: vi.fn(), load: vi.fn(), widgetKindFor, coerceForSubmit, settingNumberBox, settingNumberRefusal,
       invalidateSetupBanner: vi.fn(), savedMarks };
     const save = callback<(row: unknown, raw: string) => Promise<boolean>>(PAGE, "SettingsPage", "save", env);
     const landed = { current: {} as Record<string, { text: string; attempt: number }> };

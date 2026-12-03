@@ -1,5 +1,6 @@
 import { decimalRefusal } from "./decimal-entry";
-import { READING_VALUE } from "./part-boxes";
+import { READING_VALUE, READINGS_PER_REQUIREMENT } from "./part-boxes";
+import { boundText } from "./whole-number-entry";
 import type { DraftSession } from "./draft-session";
 import type { Adapter, EditorBinding, Submission } from "./draft-store";
 import type { CertDetailData, CertRequirementRow } from "../app/certs/[id]/CertDetail";
@@ -57,6 +58,14 @@ export function prepareCertReadings(binding: CertReadingsBinding, requestId: str
   // blank, so the needs-a-value sentence cannot fire beside it, and a value that cannot be read
   // cannot be asked to pick a verdict for.
   const lines: string[] = [];
+  // More readings than a requirement holds (owner ruling 17 of the 2026-11-26 screen review, row
+  // T43): the block's own sentence, ahead of its readings', named by the title the block shows less
+  // its number (`1. Hardness` is `Hardness`). The schema reads the same figure, and its refusal used
+  // to reach the page banner as a zod path.
+  if (rows.length > READINGS_PER_REQUIREMENT) {
+    const { inspectionCodeName } = (view.savedBaseline ?? view.current.baseline).requirement;
+    lines.push(`${inspectionCodeName}: use at most ${boundText(READINGS_PER_REQUIREMENT)} readings.`);
+  }
   for (const [i, row] of rows.entries()) {
     const raw = row.value.trim();
     const refusal = decimalRefusal(`Reading ${i + 1}, ${READING_VALUE.label}`, row.value, READING_VALUE.box);

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createDraftStore } from "../src/lib/draft-store";
 import { type QuoteDetailData } from "../src/app/quotes/quote-form";
 import { quoteBaselineFrom, quoteDraftFrom, quoteRecoveryAdapter, type QuoteRecoveryCatalogs } from "../src/lib/quote-recovery";
+import { denialSentence } from "@/lib/permission-words";
 
 // #618 (2026-10-22 review, landing unit 23): quote detail's `load` read the quote, then `/me`,
 // then the catalogs, three serial round trips on mount and after every Save. Now the quote GET
@@ -53,7 +54,9 @@ function lifted<T>(name: string, environment: Record<string, unknown>): T {
   }
   visit(source); if (!found) throw new Error(`Missing quote callback ${name}`);
   const code = ts.transpileModule(`return (${found.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-  return new Function(...Object.keys(environment), code)(...Object.values(environment)) as T;
+  // The lifted source words a denial through the leaf (ruling 13), so it is always in scope.
+  const withLeaf = { denialSentence, ...environment };
+  return new Function(...Object.keys(withLeaf), code)(...Object.values(withLeaf)) as T;
 }
 
 /** The production `load` over a held `api`: the quote GET and `/me` are deferred, every other URL
@@ -101,7 +104,7 @@ describe("quote detail's load (#618)", () => {
     const h = heldLoad({ me: { id: "u1", permissions: ["quotes.edit"] }, quote: detail() });
     const running = h.load().then(() => undefined, (error: Error) => error.message);
     await flush(); h.me.resolve(h.answers.me);
-    expect(await running).toBe("Requires quotes.view");
+    expect(await running).toBe("Requires the Quotes view permission.");
     expect(h.seen).toEqual(["/api/quotes/quote-a", "/api/auth/me"]);
     h.quote.resolve(h.answers.quote); await flush();
     expect(h.seen).toHaveLength(2);

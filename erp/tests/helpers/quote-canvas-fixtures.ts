@@ -89,30 +89,30 @@ export function standardQuoteLayout(): CanvasLayout {
  *  its liability typed, so every block of the Standard prints. */
 export function sampleQuote(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
   return {
-    company: { name: "Example Supplier Inc.", address: "600 Example Street\nCrystal Lake IL 60014", phone: "312.555.0100" },
-    quoteNumber: 1006,
-    effectiveDate: "2018-06-30",
-    expiryDate: "2018-07-10",
+    company: { name: "Example Supplier Inc.", address: "600 Example Street\nExample Falls ZZ 00411", phone: "312.555.0100" },
+    quoteNumber: 2418,
+    effectiveDate: "2018-06-23",
+    expiryDate: "2018-07-03",
     termsName: "Net 30",
-    rfqNumber: "12345",
-    attn: "Casey Example",
+    rfqNumber: "48213",
+    attn: "Jordan Example",
     customerPhone: "312.555.0102",
-    billTo: ["Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"],
+    billTo: ["Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
     introText: "We are pleased to provide you with the following quotation:",
     lines: [{
-      quotedQty: 100, quotedUnlimited: false,
-      partNumber: "Customer Part ID", partName: "Customer part name",
-      partDescription: "Description of Part",
-      eachWeight: 10, totalLbs: 1000, surcharges: [], material: "Customer Material",
+      quotedQty: 80, quotedUnlimited: false,
+      partNumber: "DEMO-Q-100", partName: "Sample bracket",
+      partDescription: "Bracket, welded",
+      eachWeight: 12, totalLbs: 960, surcharges: [], material: "1018 Steel",
       prices: [{
-        stepName: "Bake", notes: "Quote Notes", setupCharge: 2, unitPrice: 0.15,
-        minimumCharge: 100, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 102,
+        stepName: "Stress Relieve", notes: "See drawing notes", setupCharge: 5, unitPrice: 0.2,
+        minimumCharge: 120, pricePerLabel: "Each", pricedPerLb: false, breaks: [], amount: 125,
       }],
     }],
-    endingStatementText: "Ending Statement from Quote Control",
-    notes: "Our terms are net 30",
-    liabilityText: "You can add a limited Liability Statement here.",
-    signer: { name: "Mr. Johnathen Smith", title: "V.P. Sales" },
+    endingStatementText: "Prices are valid for 30 days.",
+    notes: "Payment terms: net 30 days.",
+    liabilityText: "Liability is limited as stated in our terms.",
+    signer: { name: "Morgan Example", title: "Sales Manager" },
     ...overrides,
   };
 }
@@ -163,7 +163,7 @@ export function richQuote(over: Partial<QuotePdfData> = {}): QuotePdfData {
         },
       ],
       surcharges: [
-        { name: "EnergySur", rateText: "4%", amount: 8.2 },
+        { name: "EnergyFee", rateText: "4%", amount: 8.2 },
         { name: "Fuel surcharge", rateText: "2.5%", amount: null },
       ],
     },
@@ -185,7 +185,7 @@ export function richQuote(over: Partial<QuotePdfData> = {}): QuotePdfData {
     },
   ];
   return sampleQuote({
-    billTo: ["Accounts Payable", "Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"],
+    billTo: ["Accounts Payable", "Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"],
     lines,
     notes: "Prices are firm for 30 days from the effective date.",
     liabilityText: "Our liability is limited to the value of the services performed on the parts.",

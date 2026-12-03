@@ -109,7 +109,7 @@ import { createOrderViaUi, hubSection, hubTabLabel, openOrderTab, orderPanel, st
 import { bounded, holdRequest, mutate, pageDown, readJson } from "../lib/order-entry-workspace.mjs";
 import { routeRequests } from "../route-keep-alive.mjs";
 
-const QTY_REFUSED = "Lead: quantity must be a whole number of at least 1.";
+const QTY_REFUSED = "Lead: quantity must be a whole number from 1 to 10,000,000.";
 // What the page says when the answer to a write it sent was a 2xx it could not read (#547, the
 // owner's answer of 2026-10-18): on the Lines message and under the line, in part G.
 const WRITE_ANSWER_UNREADABLE = "The change was saved, but the answer could not be read. Reload the page to see it.";

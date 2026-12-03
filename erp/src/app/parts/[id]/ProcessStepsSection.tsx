@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelMessage } from "@/components/PanelMessage";
 import { api, ApiError } from "@/lib/fetcher";
 import { invalidateHistory } from "@/components/HistoryPanel";
-import { gate } from "@/lib/permission-ui";
+import { gate, heldKeys } from "@/lib/permission-ui";
 import { documentSteps, insertProcessStep, sameProcessContent, type ProcessDraftStep, type ProcessDocumentBaseline, type ProcessDocumentInput, type ProcessDocumentResult } from "@/lib/process-document";
 import type { ProcessEditorCode } from "@/lib/process-editor-catalog";
 import { UNDO_WINDOW_MS, expireUndo, focusAfterAdd, lockedRevisionNote, offerUndo, orderCountLabel, removeStepAt, stepFromCode, undoRemove, type UndoOffer } from "@/lib/process-table";
@@ -19,6 +19,8 @@ import { processStepsRecoveryAdapter, processDraftSteps, savedRecipeNumber, prep
 import { newId } from "@/lib/client-id";
 import { partDraftHref, type PartRecipe } from "@/lib/part-tabs";
 import { BUTTON_NEUTRAL_COMPACT, BUTTON_PRIMARY_COMPACT, INPUT_COMPACT } from "@/lib/ui-classes";
+import { denialSentence, permissionPhrase } from "@/lib/permission-words";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 /** Why Undo is disabled while a process or recipe-number save is open (the two share `pending`). */
 const UNDO_PENDING_REASON = "Saving — Undo is unavailable until the save settles.";
@@ -26,7 +28,7 @@ const UNDO_PENDING_REASON = "Saving — Undo is unavailable until the save settl
 const DISCARD_PENDING_REASON = "Saving — Discard is unavailable until the save settles.";
 
 export function ProcessStepsSection({ partId, partLabel, perms, onRecipe }: {
-  partId: string; partLabel?: string; perms: string[] | undefined;
+  partId: string; partLabel?: string; perms: HeldPermissions;
   /** The saved recipe number and the current revision, for the page's subtitle and card; a stable
    *  setter, since the effect below depends on it. Whatever revision is selected, these do not move. */
   onRecipe?: (recipe: PartRecipe | null) => void;
@@ -57,8 +59,9 @@ export function ProcessStepsSection({ partId, partLabel, perms, onRecipe }: {
   // Spec §4 "Permissions": without processes.view the section is its frame and the missing
   // permission — decided from the page's own permission read, before any request is issued (the
   // recovery read would only 403 into the generic unavailable text). `undefined` means the page
-  // has not answered yet, and decides nothing.
-  const noView = perms !== undefined && !gate(perms, "processes.view").allowed;
+  // has not answered yet, and decides nothing; nor does a failed read (`unread`), which is no denial.
+  const processesView = gate(perms, "processes.view");
+  const noView = !processesView.allowed && processesView.unread === undefined;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!store || !drafts.identityReady || !drafts.owner) { setBinding(null); return; }
@@ -125,9 +128,9 @@ export function ProcessStepsSection({ partId, partLabel, perms, onRecipe }: {
   // Preview traveler (spec §5): parts.view and processes.view only — a viewer without orders.view
   // gets the SAMPLE header inside the dialog — and never on a superseded revision or over
   // unresolved recovery work, for the reasons the side panel used to print.
-  const previewPermitted = PREVIEW_VIEW_PERMISSIONS.every(p => (baseline ? baseline.permissions : perms ?? []).includes(p));
+  const previewPermitted = PREVIEW_VIEW_PERMISSIONS.every(p => (baseline ? baseline.permissions : heldKeys(perms)).includes(p));
   const previewReason = readOnly ? "Historical revision — select the current revision to preview a local process draft." : !editing && permission.allowed ? "Resolve retained process work before previewing." : view.needsRefresh ? "Refresh process access before previewing." : undefined;
-  const previewTitle = !previewPermitted ? "Requires parts.view and processes.view" : !document ? "Checking process…" : previewReason;
+  const previewTitle = !previewPermitted ? denialSentence(["parts.view", "processes.view"]) : !document ? "Checking process…" : previewReason;
   const previewDisabled = previewTitle !== undefined;
   function changeRows(next: ProcessDraftStep[]) {
     if (rowDisabled) return;
@@ -278,7 +281,7 @@ export function ProcessStepsSection({ partId, partLabel, perms, onRecipe }: {
 
   if (noView) return <section ref={sectionRef} className="mb-6 rounded-lg border bg-surface-0">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div><h2 className="font-semibold">Process steps</h2><p className="text-xs text-ink-500">{partLabel ?? partId}</p></div></div>
-    <p className="p-4 text-sm text-ink-500">Process steps need processes.view access.</p>
+    <p className="p-4 text-sm text-ink-500">Process steps require {permissionPhrase(["processes.view"])}.</p>
   </section>;
   return <section ref={sectionRef} className="mb-6 rounded-lg border bg-surface-0">
     <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-surface-0 px-4 py-3">
@@ -291,7 +294,7 @@ export function ProcessStepsSection({ partId, partLabel, perms, onRecipe }: {
     </div>
     <div className="p-4">
       {notice}
-      {!baseline && <p className="text-sm text-ink-500">{view.mode === "unavailable" ? "Process steps unavailable. Confirm current processes.view access and retry the recovery read." : "Checking access to process steps…"}</p>}
+      {!baseline && <p className="text-sm text-ink-500">{view.mode === "unavailable" ? `Process steps unavailable. Confirm ${permissionPhrase(["processes.view"])} and retry the recovery read.` : "Loading…"}</p>}
       {saveError && <p role="alert" className="mb-3 text-sm text-red-700">{saveError}</p>}
       {revisions.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2">
         <select aria-label="Process revision" value={selected ?? ""} disabled={pending} onChange={e => { void load(Number(e.target.value)); }} className={INPUT_COMPACT}>{revisions.map(r => <option key={r.revisionNumber} value={r.revisionNumber}>{`Rev ${r.revisionNumber} · ${orderCountLabel(r.orderCount)}`}</option>)}</select>

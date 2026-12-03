@@ -91,8 +91,8 @@ describe("the template editor's section and field ↑/↓ say why they are disab
   });
 
   it("with the editor blocked, every pair shows the editor's reason, the pinned section its lock", () => {
-    const blocked = rendered({ disabled: true, editTitle: "Requires admin.edit" });
-    const reason = { disabled: true, title: "Requires admin.edit" };
+    const blocked = rendered({ disabled: true, editTitle: "Requires the Admin edit permission." });
+    const reason = { disabled: true, title: "Requires the Admin edit permission." };
     for (const s of blocked) {
       if (s.key === "steps") expect(s.own, "steps").toEqual({ up: LOCKED, down: LOCKED });
       else expect(s.own, s.key).toEqual({ up: reason, down: reason });

@@ -138,17 +138,17 @@ describe("what create() writes and hands to the flows (e2e/lib/db-fixtures.ts)",
       .map((call) => [declaredAs(call), props(prop(call.arguments[0], "data"))]));
     expect(created).toEqual({
       toteType: { name: "FIXTURE.containerTypeName" },
-      binType: { name: "FIXTURE.binTypeName", tareEach: '"310.00"' },
+      binType: { name: "FIXTURE.binTypeName", tareEach: '"295.00"' },
       skidType: { name: "FIXTURE.skidTypeName" },
       wireBasketType: { name: "FIXTURE.wireBasketTypeName" },
     });
   });
 
-  it("creates the bins part under the shipping customer at 21.5 lb each", () => {
+  it("creates the bins part under the shipping customer at 18.5 lb each", () => {
     const made = one(calls(fn("create"), "orderablePart").filter((call) => declaredAs(call) === "binsPart"), "const binsPart = await orderablePart(");
     expect(props(made.arguments[0])).toEqual({
       customerId: "shipCustomer.id", partNumber: "FIXTURE.binsPartNumber",
-      name: '"E2E Bins Part"', eachWeight: '"21.5000"', certRequired: "false",
+      name: '"E2E Bins Part"', eachWeight: '"18.5000"', certRequired: "false",
     });
   });
 

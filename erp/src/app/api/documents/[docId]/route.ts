@@ -25,7 +25,7 @@ import { contentDispositionValue } from "@/server/content-disposition";
  * friendly order/shipper number this route does not otherwise have on hand — a review-round-2 fix:
  * the initial extraction called the synchronous `documentFilename(doc)` with no number argument,
  * so every download regressed to a raw-cuid filename (`traveler-<cuid>.pdf`) instead of the
- * `traveler-91246.pdf` the pre-extraction code produced via its own `order` join.
+ * `traveler-63508.pdf` the pre-extraction code produced via its own `order` join.
  */
 export const GET = handle(async (_req, { params }) => {
   const user = requireUser();

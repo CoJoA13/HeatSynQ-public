@@ -34,32 +34,32 @@ import {
  */
 
 const PAGE_HEIGHT = 792;
-const BARCODE = pngDataUri(await barcodePng("91246"));
+const BARCODE = pngDataUri(await barcodePng("63508"));
 
 /** A hand-built, DB-free TravelerData (tests/traveler-templates.test.ts's shape) with `steps` steps. */
 function travelerData(steps = 1, overrides: Partial<TravelerData> = {}): TravelerData {
   return {
-    orderNumber: 91246,
+    orderNumber: 63508,
     poNumber: "",
     customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"],
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"],
     customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
     lines: [{
-      qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate",
-      description: "Machined", eachWeight: 13.5, lineWeight: 60750,
+      qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket",
+      description: "Forged", eachWeight: 12.5, lineWeight: 53750,
     }],
-    orderQty: 4500,
-    containers: [{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }],
-    materialName: "Ductile Iron",
+    orderQty: 4300,
+    containers: [{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }],
+    materialName: "4140 Steel",
     processId: "DEMO-PL-2001",
-    inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+    inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
     revisionNumber: 1,
     steps: Array.from({ length: steps }, (_, i) => ({
-      position: i + 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.",
+      position: i + 1, codeName: "Austemper", instruction: "Preheat to 1000F.",
       values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }],
     })),
-    sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE }],
+    sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE }],
     processName: "Austemper",
     ...overrides,
   };
@@ -276,7 +276,7 @@ describe("buildCanvasTravelerDefinitions: items, tables, regions", () => {
       columns: item.columns.map((column) => (column.key === "line_part" ? column : { ...column, width: 50 })),
     });
     const many = Array.from({ length: 70 }, (_, i) => ({
-      qty: 10 + i, partNumber: `DEMO-${i}`, partName: "Ring gear", description: "Machined", eachWeight: 1, lineWeight: 10 + i,
+      qty: 10 + i, partNumber: `DEMO-${i}`, partName: "Ring gear", description: "Forged", eachWeight: 1, lineWeight: 10 + i,
     }));
     const { pdf, group } = await render(travelerData(1, { lines: many }), layout);
     const start = at(group, CANVAS_IDS.table("lines"));
@@ -337,7 +337,7 @@ describe("buildCanvasTravelerDefinitions: items, tables, regions", () => {
     const { pdf, group } = await render(travelerData(1), layout);
     const text = drawnText(pdf);
     expect(text).not.toContain("Part Quantity");
-    expect(text).not.toContain("U Bolt Rear Spr Plate");
+    expect(text).not.toContain("Pivot Arm Rear Bracket");
     expect(group.positions.some((node) => node.id === CANVAS_IDS.table("lines"))).toBe(false);
     // Page coordinates: the missing table takes no height, so its end mark is where it would have
     // started (its drawn top, the spacer's end), and its region is the drawn gap to the next table.
@@ -434,7 +434,7 @@ function banded(top: number, repeat = false): CanvasLayout {
 
 /** The printed lines holding `text`, each baseline in TOP-DOWN page coordinates (`textLinesWithY`
  *  reports device y from the bottom; PAGE_HEIGHT − y converts). A line is every run on one
- *  baseline joined with no separator, so items side by side share one line ("912461" is the order
+ *  baseline joined with no separator, so items side by side share one line ("635081" is the order
  *  number beside the load number). */
 function linesWith(pdf: Buffer, text: string): { page: number; top: number; text: string }[] {
   return textLinesWithY(pdf).flatMap((lines, i) => lines
@@ -456,10 +456,10 @@ describe("buildCanvasTravelerDefinitions: bands, logo, barcode, statics", () => 
     expect((defs[0].pageMargins as number[])[1]).toBe(96.5);
 
     // The two numbers print on both pages on the same baselines (top-down page coordinates).
-    const numbers = linesWith(pdf, "91246");
+    const numbers = linesWith(pdf, "63508");
     // Page 1's line also holds the received-from address on the same baseline, left of the numbers.
     expect(numbers.map((line) => line.page)).toEqual([1, 2]);
-    for (const line of numbers) expect(line.text.endsWith("912461")).toBe(true);
+    for (const line of numbers) expect(line.text.endsWith("635081")).toBe(true);
     expect(numbers[1].top).toBeCloseTo(numbers[0].top, 1);
     const labels = linesWith(pdf, "Order NumberLoad");
     expect(labels.map((line) => line.page)).toEqual([1, 2]);
@@ -489,12 +489,12 @@ describe("buildCanvasTravelerDefinitions: bands, logo, barcode, statics", () => 
     }
     // Nothing else of page 1's header: not the customer, the company, the PO or the process row.
     const [page1, page2] = textLinesWithY(pdf).map((lines) => lines.map((line) => line.text).join("\n"));
-    for (const absent of ["Demo Castings Group", "Example Heat Treating", "PO:", "Anniston", "Ductile Iron"]) {
+    for (const absent of ["Demo Castings Group", "Example Heat Treating", "PO:", "00132", "4140 Steel"]) {
       expect(page1).toContain(absent);
       expect(page2).not.toContain(absent);
     }
     // And the body of page 2 starts under the band: every line but the band's below the top margin.
-    const band = new Set(["Order NumberLoad", "912461", "(continued)"]);
+    const band = new Set(["Order NumberLoad", "635081", "(continued)"]);
     for (const line of textLinesWithY(pdf)[1]) {
       if (!band.has(line.text)) expect(PAGE_HEIGHT - line.y).toBeGreaterThan(96.5);
     }
@@ -659,9 +659,9 @@ describe("buildCanvasTravelerDefinitions: bands, logo, barcode, statics", () => 
     const noLoads = travelerData(1, { sheets: [{ loadNumber: null, loadQty: null, loadWeight: null, barcodeDataUri: BARCODE }] });
     const plain = await render(noLoads, layout);
     expect(pageCount(plain.pdf)).toBe(1);
-    const numbers = linesWith(plain.pdf, "91246");
+    const numbers = linesWith(plain.pdf, "63508");
     expect(numbers).toHaveLength(1);
-    expect(numbers[0].text.endsWith("91246—")).toBe(true);
+    expect(numbers[0].text.endsWith("63508—")).toBe(true);
     expect(paintedImageCounts(plain.pdf)).toEqual([1]);
     expect(drawnText(plain.pdf)).not.toContain("(continued)");
   });
@@ -701,7 +701,7 @@ describe("buildCanvasTravelerDefinitions: the belt, the steps measure at the dra
     expect(paintedImageCounts(pdf)).toEqual([1]);
     const text = drawnText(pdf);
     expect(text).toContain("PROCESS STEPS:");
-    expect(text).toContain("Pre-heat to 1100F.");
+    expect(text).toContain("Preheat to 1000F.");
     // The belt's steps table starts below the lowest remaining table, after its region.
     const steps = at(groups[0], CANVAS_IDS.table("steps"));
     const above = at(groups[0], CANVAS_IDS.regionEnd("inspections"));
@@ -734,7 +734,7 @@ describe("buildCanvasTravelerDefinitions: the belt, the steps measure at the dra
     // Two steps, one ordinary and one oversized at 300 pt, split into two groups.
     const data = travelerData(1, {
       steps: [
-        { position: 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.", values: [] },
+        { position: 1, codeName: "Austemper", instruction: "Preheat to 1000F.", values: [] },
         { position: 2, codeName: "Austemper", instruction: TALL_INSTRUCTION, values: [] },
       ],
     });
@@ -765,7 +765,7 @@ describe("buildCanvasTravelerDefinitions: the belt, the steps measure at the dra
     const step = (instruction: string) => travelerData(1, {
       steps: [{ position: 1, codeName: "Austemper", instruction, values: [] }],
     });
-    const control = await render(step("Pre-heat to 1100F."), stepsWide(218.1));
+    const control = await render(step("Preheat to 1000F."), stepsWide(218.1));
     const tall = await render(step(`W${"|".repeat(LENGTH)}`), stepsWide(218.1));
     // Every character of the instruction printed: the verdict was true and the row was split.
     expect(count(tall.pdf) - count(control.pdf)).toBe(LENGTH);
@@ -779,7 +779,7 @@ describe("buildCanvasTravelerDefinitions: the belt, the steps measure at the dra
     // instruction is past the 4000-character save cap (process-document.ts) and stands as a
     // builder-level record; the step with 80 parameters (the schema has no cap on their count) is the
     // saveable one.
-    const ORDINARY = { codeName: "Austemper", instruction: "Pre-heat to 1100F.", values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }] };
+    const ORDINARY = { codeName: "Austemper", instruction: "Preheat to 1000F.", values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }] };
     const TWELVE_THOUSAND = ["FIRSTWORD", ...Array<string>(50).fill(W5_INSTRUCTION), "LASTWORD"].join(" ");
     const EIGHTY_PARAMETERS = {
       codeName: "Austemper", instruction: "FIRSTWORD heavy LASTWORD",

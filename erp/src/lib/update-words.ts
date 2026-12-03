@@ -5,6 +5,7 @@ import {
   DATABASE_CHANGES_AFTER, DATABASE_CHANGES_HEADING, DATABASE_CHANGE_SECTIONS, HOLD_SECTION,
 } from "./database-change-words";
 import { PLANT_TIME_ZONE } from "./build-version";
+import { permissionPhrase } from "./permission-words";
 
 export type PendingUpdate = {
   version: string; installAfter: string; databaseChanges: boolean;
@@ -143,7 +144,7 @@ export function emptyLine(s: {
 }): string | null {
   if (s.permsFailed) return null;
   if (!s.viewLoaded || !s.permsLoaded) return "Loading\u2026";
-  if (!s.canView) return "Update details need admin.view access.";
+  if (!s.canView) return `Update details require ${permissionPhrase(["admin.view"])}.`;
   if (s.running === null) return "No update information on this install.";
   return "No update is waiting to install.";
 }

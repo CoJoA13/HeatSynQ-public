@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { decimalRefusal } from "@/lib/decimal-entry";
+import { boundText } from "@/lib/whole-number-entry";
 import { ApiError, UnreadableAnswerError } from "@/lib/fetcher";
-import { LINE_NET_WEIGHT } from "@/lib/order-boxes";
+import { LINE_NET_WEIGHT, LINE_QUANTITY } from "@/lib/order-boxes";
 import { INVOICE_FREEZE, invoiceFreezeSentence } from "@/lib/invoice-freeze";
 import {
   NO_FIELD_SAVES, anyNotSaved, checkLineField, cleared, dispatched, failed, fieldKey, fieldView, landed,
@@ -18,6 +19,7 @@ import {
 import { serialsScope } from "@/lib/unsaved-guard";
 import { linesNaming } from "./helpers/ts-parse";
 import type { OrderLine } from "../src/app/orders/[id]/page";
+import { newRowKey } from "@/lib/focus-new-row";
 
 // How the order hub's Lines section is wired to its save-state leaf (the quantity corrections design
 // §4). The leaf's own suite (line-field-saves.test.ts) proves every decision; this file proves the
@@ -598,7 +600,7 @@ const LEAD: Line = { id: "L1", position: 1, qty: 32, weight: 60 };
  *  box's line by key has more than one line to find it among. */
 const RIDER: Line = { id: "L2", position: 2, qty: 5, weight: 9 };
 const BELOW_SHIPPED = "Line 1 (ACME · P-A): cannot reduce qty below 30 already shipped";
-const NOT_WHOLE = "Lead: quantity must be a whole number of at least 1.";
+const NOT_WHOLE = "Lead: quantity must be a whole number from 1 to 10,000,000.";
 /** The order's own 409. It names no line and no field, so two boxes, or two sections of the page,
  *  can be told it in the same words. */
 const CONFLICT = "Another change to that order was saved at the same time — please try again";
@@ -770,6 +772,24 @@ describe("commit", () => {
     expect(s.applyMutation).not.toHaveBeenCalled();
     expect(s.view("qty")).toEqual({ text: "4o", mark: "not-saved", message: NOT_WHOLE, saving: false });
     expect(s.onError.mock.calls).toEqual([[NOT_WHOLE]]);
+  });
+
+  // Ruling 17, T7: the Qty box's ceiling is the server's (10,000,000). A figure above it is the
+  // page's refusal, in the box's own sentence, and no request carries it; the ceiling itself saves.
+  it("a quantity above the ceiling sends nothing, stays in its box Not saved, and is refused in the box's sentence", () => {
+    const s = mounted();
+    s.focus("qty"); s.type("qty", "10000001"); s.blur("qty");
+    expect(s.applyMutation).not.toHaveBeenCalled();
+    expect(s.requests).toHaveLength(0);
+    expect(s.view("qty")).toEqual({ text: "10000001", mark: "not-saved", message: NOT_WHOLE, saving: false });
+    expect(s.onError.mock.calls).toEqual([[NOT_WHOLE]]);
+  });
+
+  it("a quantity at the ceiling is sent as any other", () => {
+    const s = mounted();
+    s.focus("qty"); s.type("qty", "10000000"); s.blur("qty");
+    expect(s.requests.map((r) => r.init)).toEqual([{ method: "PATCH", body: '{"qty":10000000}' }]);
+    expect(s.onError).not.toHaveBeenCalled();
   });
 
   it("a value the server refuses reads Not saved with the server's words, on the box and on the message", async () => {
@@ -968,7 +988,7 @@ describe("the section's message is one slot, shared by both boxes and by the res
   type Mounted = ReturnType<typeof mounted>;
   const WEIGHT_BELOW = "Lead (ACME · P-A): cannot reduce net weight below 10 lb already shipped";
   /** What the Containers section says of a row it refuses. */
-  const ELSEWHERE = "Container 2: Containers must be a whole number of at least 1.";
+  const ELSEWHERE = "Container 2: Containers must be a whole number from 1 to 2,147,483,647.";
   const STORED = { qty: "32", weight: "60" } as const;
   const clean = (field: LineField) => ({ text: STORED[field], mark: null, message: null, saving: false });
   /** The two ways a box stops reading Not saved with no request. */
@@ -2187,8 +2207,11 @@ describe("fieldMessage", () => {
   it("words a client-side refusal from the text in the box, for the line as it is numbered now", () => {
     // Refused as Line 3; an earlier rider was removed since, so this line is Line 2 now.
     const renumbered: Line = { id: "L3", position: 2, qty: 5, weight: 9 };
-    expect(fieldMessage(renumbered, "qty", notSaved("0", "Line 3: quantity must be a whole number of at least 1.")))
-      .toBe("Line 2: quantity must be a whole number of at least 1.");
+    expect(fieldMessage(renumbered, "qty", notSaved("0", "Line 3: quantity must be a whole number from 1 to 10,000,000.")))
+      .toBe("Line 2: quantity must be a whole number from 1 to 10,000,000.");
+    // A quantity above the ceiling is the client's refusal too (ruling 17, T7), so it is renumbered.
+    expect(fieldMessage(renumbered, "qty", notSaved("10000001", "Line 3: quantity must be a whole number from 1 to 10,000,000.")))
+      .toBe("Line 2: quantity must be a whole number from 1 to 10,000,000.");
     expect(fieldMessage(renumbered, "weight", notSaved("0", "Line 3, Net weight (lb): must be greater than zero.")))
       .toBe("Line 2, Net weight (lb): must be greater than zero.");
   });
@@ -2243,15 +2266,36 @@ describe("addRider", () => {
     const applyMutation = vi.fn(async (run: () => Promise<unknown>) => { await run(); });
     const set = vi.fn();
     const state: Strip = { adding: false, addPartId: "part-b", addQty: "5", addWeightOverride: null, computedAddWeight: 10, ...over };
+    const linesNow = { current: [{ id: "line-a" }] };
+    const focusAddedRowOnceKnown = vi.fn();
     const addRider = actual<() => Promise<void>>("addRider", {
       ...state, addQuotePick: undefined, orderId: "order-a", onError, api, applyMutation, decimalRefusal, LINE_NET_WEIGHT,
+      LINE_QUANTITY, boundText,
       setAdding: set, setAddPartId: set, setAddQty: set, setAddWeightOverride: set, setAddQuotePick: set,
+      linesNow, focusAddedRowOnceKnown, newRowKey,
     });
-    return { addRider, onError, api };
+    return { addRider, onError, api, linesNow, focusAddedRowOnceKnown };
   }
 
+  // Ruling 3, part B: a landed add puts the cursor in the new line, the one the lines did not hold
+  // before it; a refused one moves nothing.
+  it("a landed add asks for the cursor in the new line, named by the lines the page then draws", async () => {
+    const t = strip();
+    await t.addRider();
+    expect(t.focusAddedRowOnceKnown).toHaveBeenCalledTimes(1);
+    const key = t.focusAddedRowOnceKnown.mock.calls[0][0] as () => string | null;
+    expect(key()).toBeNull(); // the reload has not drawn the new line yet
+    t.linesNow.current = [{ id: "line-a" }, { id: "line-b" }];
+    expect(key()).toBe("line-b");
+  });
+  it("a refused add moves no cursor", async () => {
+    const t = strip({ addWeightOverride: "0" });
+    await t.addRider();
+    expect(t.focusAddedRowOnceKnown).not.toHaveBeenCalled();
+  });
+
   const WEIGHT_ZERO = "New line, Net weight (lb): must be greater than zero.";
-  const QTY = "New line: enter a quantity of at least 1.";
+  const QTY = "New line: enter a quantity from 1 to 10,000,000.";
 
   it.each([
     ["0 typed", { addWeightOverride: "0" }, WEIGHT_ZERO],
@@ -2272,6 +2316,22 @@ describe("addRider", () => {
     await s.addRider();
     expect(s.onError.mock.calls).toEqual([[QTY]]);
     expect(s.api).not.toHaveBeenCalled();
+  });
+
+  // Ruling 17, T8: the strip's quantity has the line quantity's ceiling, the server's 10,000,000.
+  it.each(["10000001", "20000000", "2147483648"])("a quantity above the ceiling (%s) is refused in the same sentence, and nothing is sent", async (addQty) => {
+    // 10 lb typed, so the weight is not what refuses it.
+    const s = strip({ addQty, addWeightOverride: "10" });
+    await s.addRider();
+    expect(s.onError.mock.calls).toEqual([[QTY]]);
+    expect(s.api).not.toHaveBeenCalled();
+  });
+
+  it("a quantity at the ceiling is sent", async () => {
+    const s = strip({ addQty: "10000000", addWeightOverride: "10" });
+    await s.addRider();
+    expect(s.api.mock.calls).toEqual([["/api/orders/order-a/lines", { method: "POST", body: '{"partId":"part-b","qty":10000000,"weight":"10"}' }]]);
+    expect(s.onError.mock.calls).toEqual([[null]]);
   });
 
   it("a quantity and a weight both refused are listed together, the quantity's first", async () => {

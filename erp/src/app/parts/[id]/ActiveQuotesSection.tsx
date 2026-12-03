@@ -5,6 +5,9 @@ import { api } from "@/lib/fetcher";
 import { gate } from "@/lib/permission-ui";
 import { quoteWindowLabel } from "@/lib/quote-window";
 import { CARD, LINK, NOTICE } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
+import type { HeldPermissions } from "@/lib/permission-ui";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 // Mirrors src/server/quote-links.ts's QuoteLinkCandidate — local copy, the client/server
 // boundary rule (CLAUDE.md), same as every other type on this page.
@@ -34,7 +37,7 @@ export function ActiveQuotesSection({
 }: {
   partId: string;
   customerId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
 }) {
   const quotesGate = gate(perms, "quotes.view");
   const ordersGate = gate(perms, "orders.view");
@@ -59,8 +62,10 @@ export function ActiveQuotesSection({
   return (
     <section className={`${CARD} mb-6`}>
       <h2 className="mb-2 font-medium">Active quotes</h2>
-      {!allowed ? (
-        <p className="text-sm text-ink-500">{quotesGate.title} to see which open quotes cover this part.</p>
+      {!allowed && quotesGate.unread !== undefined ? (
+        <PermissionNotice gate={quotesGate} />
+      ) : !allowed ? (
+        <p className="text-sm text-ink-500">Requires {permissionPhrase(["quotes.view"])} to see which open quotes cover this part.</p>
       ) : error ? (
         <p className={NOTICE.warning}>Could not load active quotes: {error}</p>
       ) : rows === null ? (

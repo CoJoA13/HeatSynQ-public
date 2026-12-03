@@ -214,7 +214,7 @@ is a download only, never part of an export to GL.
 | Export GL summary | `receivables.edit` **and** `run_qbo_export` |
 
 Those last two are *named actions*, granted separately from ordinary permissions — a greyed-out
-button says *"Requires close_ar_period"* rather than naming a section.
+button says *Requires the "close ar period" special action.* rather than naming a section.
 
 These are deliberately separate from ordinary receivables work. In the demonstration data the
 Controller role holds them and the Office Clerk does not.

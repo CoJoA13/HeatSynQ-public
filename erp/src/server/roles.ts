@@ -20,10 +20,22 @@ export async function listRoles() {
   }));
 }
 
-export async function createRole(name: string): Promise<{ id: string }> {
+export async function createRole(
+  name: string,
+  // The name exactly as a request sent it, when the caller trimmed it (the Add role route, owner
+  // ruling 3 of 2026-11-27). It widens the duplicate lookup below and goes nowhere else.
+  opts?: { nameAsSent?: string | null },
+): Promise<{ id: string }> {
   // findFirst, NOT findUnique — Role.name is unique only among live rows, but the client still
   // types it unique, so findUnique compiles and returns the soft-deleted row instead.
-  const existing = await prisma.role.findFirst({ where: { name, deletedAt: null }, select: { id: true } });
+  // The lookup is for the name that will be stored AND as it was sent: a name stored before Add
+  // role trimmed (or renamed since, which stores what it is sent) can carry outer spaces, and
+  // typing it as it reads was refused here then and still is. Nothing rewrites that stored name.
+  const sent = opts?.nameAsSent ?? null;
+  const existing = await prisma.role.findFirst({
+    where: { name: { in: sent === null ? [name] : [name, sent] }, deletedAt: null },
+    select: { id: true },
+  });
   if (existing) throw new HttpError(400, "A role with that name already exists");
 
   const role = await withDbErrors({ entity: "Role", conflictField: "name" }, () =>

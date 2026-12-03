@@ -8,7 +8,7 @@ import { auditedUpdate } from "./audit";
 import { claimRecipeCodes } from "./recipe-catalog-claim";
 import { claimProcessForEdit, ensureWorkingProcess, replaceStepParameters, validateStepValue, loadCurrentRevision, rowsDetailOf } from "./part-process-steps";
 import {
-  PROVISIONAL_KEY, assertProcessSize, documentSteps, normalizeUnit, parametersFromSuggestions, parseProcessDocument, sameProcessContent,
+  PROVISIONAL_KEY, ProcessDocumentRefusal, assertProcessSize, documentSteps, normalizeUnit, parametersFromSuggestions, parseProcessDocument, sameProcessContent,
   type ProcessDocumentBaseline, type ProcessDocumentResult, type ProcessDraftStep, type ProcessEditorCode, type ProcessDocumentInput, type ProcessParameterInput,
 } from "../lib/process-document";
 
@@ -87,6 +87,19 @@ export async function deletedAddedCodes(
   if (missing.length === 0) return new Set();
   return new Set((await tx.processStepCode.findMany({ where: { id: { in: missing } }, select: { id: true } })).map(c => c.id));
 }
+/** `parseProcessDocument` and `assertProcessSize` refuse an unnamed parameter and a document that is
+ *  too long in the owner's sentences (`ProcessDocumentRefusal`, ruling 17). `handle` maps a
+ *  `ZodError`, an `HttpError` and a `SyntaxError` and throws anything else on, this class included.
+ *  Every server call of either runs inside this, so the answer is a 400 whose error is those lines
+ *  as they are, with no schema path in front. A `ZodError` passes through to `handle`'s own
+ *  mapping. */
+export function refusedAs400<T>(read: () => T): T {
+  try { return read(); }
+  catch (error) {
+    if (error instanceof ProcessDocumentRefusal) throw new HttpError(400, error.message);
+    throw error;
+  }
+}
 /** Read-only semantic validation shared by save and draft preview. `deleted` is
  *  `deletedAddedCodes`'s answer on the same transaction. */
 export function validateProcessDocumentDraft(
@@ -117,7 +130,7 @@ export function validateProcessDocumentDraft(
     for (const p of step.parameters) validateStepValue({ label: p.label, type: p.type }, p.value);
   }
   // The budget is the document itself: rows carry their own metadata, so nothing else is stored.
-  assertProcessSize(data.steps);
+  refusedAs400(() => assertProcessSize(data.steps));
   return unchanged;
 }
 /** Server-authoritative keys (spec §3.3). A row has an ORIGIN when its submitted key names this
@@ -156,7 +169,7 @@ export function sameStoredRows(
     && p.type === rows[i].type && p.unit === rows[i].unit && p.value === rows[i].value);
 }
 export async function saveProcessDocument(partId: string, input: unknown): Promise<ProcessDocumentResult> {
-  const data = parseProcessDocument(input);
+  const data = refusedAs400(() => parseProcessDocument(input));
   return withDbErrors({ entity: "Process" }, () => prisma.$transaction(async tx => {
     const claimed = await claimProcessForEdit(tx, partId);
     await claimRecipeCodes(tx, [...data.steps.map(s => s.codeId), ...(claimed.current?.steps ?? []).map(s => s.codeId)]);

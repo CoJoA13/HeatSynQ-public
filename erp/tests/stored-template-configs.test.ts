@@ -331,7 +331,7 @@ describe("the example figures", () => {
     expect({
       order1031: cents(ORDER_1031),
       order1032: cents(ORDER_1032),
-      bins: cents({ lines: [{ weight: 4128 }], containers: [BINS_14] }),
+      bins: cents({ lines: [{ weight: 4366 }], containers: [BINS_14] }),
       linesAreQuantityTimesEach: [...ORDER_1031.lines, ...ORDER_1032.lines]
         .map((l) => netWeightCents(l.qty, l.eachWeight) === Math.round(l.weight * 100)),
       ceiling: cents({ lines: [{ weight: CEILING_LB }], containers: [] })[0],
@@ -339,7 +339,7 @@ describe("the example figures", () => {
     }).toEqual({
       order1031: [160_000, 12_750, 172_750],
       order1032: [45_000, null, null],
-      bins: [412_800, 434_000, 846_800],
+      bins: [436_600, 413_000, 849_600],
       linesAreQuantityTimesEach: [true, true, true, true],
       ceiling: 999_999_999_999,
       pastTheCeiling: null,

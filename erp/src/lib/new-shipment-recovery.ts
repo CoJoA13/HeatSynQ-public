@@ -6,10 +6,17 @@ import { rowFinishesLine } from "./line-completion";
 import { submitWithConflictRetry, V4_UUID } from "./idempotent-save";
 import { prefillContainerRow, tareEachForSave } from "./shipment-container-rows";
 import { decimalRefusal } from "./decimal-entry";
-import { FREIGHT_AMOUNT, SHIPMENT_TARE_EACH, SHIP_NOW_NET_WEIGHT } from "./shipment-boxes";
+import {
+  CREDIT_HOLD_OVERRIDE_REASON, FREIGHT_AMOUNT, PACKAGE_COUNT, SHIPMENT_COMMENTS, SHIPMENT_CONTAINER_COUNT, SHIPMENT_FREIGHT_CLASS,
+  SHIPMENT_FREIGHT_DESCRIPTION, SHIPMENT_PRO_NUMBER, SHIPMENT_ROUTE, SHIPMENT_SCAC, SHIPMENT_TARE_EACH, SHIP_DATE_REQUIRED, SHIP_NOW_NET_WEIGHT,
+  SHIP_NOW_QUANTITY,
+} from "./shipment-boxes";
+import { textRefusal, type TextBox } from "./text-entry";
+import { wholeNumberSentence, type WholeNumberBox } from "./whole-number-entry";
 import { SHIPMENT_BOX, shipmentContainerBoxId, shipmentLineBoxId } from "./shipment-box-ids";
 import type { FreightTermsValue } from "./cert-constants";
 import type { LineRow, ContainerRow, SerialRow } from "../app/shipping/ShipmentGrids";
+import { permissionPhrase } from "./permission-words";
 export type ShipmentSeed = Readonly<{ clientRequestId: string; defaultShipDate: string; defaultFreightTerms: FreightTermsValue }>;
 export type NewShipmentOrderDraft = Readonly<{ orderId: string; lines: readonly Readonly<LineRow>[]; containers: readonly Readonly<ContainerRow>[]; serials: readonly Readonly<SerialRow>[] }>;
 export type NewShipmentDraft = ShipmentSeed & Readonly<{
@@ -162,9 +169,25 @@ export function resetNewShipmentCustomer(data: NewShipmentDraft, customerId: str
   return { ...data, customerId, shipToAddressId: "", creditHoldReason: "", selected: [] };
 }
 export function removeNewShipmentOrder(data: NewShipmentDraft, orderId: string): NewShipmentDraft { return { ...data, selected: data.selected.filter(o => o.orderId !== orderId) }; }
-/** Every problem the form has, in the order the screen is read (customer, orders, ship date, then per
- *  order each line's quantity and Ship now net weight and each container's count and Tare each, the
- *  lines check, package count, Freight amount, credit hold), or an empty list. A check that rests on
+/** This form's own reading of a whole-number box, as it was (`Number`, so `1e3` is a figure),
+ *  within the box's bounds (ruling 17 added the ceiling). */
+function outsideBox(text: string, box: Required<WholeNumberBox>): boolean {
+  const n = Number(text);
+  return !Number.isInteger(n) || n < box.min || n > box.max;
+}
+/** Every problem the form has, or an empty list, in this order: customer, orders, ship date, Route,
+ *  Comments, then per order each line's quantity and Ship now net weight and each container's count
+ *  and Tare each, then the Freight tab's six in the order the tab draws their
+ *  boxes (Freight amount, Freight class, Freight description, package count, Pro number, SCAC),
+ *  then credit hold. The lines check ("at least one line") names the first line's quantity box and
+ *  is listed in that box's place among the rows (owner ruling 6 of 2026-11-27); where no order
+ *  holds a line it names no box and is listed after the rows. That follows the tabs (Customer &
+ *  route, Orders & containers, Freight & review) and, within a tab, its boxes, but for two
+ *  refusals kept where the list already had them: "Add at least one order", which answers in the
+ *  customer's place, and the credit hold's, which comes last though its box sits with the
+ *  customer. A text is measured as it is sent
+ *  (ruling 17, T31 to T38): the six header texts as
+ *  typed, the override reason trimmed and only where the save carries one. A check that rests on
  *  an earlier one is skipped when that one failed: no customer, no "add an order"; the "at least one
  *  line" check reads the quantities, so it waits for them all to be whole numbers. A decimal box is
  *  read through the one rule (`decimalRefusal`) and named with its order first, as the banner is the
@@ -176,33 +199,54 @@ function validate(d: NewShipmentDraft, s: NewShipmentSource): { message: string;
   const problem = (message: string, fieldId: string | null) => { problems.push({ message, fieldId }); };
   if (!d.customerId) problem("Pick a customer.", SHIPMENT_BOX.customer);
   else if (!d.selected.length) problem("Add at least one order.", SHIPMENT_BOX.addOrder);
-  if (!d.shipDate) problem("Enter a ship date.", SHIPMENT_BOX.shipDate);
+  if (!d.shipDate) problem(SHIP_DATE_REQUIRED, SHIPMENT_BOX.shipDate);
+  const text = (typed: string, box: TextBox, fieldId: string) => { const refusal = textRefusal(typed, box); if (refusal !== null) problem(refusal, fieldId); };
+  text(d.route, SHIPMENT_ROUTE, SHIPMENT_BOX.route);
+  text(d.comments, SHIPMENT_COMMENTS, SHIPMENT_BOX.comments);
   let quantitiesRead = true;
+  // Where a refusal of the first line's quantity box sits in the list: set as the first line of
+  // the first order that has one is reached, before anything of that row is listed. The lines
+  // check below names that box, and is listed there (owner ruling 6 of 2026-11-27).
+  let firstQuantityAt: number | null = null;
   for (const o of d.selected) {
     const number = s.orders.find(x => x.id === o.orderId)?.orderNumber ?? o.orderId;
     for (const [i, row] of o.lines.entries()) {
-      if (!Number.isInteger(Number(row.qty)) || Number(row.qty) < 0) {
+      firstQuantityAt ??= problems.length;
+      if (outsideBox(row.qty, SHIP_NOW_QUANTITY)) {
         quantitiesRead = false;
-        problem(`Order #${number} line ${i + 1}: ship-now quantity must be a whole number of at least 0.`, shipmentLineBoxId(o.orderId, i, "qty"));
+        problem(wholeNumberSentence(SHIP_NOW_QUANTITY, `Order #${number} line ${i + 1}`), shipmentLineBoxId(o.orderId, i, "qty"));
       }
       const weight = decimalRefusal(`Order #${number}, Line ${i + 1}, ${SHIP_NOW_NET_WEIGHT.label}`, row.weight, SHIP_NOW_NET_WEIGHT.box, { required: true });
       if (weight !== null) problem(weight, shipmentLineBoxId(o.orderId, i, "weight"));
     }
     for (const [i, row] of o.containers.entries()) {
-      if (!Number.isInteger(Number(row.count)) || Number(row.count) < 1) problem(`Order #${number} container ${i + 1}: containers must be a whole number of at least 1.`, shipmentContainerBoxId(o.orderId, i, "count"));
+      if (outsideBox(row.count, SHIPMENT_CONTAINER_COUNT)) problem(wholeNumberSentence(SHIPMENT_CONTAINER_COUNT, `Order #${number} container ${i + 1}`), shipmentContainerBoxId(o.orderId, i, "count"));
       const tare = decimalRefusal(`Order #${number}, Container ${i + 1}, ${SHIPMENT_TARE_EACH.label}`, row.tareEach, SHIPMENT_TARE_EACH.box);
       if (tare !== null) problem(tare, shipmentContainerBoxId(o.orderId, i, "tareEach"));
     }
   }
+  // Asked once every quantity is read, as before, and then listed at its box's place: ahead of
+  // that line's weight, the later lines, the containers and the later orders, so the cursor (the
+  // first id) goes to the first refused box drawn. No quantity was refused when it is asked, so no
+  // refusal of that box stands in the place already. With no line on any order it names no box
+  // and stays after the rows.
   if (d.selected.length > 0 && quantitiesRead && !d.selected.some(o => o.lines.some(r => Number(r.qty) > 0))) {
     const first = d.selected.find(o => o.lines.length > 0);
-    problem("A shipment needs at least one line with a positive quantity.", first ? shipmentLineBoxId(first.orderId, 0, "qty") : null);
+    const lines = { message: "A shipment needs at least one line with a positive quantity.", fieldId: first ? shipmentLineBoxId(first.orderId, 0, "qty") : null };
+    if (firstQuantityAt === null) problems.push(lines); else problems.splice(firstQuantityAt, 0, lines);
   }
-  if (d.packageCount.trim() !== "" && (!Number.isInteger(Number(d.packageCount)) || Number(d.packageCount) < 0)) problem("Package count must be a whole number of at least 0.", SHIPMENT_BOX.packageCount);
+  // The Freight tab's six, in the order the tab draws their boxes: the cursor goes to the first id.
   const freight = decimalRefusal(FREIGHT_AMOUNT.label, d.freightAmount, FREIGHT_AMOUNT.box);
   if (freight !== null) problem(freight, SHIPMENT_BOX.freightAmount);
-  if (s.customer?.creditHold && !s.permissions.includes("action.override_credit_hold")) problem("Saving requires the override_credit_hold action.", null);
+  text(d.freightClass, SHIPMENT_FREIGHT_CLASS, SHIPMENT_BOX.freightClass);
+  text(d.freightDescription, SHIPMENT_FREIGHT_DESCRIPTION, SHIPMENT_BOX.freightDescription);
+  if (d.packageCount.trim() !== "" && outsideBox(d.packageCount, PACKAGE_COUNT)) problem(wholeNumberSentence(PACKAGE_COUNT), SHIPMENT_BOX.packageCount);
+  text(d.proNumber, SHIPMENT_PRO_NUMBER, SHIPMENT_BOX.proNumber);
+  text(d.scacCode, SHIPMENT_SCAC, SHIPMENT_BOX.scacCode);
+  if (s.customer?.creditHold && !s.permissions.includes("action.override_credit_hold")) problem(`Saving requires ${permissionPhrase(["action.override_credit_hold"])}.`, null);
   else if (s.customer?.creditHold && !d.creditHoldReason.trim()) problem("A reason is required to override the credit hold.", SHIPMENT_BOX.creditHoldReason);
+  // The save sends the reason trimmed, and only for a held customer (`prepareNewShipmentSave`).
+  else if (s.customer?.creditHold) text(d.creditHoldReason.trim(), CREDIT_HOLD_OVERRIDE_REASON, SHIPMENT_BOX.creditHoldReason);
   return problems;
 }
 /** A row that finishes its line by quantity is sent unticked: the close-short flag only means

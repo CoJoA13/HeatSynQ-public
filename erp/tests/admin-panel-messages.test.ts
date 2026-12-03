@@ -12,6 +12,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/fetcher";
 import { callback, runNode, source } from "./helpers/lift-callback";
 import { oneShotHold } from "../src/lib/single-flight";
+import { makeHeldStore, pruneHeldWhere } from "../src/lib/held-boxes";
+import { ofSurvivingPickListRows } from "../src/lib/pick-list-holds";
+import { referenceNameBox } from "../src/lib/reference-constants";
+import { textRefusal } from "../src/lib/text-entry";
+import { addRoleRefusal, addUserRefusal } from "../src/lib/user-boxes";
 import { component, panelMessages, stateSlots } from "./helpers/panel-slots";
 
 const fail = (message: string, status = 400) => () => Promise.reject(new ApiError(message, status));
@@ -21,6 +26,9 @@ const applied = (setter: ReturnType<typeof vi.fn>, before: unknown) => {
   const next = setter.mock.calls.at(-1)![0];
   return typeof next === "function" ? (next as (b: unknown) => unknown)(before) : next;
 };
+
+/** An Add user form the page itself refuses nothing of (ruling 17): these cases are about the server's answer. */
+const FITTING_USER = { username: "pat", displayName: "Pat Lee", password: "12345678", roleId: "" };
 
 const TABLE = "components/ReferenceTable.tsx";
 const USERS = "app/admin/users/page.tsx";
@@ -70,9 +78,9 @@ describe("the pick lists' handlers write their row's or the Add row's slot, neve
   };
 
   it("an Active change refused: under its row", async () => {
-    const t = env({ api: fail("Requires admin.edit", 403) });
+    const t = env({ api: fail("Requires the Admin edit permission.", 403) });
     await callback<(r: unknown, k: string) => Promise<void>>(TABLE, "ReferenceTable", "toggleFlag", t.env)(row, "active");
-    expect(t.setRowMessage).toHaveBeenCalledWith({ rowId: "ct-1", message: "Requires admin.edit" });
+    expect(t.setRowMessage).toHaveBeenCalledWith({ rowId: "ct-1", message: "Requires the Admin edit permission." });
     expect(t.setError).not.toHaveBeenCalled();
   });
   it("an Active change stored: clears its own row's message and leaves another row's", async () => {
@@ -108,9 +116,11 @@ describe("the pick lists' handlers write their row's or the Add row's slot, neve
     expect(t.setError).not.toHaveBeenCalled();
   });
   it("Add refused by the server: under the Add row", async () => {
-    const t = env({ api: fail("A container type with that name already exists"), extras: [], draft: { name: "Tote" }, buildPayload: () => ({}), setDraft: vi.fn() });
+    // The row fits, so the page's own check (ruling 17) refuses nothing and the server's answer is the one shown.
+    const t = env({ api: fail("A container type with that Name already exists."), extras: [], draft: { name: "Tote" }, buildPayload: () => ({}), setDraft: vi.fn(),
+      textRefusal, referenceNameBox });
     await callback<() => Promise<void>>(TABLE, "ReferenceTable", "add", t.env)();
-    expect(t.setAddMessage).toHaveBeenCalledWith("A container type with that name already exists");
+    expect(t.setAddMessage).toHaveBeenCalledWith("A container type with that Name already exists.");
     expect(t.setError).not.toHaveBeenCalled();
   });
 
@@ -127,7 +137,9 @@ describe("the pick lists' handlers write their row's or the Add row's slot, neve
       const setError = vi.fn();
       const load = runNode<() => Promise<void>>(found!, file, {
         useCallback: (fn: unknown) => fn, latest: { next: () => 1, isCurrent: () => true }, kind: "containerType",
-        showInactiveNow: { current: false }, readsLanded: { current: 0 }, api, setRows: vi.fn(), setError,
+        showInactiveNow: { current: false }, readsLanded: { current: 0 }, api, setRows: vi.fn(), setError, setLandedFor: vi.fn(), setRowsFailed: vi.fn(),
+        // A read that lands prunes the page's held texts by the rows it lists (ruling 17, PR 7c): an empty overlay here.
+        holds: { store: makeHeldStore() }, pruneHeldWhere, ofSurvivingPickListRows,
       });
       return { load, setError };
     };
@@ -170,7 +182,8 @@ describe("users and roles: a row's write under its row, Add under its form, neve
   it("users: a refused Add lands under the form, and keeps what was typed", async () => {
     const setError = vi.fn(); const setAddMessage = vi.fn(); const setForm = vi.fn();
     await callback<() => Promise<void>>(USERS, "UsersPage", "create", {
-      api: fail("A user with that username already exists"), load: ok, form: { roleId: "" }, setForm, setError, setAddMessage, createHold: oneShotHold(),
+      api: fail("A user with that username already exists"), load: ok, form: FITTING_USER, setForm, setError, setAddMessage, createHold: oneShotHold(),
+      addUserRefusal,
     })();
     expect(setAddMessage).toHaveBeenCalledWith("A user with that username already exists");
     expect(setForm).not.toHaveBeenCalled();
@@ -211,6 +224,7 @@ describe("users and roles: a row's write under its row, Add under its form, neve
     const setError = vi.fn(); const setAddMessage = vi.fn(); const setNewName = vi.fn();
     await callback<() => Promise<void>>(ROLES, "RolesPage", "create", {
       api: fail("A role with that name already exists"), load: ok, newName: "Clerk", setNewName, setError, setAddMessage, createHold: oneShotHold(),
+      addRoleRefusal,
     })();
     expect(setAddMessage).toHaveBeenCalledWith("A role with that name already exists");
     expect(setNewName).not.toHaveBeenCalled();

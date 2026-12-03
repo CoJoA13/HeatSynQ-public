@@ -56,40 +56,40 @@ export const WHOLE_PAPER_TOLERANCE: Tolerance = { stroke: 0.001, text: 0.001 };
  *  `STROKE_TOLERANCE` and `TEXT_TOLERANCE` stay the design's reading tolerances for later suites. */
 export const SHIFTED_TOLERANCE: Tolerance = { stroke: 0.001, text: 0.001 };
 
-const BARCODE = pngDataUri(await barcodePng("91246"));
+const BARCODE = pngDataUri(await barcodePng("63508"));
 
 /** The oracle's one-page traveler record (`travelerData(ordinary(1))`), with an optional container
  *  type for the flow's data-word overrun. */
 export function travelerRecord(containerType = "Drop Pan"): TravelerData {
   return {
-    orderNumber: 91246, poNumber: "", customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"], customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
-    lines: [{ qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate", description: "Machined", eachWeight: 13.5, lineWeight: 60750 }],
-    orderQty: 4500,
-    containers: [{ typeName: containerType, count: 8, pieces: 320, tareEach: 367 }],
-    materialName: "Ductile Iron", processId: "DEMO-PL-2001",
-    inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+    orderNumber: 63508, poNumber: "", customerName: "Demo Castings Group",
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"], customerPhone: "",
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
+    lines: [{ qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket", description: "Forged", eachWeight: 12.5, lineWeight: 53750 }],
+    orderQty: 4300,
+    containers: [{ typeName: containerType, count: 8, pieces: 480, tareEach: 351 }],
+    materialName: "4140 Steel", processId: "DEMO-PL-2001",
+    inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
     revisionNumber: 1,
     steps: [{
-      position: 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.",
+      position: 1, codeName: "Austemper", instruction: "Preheat to 1000F.",
       values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }],
     }],
-    sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE }],
+    sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE }],
     processName: "Austemper",
   };
 }
 
-/** The oracle's one-page ticket record (`[ticket(2, 2, 92036)]`). */
+/** The oracle's one-page ticket record (`[ticket(2, 2, 58217)]`). */
 export function ticketRecord(): TicketData[] {
   return [{
-    company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(256) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
-    soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: "92036-1", orderNumber: 92036, shipDate: "2026-07-29",
+    company: { name: "Example Heat Treating", address: "1201 Front St", phone: "(202) 555-0100", liabilityText: "LIABILITY ONE.\n\nLIABILITY TWO." },
+    soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: "58217-1", orderNumber: 58217, shipDate: "2026-07-23",
     poNumber: "PO-1", packingListNo: 1, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
     lines: Array.from({ length: 2 }, (_, i) => ({
-      qty: 1000 + i, partNumber: `PART-${i}`, partName: "Track Shoe, Vehicular", partDescription: `DESC-${i}`, pounds: 4128 + i,
+      qty: 1000 + i, partNumber: `PART-${i}`, partName: "Link Plate, Conveyor", partDescription: `DESC-${i}`, pounds: 4366 + i,
     })),
     containers: Array.from({ length: 2 }, (_, i) => ({ typeName: `Bin${i}`, count: 3, customerContainerId: `CC-${i}`, tareEach: 42.5 })),
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
@@ -113,10 +113,14 @@ export type FittingCase = { doc: PaperDoc; block: string; w: number };
 
 /**
  * Each block of design §5.3 at the first width it fits at on `main` (Task 1 Step 1). The design's
- * figures (§8.2): the quantities 493, the containers 504, the parts 291.5, the price 270, the quote
- * lines 272, the parties 198.7, the closing 286, the open items 219.1, the steps 221; every other
+ * figures (§8.2): the quantities 493, the containers 504, the parts 291.5, the price 270, the
+ * parties 198.7, the open items 219.1, the steps 221, and the quote's lines and closing, 258.5 and
+ * 279.5 (re-measured for the fixture quote's wording, the design's 272 and 286 at the first 0.5 pt
+ * at or past the first width, to 0.01, at which the clamp no longer squeezes them: 258.05 and
+ * 279.26); every other
  * column table its report 1 threshold + 0.5 (the traveler's lines 316.86, inspections 347.58, the
- * ticket's field strip 377.09 and lines 224.86, the bill of lading's freight ≈466.9, the
+ * ticket's field strip 377.09 and lines 224.86, the bill of lading's freight 450.22 (re-measured for
+ * the fixture's freight wording: the widest width, to 0.01, at which the clamp still squeezes it), the
  * certification's parts 229.97, the invoice's and quote's column headers 290.87 and 289.71, the
  * statement's aging 344.82); the ticket totals 264.5 (its new least width; it overflows below 260).
  */
@@ -131,15 +135,15 @@ export const FITTING_CASES: FittingCase[] = [
     { doc, block: "containers", w: 504 },
     { doc, block: "totals", w: 264.5 },
   ]),
-  { doc: "BOL", block: "freight", w: 467.4 },
+  { doc: "BOL", block: "freight", w: 450.72 },
   { doc: "CERT", block: "parts", w: 230.47 },
   { doc: "INVOICE", block: "column_header", w: 291.37 },
   { doc: "INVOICE", block: "parties", w: 198.7 },
   { doc: "INVOICE", block: "parts", w: 291.5 },
   { doc: "INVOICE", block: "price", w: 270 },
   { doc: "QUOTE", block: "column_header", w: 290.21 },
-  { doc: "QUOTE", block: "lines", w: 272 },
-  { doc: "QUOTE", block: "closing", w: 286 },
+  { doc: "QUOTE", block: "lines", w: 258.5 },
+  { doc: "QUOTE", block: "closing", w: 279.5 },
   { doc: "STATEMENT", block: "aging", w: 345.32 },
   { doc: "STATEMENT", block: "open_items", w: 219.1 },
 ];

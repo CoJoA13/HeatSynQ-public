@@ -11,13 +11,13 @@ describe("permission UI gating", () => {
     // A hidden button is a block with no explanation: the user cannot tell whether the action is
     // missing, broken, or forbidden, and has nothing to ask for.
     expect(gate(["customers.view"], "customers.delete"))
-      .toEqual({ allowed: false, disabled: true, title: "Requires customers.delete" });
+      .toEqual({ allowed: false, disabled: true, title: "Requires the Customers delete permission." });
   });
 
   it("keys special actions under action.<name>, matching /api/auth/me", () => {
     expect(gateDo(["action.change_prices"], "change_prices").allowed).toBe(true);
     expect(gateDo([], "change_prices"))
-      .toEqual({ allowed: false, disabled: true, title: "Requires change_prices" });
+      .toEqual({ allowed: false, disabled: true, title: "Requires the \"change prices\" special action." });
   });
 
   it("treats an absent permission array as no permissions, not as full access", () => {

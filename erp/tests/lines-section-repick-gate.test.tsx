@@ -12,7 +12,7 @@ import type { OrderLine } from "../src/app/orders/[id]/page";
 //
 // vitest has no DOM, so nothing here clicks "change". The line whose re-pick is open is injected
 // through the `useState` seam below (the lines-section-offer.test.tsx precedent). A static render
-// runs no effect, so a mounted re-pick shows its first state, "Checking quotes…", which nothing
+// runs no effect, so a mounted re-pick shows its first state, "Loading…", which nothing
 // else in the section renders. The first case asserts that text for the seeded line, which is what
 // proves the seam reached the state this comment says it does.
 
@@ -69,9 +69,9 @@ const CHANGE = /<button\b[^>]*>change<\/button>/;
 describe("LinesSection: an open quote re-pick and the edit gate (#472)", () => {
   it("under an open gate the opened line shows its re-pick, and the other line its change button", () => {
     const [lead, rider] = rows("L2", open);
-    expect(rider).toContain("Checking quotes…");
+    expect(rider).toContain("Loading…");
     expect(rider).not.toMatch(CHANGE);
-    expect(lead).not.toContain("Checking quotes…");
+    expect(lead).not.toContain("Loading…");
     const change = CHANGE.exec(lead);
     expect(change).not.toBeNull();
     expect(change![0]).not.toContain(' disabled=""');
@@ -80,7 +80,7 @@ describe("LinesSection: an open quote re-pick and the edit gate (#472)", () => {
 
   it("under a gate that has closed, the opened line shows the change button again, greyed and titled with the gate's reason", () => {
     const [lead, rider] = rows("L2", invoiced);
-    expect(rider).not.toContain("Checking quotes…");
+    expect(rider).not.toContain("Loading…");
     for (const row of [lead, rider]) {
       const change = CHANGE.exec(row);
       expect(change).not.toBeNull();

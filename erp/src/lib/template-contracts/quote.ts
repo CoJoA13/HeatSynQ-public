@@ -243,7 +243,7 @@ export const QUOTE_CONTRACT: TemplateContract = {
   ],
   // `money4` prints unit/break prices at up to 4 decimals (the priceDecimals default — see the
   // file comment); `num()`/`qty()` group thousands; every printed date is `paddedDate`
-  // ("06/30/2018"). No negative money ever prints, so negativeStyle is off this surface.
+  // ("06/23/2018"). No negative money ever prints, so negativeStyle is off this surface.
   formats: { priceDecimals: 4, thousandsSeparator: true, dateFormat: "MM/DD/YYYY" },
   // Today's builder: defaultStyle 9pt; "Quotation" (20pt) is the heading; 6.5pt is the liability
   // fine print.

@@ -9,7 +9,7 @@ import { newId } from "../src/lib/client-id";
 import { batchedRead } from "../src/lib/batched-read";
 import { readFinishedDecimal } from "../src/lib/decimal-entry";
 import { computePassed } from "../src/lib/pass-fail";
-import { READING_VALUE } from "../src/lib/part-boxes";
+import { READING_VALUE, READINGS_PER_REQUIREMENT } from "../src/lib/part-boxes";
 import type { CertDetailData } from "../src/app/certs/[id]/CertDetail";
 import type { ReadingPayload } from "../src/app/certs/[id]/RequirementBlock";
 import {
@@ -175,6 +175,22 @@ describe("cert readings domain", () => {
       const text = readFileSync(new URL("../src/app/certs/[id]/RequirementBlock.tsx", import.meta.url), "utf8");
       // Since commit 1d5e9be9 the line is `NOTICE.refusal` in a braced template, the pre-line token beside it.
       expect(text).toMatch(/<p className=\{`\$\{NOTICE\.refusal\}[^`]*whitespace-pre-line[^`]*`\}>\{localError\}<\/p>/);
+    });
+    // Ruling 17, T43: one over the most readings a requirement holds is refused before anything is
+    // captured, the block named by its title without its number (`1. Hardness` is `Hardness`).
+    it("one reading over the limit is refused by the block's name, and the limit itself is not", () => {
+      const over = run(Array.from({ length: READINGS_PER_REQUIREMENT + 1 }, () => ({ value: "12" })));
+      expect(over).toEqual({ kind: "refused", error: "Hardness: use at most 500 readings." });
+      const { a } = setup(); a.binding.change(d => ({ ...d, dirty: true, nextKey: READINGS_PER_REQUIREMENT,
+        rows: rowsOf(Array.from({ length: READINGS_PER_REQUIREMENT }, () => ({ value: "12" }))) }));
+      const atLimit = prepareCertReadings(a.binding, "req-1");
+      expect(atLimit.kind).toBe("ready");
+      if (atLimit.kind === "ready") expect(atLimit.captured.submission.payload).toHaveLength(READINGS_PER_REQUIREMENT);
+    });
+    it("lists the block's sentence ahead of its readings' own", () => {
+      const specs = Array.from({ length: READINGS_PER_REQUIREMENT + 1 }, (_, i) => ({ value: i === 1 ? "-1" : "12" }));
+      expect(run(specs)).toEqual({ kind: "refused",
+        error: "Hardness: use at most 500 readings.\nReading 2, Value: cannot be negative." });
     });
     it("the access refusal still wins alone", () => {
       const { a } = setup(); a.binding.change(d => ({ ...d, dirty: true, rows: rowsOf([{ value: "-1" }]) }));
@@ -367,6 +383,24 @@ describe("actual RequirementBlock local validation boundary", () => {
     });
     await save(); expect(onSave).not.toHaveBeenCalled(); expect(setLocalError).toHaveBeenCalled();
     expect(h.a.binding.getSnapshot().current!.data.rows).toEqual(rows);
+  });
+  // Ruling 17, T43: the sentence goes to the block's own line (`setLocalError`, the red line the
+  // block draws under its title), and the page's save, whose refusal the page banner shows, is
+  // never called.
+  it("too many readings: the block's own line takes the sentence and the parent Save is not called", async () => {
+    const h = setup(certReadingsRecoveryAdapter);
+    const rows = Array.from({ length: READINGS_PER_REQUIREMENT + 1 }, (_, key) => ({ key, value: "12", overridden: false, passedChoice: "" as const, note: "" }));
+    h.a.binding.change(d => ({ ...d, dirty: true, rows, nextKey: rows.length }));
+    const onSave = vi.fn(); const setLocalError = vi.fn(); const setSaving = vi.fn();
+    const save = actual<() => Promise<void>>("RequirementBlock", "save", {
+      rows, requirement: baseline().requirement, binding: h.a.binding, onSave, setLocalError, setSaving,
+      editGate: { allowed: true, disabled: false, title: undefined }, saving: false,
+      prepareCertReadings, newId,
+    });
+    await save();
+    expect(setLocalError.mock.calls).toEqual([["Hardness: use at most 500 readings."]]);
+    expect(onSave).not.toHaveBeenCalled(); expect(setSaving).not.toHaveBeenCalled();
+    expect(h.a.binding.getSnapshot().current!.data.rows).toHaveLength(READINGS_PER_REQUIREMENT + 1);
   });
 });
 

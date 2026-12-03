@@ -44,11 +44,13 @@ import { api } from "@/lib/fetcher";
 import type { Gate } from "@/lib/permission-ui";
 import { useLatest } from "@/lib/use-latest";
 import { decimalRefusal } from "@/lib/decimal-entry";
-import { AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF } from "@/lib/money-boxes";
+import { AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF, WRITE_OFF_REASON } from "@/lib/money-boxes";
+import { textRefusal } from "@/lib/text-entry";
 import { AGING_BUCKETS, AGING_BUCKET_LABELS, type AgingBucketValue } from "@/lib/ar-constants";
 import { askReason } from "@/lib/modal";
 import { BADGE_WARNING, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 // Local mirrors of src/server/aging.ts's `AgingRow` and src/server/applications.ts's
 // `OpenInvoiceRow` — not imported from src/server/** (CLAUDE.md: a client component pulling from
@@ -146,7 +148,7 @@ export function ReceivablesSection(
     return (
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Receivables</h2>
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view receivables."}</p>
+        <PermissionNotice gate={viewGate} />
       </section>
     );
   }
@@ -175,6 +177,7 @@ export function ReceivablesSection(
       </div>
 
       {error && <p className={`${NOTICE.refusal} mb-3`}>{error}</p>}
+      {!loaded && <p className="text-sm text-ink-500">Loading…</p>}
 
       {loaded && !error && summary && (
         <>
@@ -337,7 +340,11 @@ export function OpenItemRow({ item, invoices, applyGate, writeOffGate, voidGate,
 
   async function submitWriteOff() {
     if (inFlight.current) return; // the same synchronous single-flight the credit apply uses
-    const refused = decimalRefusal(AMOUNT_TO_WRITE_OFF.label, writeOffAmount, AMOUNT_TO_WRITE_OFF.box, { required: true });
+    // One sentence at a time, as this form always answered: the Amount's, then the Reason's. The
+    // Reason goes as typed (below), so it is measured as typed, against the limit the schema reads
+    // (ruling 17, T62). A blank one is still the service's to refuse.
+    const refused = decimalRefusal(AMOUNT_TO_WRITE_OFF.label, writeOffAmount, AMOUNT_TO_WRITE_OFF.box, { required: true })
+      ?? textRefusal(writeOffReason, WRITE_OFF_REASON);
     if (refused) { setApplyError(refused); return; }
     inFlight.current = true;
     setSaving(true);

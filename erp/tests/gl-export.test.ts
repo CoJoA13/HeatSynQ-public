@@ -642,7 +642,7 @@ describe("gl-export readiness", () => {
     // seedGlDefaults leaves otherChargeGlAccountId null, so a $50 CHARGE with a null-GL snapshot is a
     // dropped credit while A/R is still debited the full $50 -> readiness MUST refuse (the Critical).
     await seedGlDefaults();
-    await makeFinalizedKindLine("2026-07-06", "CHARGE", 50, null);
+    await makeFinalizedKindLine("2026-07-09", "CHARGE", 50, null);
     await asSystem(() => closePeriod(2026, 7));
     const period = await periodFor(2026, 7);
 
@@ -653,7 +653,7 @@ describe("gl-export readiness", () => {
 
   it("refuses export when an in-scope FREIGHT line has no GL account", async () => {
     await seedGlDefaults();
-    await makeFinalizedKindLine("2026-07-06", "FREIGHT", 25, null);
+    await makeFinalizedKindLine("2026-07-09", "FREIGHT", 25, null);
     await asSystem(() => closePeriod(2026, 7));
     const period = await periodFor(2026, 7);
 
@@ -671,7 +671,7 @@ describe("gl-export readiness", () => {
     it(`names the owning invoice of a frozen null-GL ${kind} line once the default is configured (#89)`, async () => {
       await seedGlDefaults(); // leaves both freight and other-charge unset
       // Finalized while the default was unset, so the line's GL snapshot froze null.
-      const ref = await makeFinalizedKindLine("2026-07-06", kind, 50, null);
+      const ref = await makeFinalizedKindLine("2026-07-09", kind, 50, null);
       // ...and only THEN is the account configured. This clears the plant-default gap — but not the
       // frozen null on paper that has already been raised.
       const acct = await prisma.glAccount.create({ data: { name: `5100-${kind}` } });
@@ -726,7 +726,7 @@ describe("gl-export readiness", () => {
       where: { id: "singleton" },
       data: { freightGlAccountId: freightAcct.id, otherChargeGlAccountId: chargeAcct.id },
     });
-    await makeFinalizedKindLine("2026-07-06", "CHARGE", 50, chargeAcct.id);
+    await makeFinalizedKindLine("2026-07-09", "CHARGE", 50, chargeAcct.id);
     await makeFinalizedKindLine("2026-07-07", "FREIGHT", 25, freightAcct.id);
     await asSystem(() => closePeriod(2026, 7));
     const period = await periodFor(2026, 7);
@@ -932,7 +932,7 @@ describe("re-export after a configuration change (R25, #705)", () => {
   it("counts every event the export reverses, changed or gone, and the export reverses exactly those", async () => {
     const gl = await seedGlDefaults();
     const gone = await makeFinalizedInvoiceDated(gl, "2026-07-05", 100);
-    const changed = await makeFinalizedInvoiceDated(gl, "2026-07-06", 50);
+    const changed = await makeFinalizedInvoiceDated(gl, "2026-07-09", 50);
     await makeFinalizedInvoiceDated(gl, "2026-07-07", 70); // unchanged
     await asSystem(() => closePeriod(2026, 7));
     const period = await periodFor(2026, 7);

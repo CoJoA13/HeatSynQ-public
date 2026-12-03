@@ -9,7 +9,11 @@ import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { getSetting } from "./settings";
 import { decimalBoxField } from "./decimal-field";
-import { EACH_WEIGHT, LOAD_WEIGHT } from "@/lib/part-boxes";
+import {
+  EACH_WEIGHT, LOAD_WEIGHT, PART_DESCRIPTION, PART_NAME, PART_NUMBER, PART_PASTE_LABELS, PART_PROCESS_NAME,
+  pastedPartRefusal,
+} from "@/lib/part-boxes";
+import { pastedLine, rowLine } from "../lib/paste-entry";
 import { parseRecords, isBlankRecord, overflowError } from "./tsv";
 import { readableMessage } from "./error-message";
 import { PART_PASTE_COLUMNS } from "../lib/part-constants";
@@ -52,14 +56,18 @@ const num = (d: Prisma.Decimal | null) => (d === null ? null : d.toNumber());
 
 // Kept in sync with prisma/schema.prisma's @db.Decimal declarations on Part.
 const FIELDS = {
-  partNumber: z.string().trim().min(1).max(60),
-  name: z.string().max(200).optional(),
-  description: z.string().max(4000).optional(),
+  // The limit is src/lib/part-boxes.ts's, which the parts list's Add row reads before it sends
+  // (ruling 17, T-93 and T-94).
+  partNumber: z.string().trim().min(1).max(PART_NUMBER.max),
+  // These three limits are part-boxes.ts's too, which the Parts paste reads before it creates a
+  // row (ruling 17, T-97 to T-99).
+  name: z.string().max(PART_NAME.max).optional(),
+  description: z.string().max(PART_DESCRIPTION.max).optional(),
   // Phase 7 Task 15: the part's process name for the traveler's Process: slot / the invoice
   // snapshot (spec §5.7 ruling 4). Optional display text, capped like `name`, defaulting "" at
   // the DB level — the parts convention (required identifiers use .trim().min(1); optional
   // display text uses .max(n) with no minimum). Nothing resolves or validates against it.
-  processName: z.string().max(200).optional(),
+  processName: z.string().max(PART_PROCESS_NAME.max).optional(),
   materialId: z.string().nullable().optional(),
   eachWeight: decimalBoxField(EACH_WEIGHT.box, { required: true }),
   loadQty: z.number().int().min(1).nullable().optional(),
@@ -253,7 +261,7 @@ export async function partOrderBlockers(partId: string): Promise<Blocker[]> {
  * live-stamped quote nor a line edited out of a live quote may block. Status is deliberately NOT
  * consulted — a CLOSED quote is still a live record whose lines still render from the part.
  * Named the way a Quote names itself in every blocker list it appears in (the reference-links.ts
- * registry entries): "Quote · #1006", linked to `/quotes/[id]`. Deduped per QUOTE (the
+ * registry entries): "Quote · #2418", linked to `/quotes/[id]`. Deduped per QUOTE (the
  * `partOrderBlockers` rule) so this list never disagrees with deletePart's quote count below.
  */
 export async function partQuoteBlockers(partId: string): Promise<Blocker[]> {
@@ -346,6 +354,17 @@ function parseBool(cell: string, column: string): boolean {
  * customerCode -> customerId and materialName -> materialId, both against LIVE rows only
  * (findFirst, never findUnique — customer.code and material.name are both unique-among-live-rows
  * partial indexes, so findUnique would silently accept a soft-deleted match).
+ *
+ * A row's `message` is its finished line, which the grid prints as it is (ruling 17, PR 5), and
+ * a row has one line. Its rank: too many columns; then the four sentences that always came ahead
+ * of the schema, in their own order and words (a customer that does not exist, a material that
+ * does not exist, Load quantity's whole-number sentence, `Serialization must be Yes or No`); then
+ * the cells the schema would refuse, checked here before the row is created, in the order the
+ * columns are pasted (`pastedPartRefusal`, T-95 to T-107): a text cell's sentence after the row
+ * and a colon, a weight cell named by its column's label after the row and a comma, keeping the
+ * sentence the schema says of it; then whatever `createPart` itself refuses (a duplicate part
+ * number, anything else), in its own words after the row. The parser's two quoted-cell sentences
+ * already begin with their row and are passed on as they are.
  */
 export async function pasteParts(text: string): Promise<PasteResult> {
   const columns = [...PART_PASTE_COLUMNS];
@@ -373,8 +392,8 @@ export async function pasteParts(text: string): Promise<PasteResult> {
 
   for (const record of records) {
     if (isBlankRecord(record.fields)) continue;
-    const overflow = overflowError(record.fields, columns);
-    if (overflow) { errors.push({ row: record.startLine, message: overflow }); continue; }
+    const overflow = overflowError(record.fields, PART_PASTE_LABELS);
+    if (overflow) { errors.push({ row: record.startLine, message: rowLine(record.startLine, overflow) }); continue; }
     const row: Record<string, string> =
       Object.fromEntries(columns.map((c, i) => [c, record.fields[i] ?? ""]));
 
@@ -388,7 +407,7 @@ export async function pasteParts(text: string): Promise<PasteResult> {
         if (materialId === undefined) throw new HttpError(400, `Material "${row.materialName}" does not exist`);
       }
 
-      // z.number() has no string coercion, unlike decimalField below, so the cell is read here by
+      // z.number() has no string coercion, unlike decimalBoxField, so the cell is read here by
       // the whole-number rule with Load quantity's box (ruling 19, G5-4): `1e2` is refused where
       // `Number()` took it as 100, and a 0 is refused by the box's sentence, not the zod path.
       let loadQty: number | undefined;
@@ -399,11 +418,23 @@ export async function pasteParts(text: string): Promise<PasteResult> {
         if (reading.ok) loadQty = reading.value;
       }
 
+      const serializationRequired = parseBool(row.serializationRequired, "Serialization");
+
+      // The cells the schema would refuse, asked here so the line names the column by its label
+      // (T-95 to T-107). After the four sentences above, which keep their rank, and before the
+      // create. Pushed, not thrown: the catch below writes a colon after the row, and a weight
+      // cell's line takes a comma.
+      const refused = pastedPartRefusal({
+        partNumber: row.partNumber, name: row.name, description: row.description, processName: row.processName,
+        eachWeight: row.eachWeight, loadWeight: row.loadWeight,
+      });
+      if (refused) { errors.push({ row: record.startLine, message: pastedLine(record.startLine, refused) }); continue; }
+
       const input: Record<string, unknown> = {
         customerId,
         partNumber: row.partNumber,
         eachWeight: row.eachWeight,
-        serializationRequired: parseBool(row.serializationRequired, "Serialization"),
+        serializationRequired,
       };
       if (row.name !== "") input.name = row.name;
       if (row.description !== "") input.description = row.description;
@@ -415,7 +446,7 @@ export async function pasteParts(text: string): Promise<PasteResult> {
       await createPart(input);
       created++;
     } catch (err) {
-      errors.push({ row: record.startLine, message: readableMessage(err) });
+      errors.push({ row: record.startLine, message: rowLine(record.startLine, readableMessage(err)) });
     }
   }
   if (error) errors.push({ row: error.line, message: error.message });

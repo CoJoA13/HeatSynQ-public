@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/fetcher";
 import { PART_FIELD_TYPES, type PartFieldTypeValue } from "@/lib/part-constants";
+import { PART_FIELD_NAME, PART_FIELD_NAME_REQUIRED, PART_FIELD_SORT_MIN, PART_FIELD_SORT_REFUSAL, addPartFieldRefusal } from "@/lib/part-field-boxes";
 import { nextSort } from "@/lib/next-sort";
 import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
@@ -16,13 +17,30 @@ import { focusWhenShown } from "@/lib/focus-when-shown";
 import { askConfirm } from "@/lib/modal";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { enterBox, focusRecord, heldText, leaveBox, noteFocus, trimmedText, withoutSettledDraft, type BoxCommit, type SameText } from "@/lib/focus-record";
-import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, NOTICE, TABLE_HEAD } from "@/lib/ui-classes";
+import { isEnterCommit } from "@/lib/enter-commit";
+import { PART_FIELDS_HELD, ofSurvivingPartFields, partFieldBoxLabel, partFieldBoxName, partFieldNameKey, partFieldRowHeld } from "@/lib/admin-holds";
+import { heldBoxAttributes, heldSentenceId, pruneHeldUnder, pruneHeldWhere, typeHeld } from "@/lib/held-boxes";
+import { beforeHeldCommit, commitHeldRecord, noteHeldFocus, restoreHeldRecord, type HeldRecordBox } from "@/lib/held-record";
+import { anyHeldUnder, heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { HeldLine } from "@/components/HeldMark";
+import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, NOTICE, TABLE_HEAD, TEXT_MUTED } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 type FieldDef = { id: string; name: string; type: PartFieldTypeValue; sort: number; active: boolean };
+/** No further tab holds unsaved work: one array for every render that badges none. */
+const NO_TABS: readonly string[] = [];
+/** The tab that draws the rows: badged while a row's Name holds a text (`alsoUnsaved`). */
+const FIELDS_TAB: readonly string[] = ["fields"];
 
 export default function PartFieldsPage() {
   const [rows, setRows] = useState<FieldDef[]>([]);
+  // Whether a read of the list has landed (ruling 7: Loading… until then, never a bare header).
+  const [rowsLoaded, setRowsLoaded] = useState(false);
+  // A failed first read: the page's line says why, and the list says nothing (not `Loading…` for good).
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [draft, setDraft] = useState<{ name: string; type: PartFieldTypeValue; sort: number }>({
     name: "", type: PART_FIELD_TYPES[0], sort: 0,
   });
@@ -33,6 +51,14 @@ export default function PartFieldsPage() {
   const [adding, setAdding] = useState(false);
   const [addHold] = useState(() => oneShotHold(setAdding));
   const { permissions: perms, error: permsError } = usePermissions();
+  // The texts the saved rows' Name boxes hold over what is stored (ruling 17, PR 7c, T-162;
+  // src/lib/held-texts.ts): a Name that is too long is not sent and not dropped. It stays in its
+  // box, marked Not saved, in this overlay, keyed by the row's id, and `rows` and the page's own
+  // `textDrafts` never hold it. A row's box is drawn only while the list holds the row, so a row's
+  // entry goes with it: every landing of the list prunes by the rows that survive (`load`), and a
+  // Delete that lands prunes under its row (`remove`). Every row is always listed (there is no
+  // Show inactive here, and an inactive row stays in the table), so nothing else makes a row leave.
+  const holds = useHeldTexts();
   // Gated per the permission each route actually enforces (ReferenceTable.tsx precedent, fixed
   // in 2C-1's review, followed here rather than the step-codes page, which gates none of this):
   // add hits POST requiring admin.create, every row edit (name/type/sort/active) hits PUT
@@ -63,14 +89,18 @@ export default function PartFieldsPage() {
     try {
       const data = await api<FieldDef[]>("/api/admin/part-fields?includeInactive=1");
       if (!latest.isCurrent(ticket)) return; // a slower, now-superseded load lost the state race
-      setRows(data);
+      setRows(data); setRowsLoaded(true); setRowsFailed(false);
+      // A row the list no longer holds takes its held text with it (the hold): a prune by the rows
+      // that survive, never a reset.
+      pruneHeldWhere(holds.store, ofSurvivingPartFields(data.map((row) => row.id)));
       setDraft((d) => ({ ...d, sort: nextSort(data) }));
     } catch (e) {
       // F7 (customers/page.tsx): a superseded load's rejection must not clobber current state.
       if (!latest.isCurrent(ticket)) return;
+      setRowsFailed(true); // a current read failed: the list stops saying Loading…, whichever read it was
       throw e;
     }
-  }, [latest]);
+  }, [latest, holds.store]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
   // What the user has typed into a row's Name/Sort input but not yet blurred, keyed by
@@ -133,12 +163,18 @@ export default function PartFieldsPage() {
     if (held === null) clearDraft(key);
     else setTextDrafts((d) => ({ ...d, [key]: held }));
   }
-  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText) {
+  // `before` is a Name box's alone (`beforeName`): what a held box does before the record runs,
+  // answering what to do once it has (src/lib/held-record.ts). A Sort box hands none.
+  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
     const settled = (sent: string) => dropSettledDraft(key, sent);
+    const after = before?.(value);
     if (leaveBox(focus.current, key, value, commit, same, settled) === "unchanged") clearDraft(key);
+    after?.();
   }
-  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText) {
+  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
+    const after = before && isEnterCommit(e) ? before(e.currentTarget.value) : undefined;
     enterBox(e, focus.current, key, e.currentTarget.value, commit, same, (sent) => dropSettledDraft(key, sent));
+    after?.();
   }
   // A box's save: the text the box shows once it lands, or false when it did not. Its draft goes
   // when the newest save of the box settles (`leaveSave`, `enterSave`).
@@ -154,12 +190,36 @@ export default function PartFieldsPage() {
         // Revert to server truth; its own failure is swallowed here the same way save()'s catch
         // swallows it (§5.13) — the validation message below is what gets reported either way.
         void load().catch(() => {});
-        setError("Name is required");
+        setError(PART_FIELD_NAME_REQUIRED);
         putBack(key);
         return false;
       }
       return saveBox(key, id, { name }, name);
     };
+  }
+
+  // A saved row's Name keeps a text that is too long (the hold: ruling 17, PR 7c, T-162). The box
+  // has no edit guard: it commits through the at-focus record above, and src/lib/held-record.ts
+  // holds the steps a held box takes beside it (its header is the reasoning). What is this page's:
+  //  - the text under a held box is `draftValue(key, r.name)`: the row's stored name, or, while a
+  //    save of the box is out, the text that save sent (`putBack` leaves it in the draft);
+  //  - the first refusal puts the box back through the page's own `putBack`, which drops its
+  //    draft, and from then on typing goes to the overlay (`typeHeld`), so `textDrafts` and `rows`
+  //    never hold a held text;
+  //  - a held text that now fits becomes the box's draft again (`adopt`) and goes to `commitName`,
+  //    unedited, which trims it, refuses a blank in its own sentence and saves the rest. A blank
+  //    is never too long (the box is measured trimmed), so the page's own check answers for it.
+  const nameBox = (r: FieldDef): HeldRecordBox => ({
+    store: holds.store, key: partFieldNameKey(r.id), record: focus.current, recordKey: `${r.id}.name`,
+    box: PART_FIELD_NAME, stored: draftValue(`${r.id}.name`, r.name),
+  });
+  const beforeName = (r: FieldDef) => (value: string) => beforeHeldCommit(nameBox(r), value);
+  function commitHeldName(r: FieldDef): BoxCommit {
+    return (value, atFocus) => commitHeldRecord(nameBox(r), value, {
+      putBack: () => putBack(`${r.id}.name`),
+      adopt: () => setTextDrafts((d) => ({ ...d, [`${r.id}.name`]: value })),
+      save: () => commitName(r.id)(value, atFocus),
+    });
   }
 
   function commitSort(id: string): BoxCommit {
@@ -168,9 +228,9 @@ export default function PartFieldsPage() {
       const n = Number(value);
       // Empty is rejected too (the surcharges position-blur guard): Number("") is 0, so a blur from
       // a backspaced-to-empty field used to silently save sort 0 — the mangled-value class.
-      if (value.trim() === "" || !Number.isInteger(n) || n < 0) {
+      if (value.trim() === "" || !Number.isInteger(n) || n < PART_FIELD_SORT_MIN) {
         void load().catch(() => {});
-        setError("Sort must be a whole number, 0 or greater");
+        setError(PART_FIELD_SORT_REFUSAL);
         putBack(key);
         return false;
       }
@@ -192,9 +252,15 @@ export default function PartFieldsPage() {
   const historyField = rows.some((r) => r.id === historyId) ? historyId : null;
 
   async function add() {
+    // Name and Sort are checked before a request (ruling 17, T-158 to T-161): a blank or too-long
+    // Name, or a Sort that is no whole number of 0 or more, used to come back as the schema's path.
+    // The first refused box is named on the page's line, where this row's refusals show, in the
+    // sentence a saved row's box says; the row keeps what was typed and nothing is sent.
+    const refused = addPartFieldRefusal(draft);
+    if (refused) { setError(refused); return; }
     await addHold.run(async () => {
       try {
-        await api("/api/admin/part-fields", { method: "POST", body: JSON.stringify(draft) });
+        const created = await api<{ id: string }>("/api/admin/part-fields", { method: "POST", body: JSON.stringify(draft) });
         invalidateHistory();
         setError(null); setBlocked(null);
         // load() (above) recomputes the draft's sort from the freshly loaded rows, INCLUDING the
@@ -202,6 +268,8 @@ export default function PartFieldsPage() {
         // reintroduce the same stale rows.length calculation here.
         await load();
         setDraft((d) => ({ name: "", type: PART_FIELD_TYPES[0], sort: d.sort }));
+        // Ruling 3: the cursor goes to the new row's first box (`focus-new-row.ts`).
+        focusAddedRow(created.id);
       } catch (e) { setError((e as Error).message); }
     });
   }
@@ -210,6 +278,9 @@ export default function PartFieldsPage() {
     if (!await askConfirm({ title: `Delete part field "${row.name}"?`, body: "", confirm: "Delete", danger: true })) return;
     try {
       await api(`/api/admin/part-fields/${row.id}`, { method: "DELETE" });
+      // The row is gone, and its held text with it (the hold): dropped here, under the row's own
+      // prefix, because the read below can fail and leave the row drawn.
+      pruneHeldUnder(holds.store, partFieldRowHeld(row.id));
       invalidateHistory();
       setError(null); setBlocked(null); await load();
     } catch (e) {
@@ -243,7 +314,10 @@ export default function PartFieldsPage() {
       {(error ?? permsError) && (
         <p className={`${NOTICE.refusal} mb-3`}>{error ?? permsError}</p>
       )}
-      <RecordTabs label={PART_FIELD_TAB_LABEL} tabs={partFieldTabs()} open={openTab} panels={{
+      {/* A held Name registers under a name that carries its row (`Heat lot: Name`), which no tab
+          leaf can list, so the page says which tab draws it, from the hold's store at this render. */}
+      <RecordTabs label={PART_FIELD_TAB_LABEL} tabs={partFieldTabs()} open={openTab}
+                  alsoUnsaved={anyHeldUnder(holds.held, PART_FIELDS_HELD) ? FIELDS_TAB : NO_TABS} panels={{
         fields: (
           <>
             <div id="field-definitions" className={`${CARD_FLUSH} overflow-x-auto`}>
@@ -256,18 +330,27 @@ export default function PartFieldsPage() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
+                  <tr key={r.id} data-row-first={r.id} className="border-t">
                     <td className="p-2">
                       {/* value from the draft overlay; onChange writes the draft, never rows (the
-                          surcharges/page.tsx textDrafts pattern). */}
-                      <input value={draftValue(`${r.id}.name`, r.name)} disabled={canEdit.disabled} title={canEdit.title}
+                          surcharges/page.tsx textDrafts pattern). A Name that is too long stays in
+                          the box, held over both (`commitHeldName`): while it is held the box shows
+                          the hold's text, typing writes the hold, and the line under the box is its
+                          sentence, Not saved and Restore, named for the row as it is stored. */}
+                      <input value={shownText(holds.held, partFieldNameKey(r.id), draftValue(`${r.id}.name`, r.name))}
+                             disabled={canEdit.disabled} title={canEdit.title}
                              aria-label="Name"
-                             onFocus={(e) => noteFocus(focus.current, `${r.id}.name`, e.target.value)}
-                             onChange={(e) => setTextDrafts((d) => ({ ...d, [`${r.id}.name`]: e.target.value }))}
-                             onBlur={(e) => leaveSave(`${r.id}.name`, e.target.value, commitName(r.id), trimmedText)}
-                             onKeyDown={(e) => enterSave(e, `${r.id}.name`, commitName(r.id), trimmedText)}
+                             onFocus={(e) => noteHeldFocus(nameBox(r), e.target.value)}
+                             onChange={(e) => { if (!typeHeld(holds.store, partFieldNameKey(r.id), e.target.value)) setTextDrafts((d) => ({ ...d, [`${r.id}.name`]: e.target.value })); }}
+                             onBlur={(e) => leaveSave(`${r.id}.name`, e.target.value, commitHeldName(r), trimmedText, beforeName(r))}
+                             onKeyDown={(e) => enterSave(e, `${r.id}.name`, commitHeldName(r), trimmedText, beforeName(r))}
+                             {...heldBoxAttributes(holds.held, partFieldNameKey(r.id))}
                              className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
-                      <SavedMark label="Name" show={savedMarks.shows(`${r.id}.name`, draftValue(`${r.id}.name`, r.name))} />
+                      <SavedMark label="Name" show={savedUnlessHeld(holds.held, partFieldNameKey(r.id),
+                        savedMarks.shows(`${r.id}.name`, draftValue(`${r.id}.name`, r.name)))} />
+                      <HeldLine id={heldSentenceId(partFieldNameKey(r.id))} label={partFieldBoxLabel(r.name)} boxName={partFieldBoxName(r.name)}
+                                sentence={heldSentence(holds.held, partFieldNameKey(r.id), PART_FIELD_NAME, r.name)}
+                                onRestore={() => restoreHeldRecord(nameBox(r))} />
                     </td>
                     <td className="p-2">
                       <select value={r.type} disabled={canEdit.disabled} title={canEdit.title}
@@ -302,16 +385,21 @@ export default function PartFieldsPage() {
                     </td>
                   </tr>
                 ))}
+                {/* Ruling 7: the list's state, as a row above the Add row, which stays. */}
+                {(!rowsLoaded && !rowsFailed) || (rowsLoaded && rows.length === 0) ? (
+                  <tr className="border-t"><td colSpan={5} className={`${TEXT_MUTED} p-2`}>{rowsLoaded ? "No part fields yet." : "Loading…"}</td></tr>
+                ) : null}
                 <tr className="border-t bg-surface-50">
                   <td className="p-2">
                     <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                            disabled={canCreate.disabled} title={canCreate.title}
-                           placeholder="Name" className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
+                           placeholder="Name" onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                           className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
                   </td>
                   <td className="p-2">
                     <select value={draft.type}
                             onChange={(e) => setDraft({ ...draft, type: e.target.value as PartFieldTypeValue })}
-                            disabled={canCreate.disabled} title={canCreate.title}
+                            disabled={canCreate.disabled} title={canCreate.title} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                             className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
                       {PART_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
@@ -320,6 +408,7 @@ export default function PartFieldsPage() {
                     <input value={draft.sort} type="number"
                            onChange={(e) => setDraft({ ...draft, sort: Number(e.target.value) || 0 })}
                            disabled={canCreate.disabled} title={canCreate.title}
+                           onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                            className={`${INPUT_COMPACT} w-20 disabled:bg-surface-50`} />
                   </td>
                   <td />

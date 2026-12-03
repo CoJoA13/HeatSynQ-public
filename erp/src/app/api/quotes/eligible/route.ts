@@ -6,6 +6,7 @@ import { prisma } from "@/server/db";
 import { eligibleQuoteLines } from "@/server/quote-links";
 import { parseDateOnly, todayDateOnly } from "@/lib/business-days";
 import { orUndefined } from "../../orders/query";
+import { denialSentence } from "@/lib/permission-words";
 
 const QUERY = z.object({
   customerId: z.string().min(1),
@@ -32,7 +33,7 @@ const QUERY = z.object({
 export const GET = handle(async (req) => {
   const u = requireUser();
   if (!can(u, "orders", "view") && !can(u, "quotes", "view")) {
-    throw new HttpError(403, "Requires orders.view or quotes.view");
+    throw new HttpError(403, denialSentence(["orders.view", "quotes.view"], true));
   }
   const url = new URL(req.url);
   // Blank (present-but-empty, what an untouched form input serializes to) means absent — the

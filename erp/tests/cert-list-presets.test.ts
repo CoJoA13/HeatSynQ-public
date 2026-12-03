@@ -35,7 +35,7 @@ describe("the Scope cell", () => {
     expect(scopeCell({ scope: "ORDER", loadNumber: null, shipperNumber: null })).toBe("By order");
     expect(scopeCell({ scope: "LOAD", loadNumber: 3, shipperNumber: null })).toBe("Load 3");
     expect(scopeCell({ scope: "LOAD", loadNumber: null, shipperNumber: null })).toBe("By load");
-    expect(scopeCell({ scope: "SHIPMENT", loadNumber: null, shipperNumber: 1042 })).toBe("Shipper #1042");
+    expect(scopeCell({ scope: "SHIPMENT", loadNumber: null, shipperNumber: 1042 })).toBe("Packing List 1042");
     expect(scopeCell({ scope: "SHIPMENT", loadNumber: null, shipperNumber: null })).toBe("By shipment");
     // A subject the scope does not own is never read.
     expect(scopeCell({ scope: "ORDER", loadNumber: 3, shipperNumber: 1042 })).toBe("By order");

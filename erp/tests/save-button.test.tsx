@@ -21,7 +21,7 @@ vi.mock("react", async (original) => {
 });
 
 const ALLOWED: Gate = { allowed: true, disabled: false, title: undefined };
-const DENIED: Gate = { allowed: false, disabled: true, title: "Requires orders.edit" };
+const DENIED: Gate = { allowed: false, disabled: true, title: "Requires the Orders edit permission." };
 const save = async () => {};
 const discard = () => {};
 
@@ -110,7 +110,7 @@ describe("#487 the Save button's title: the gate first, then whether there is an
 
   it("a clean grid under a closed gate keeps the gate's reason", () => {
     const tag = saveTag(render(false, false, DENIED));
-    expect([disabled(tag), titleOf(tag)]).toEqual([true, "Requires orders.edit"]);
+    expect([disabled(tag), titleOf(tag)]).toEqual([true, "Requires the Orders edit permission."]);
   });
 
   it("a grid whose first read is in flight reads the notice's own sentence through gridGate, clean or dirty", () => {
@@ -153,6 +153,6 @@ describe("#487 the Save button while its save is in flight: its \"Saving…\" la
     seam.saving = true;
     const html = render(false, false, DENIED);
     const tag = saveTag(html);
-    expect([saveText(html), disabled(tag), titleOf(tag)]).toEqual(["Saving…", true, "Requires orders.edit"]);
+    expect([saveText(html), disabled(tag), titleOf(tag)]).toEqual(["Saving…", true, "Requires the Orders edit permission."]);
   });
 });

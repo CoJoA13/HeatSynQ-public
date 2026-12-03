@@ -5,6 +5,8 @@ import ts from "typescript";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InspectionsSection } from "@/app/parts/[id]/InspectionsSection";
+import { makeHeldStore } from "@/lib/held-boxes";
+import { NONE_HELD } from "@/lib/held-texts";
 import { WidthsPanel } from "@/app/admin/templates/[id]/edit/panels";
 import { TRAVELER_CONTRACT, TRAVELER_DEFAULT_CONFIG } from "@/lib/template-contracts";
 import { setFieldWidth } from "@/lib/template-editor";
@@ -107,7 +109,7 @@ describe("the reorder arrows beside a red delete link (C4b)", () => {
  *  reaches it even though the saved rows above it never land without a fetch. */
 function inspections(): string {
   return renderToStaticMarkup(
-    <InspectionsSection partId="part-1" perms={["parts.view", "parts.edit"]}
+    <InspectionsSection partId="part-1" perms={["parts.view", "parts.edit"]} holds={{ store: makeHeldStore(), held: NONE_HELD }}
                         onOptionsError={() => {}} />,
   );
 }

@@ -83,7 +83,7 @@ const voidButton = (page) => page.getByRole("button", { name: "Void shipment", e
 // it (`gridGate`, src/lib/shipment-gates.ts). The #472 titles step 3 reads are all closed-gate
 // titles, which no grid beat changes: the Lines quantity box is waited for because its row renders
 // only once the grid's read lands, and the other waits are a precaution. In step 3 only the
-// untitled Add container list has the grid's beat, "Checking access to this editor…", to wait out.
+// untitled Add container list has the grid's beat, "Loading…", to wait out.
 // The Void and Reverse refusal titles this flow reads once never needed a wait: each sits ABOVE
 // the permission rung of its ladder.
 
@@ -250,8 +250,8 @@ export async function run(page, shot, ctx) {
     "a finalized invoice must make Freight amount read-only");
   // What an invoice does not freeze stays open. This order has no container, so the Containers
   // grid is read at its picker: closed only because there is nothing to add, and carrying no title
-  // once the grid's read lands. Until then it carries the grid's beat, "Checking access to this
-  // editor…", which the wait for no title waits out.
+  // once the grid's read lands. Until then it carries the grid's beat, "Loading…", which the
+  // wait for no title waits out.
   const routeField = page.getByLabel("Route", { exact: true });
   await waitForTitle(routeField, null, "Route under a finalized invoice");
   assert.equal(await routeField.evaluate((el) => el.readOnly), false,

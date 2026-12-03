@@ -9,6 +9,7 @@ import { createOrder, voidOrder } from "@/server/orders";
 import { addAttachment } from "@/server/attachments";
 import { setSetting } from "@/server/settings";
 import { addPartPrice } from "@/server/part-prices";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 const asSystem = <T>(fn: () => Promise<T>) =>
   runWithContext({ actor: { id: null, name: "test" }, user: null }, fn);
@@ -50,6 +51,18 @@ describe("parts core", () => {
     expect(numbers(await listParts({ customerId: beta.id, search: "ACME" }))).toEqual([]);
     expect(await listParts({ customerId: "no-such-customer" })).toEqual([]);
     expect(numbers(await listParts())).toEqual(["GEAR-1", "GEAR-3"]);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, row T-94. The parts list's Add row refuses a
+  // Part number past its limit before it sends (PartsPage's `add`), and that figure is the one this
+  // schema reads from src/lib/part-boxes.ts. Spelled out here, never read from the leaf. The schema
+  // trims before it measures, so spaces either side are not counted.
+  it("Part number is stored at 60 characters, trimmed, and refused at 61 (ruling 17, T-94)", async () => {
+    const { acme } = await twoCustomers();
+    const { id } = await asSystem(() => createPart({ customerId: acme.id, partNumber: ` ${"9".repeat(60)} `, eachWeight: 1 }));
+    expect((await prisma.part.findUniqueOrThrow({ where: { id } })).partNumber).toBe("9".repeat(60));
+    await refusedTooBig(() => asSystem(() => createPart({ customerId: acme.id, partNumber: "8".repeat(61), eachWeight: 1 })), ["partNumber"], 60);
+    expect(await prisma.part.count()).toBe(1);
   });
 
   it("creates with required fields and lists with customer + material names resolved", async () => {

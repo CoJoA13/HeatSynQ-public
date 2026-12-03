@@ -200,7 +200,17 @@ invoice**. On a credit memo the same controls read *credit* (**Finalize credit**
 Every tab stays live: unsaved line edits stay as you left them while you look at another tab, and
 the **Lines** tab carries an **Unsaved changes** badge until you save or discard them.
 
-The header saves field by field as you leave each box. The line grid is split in two —
+The header saves field by field as you leave each box. The **Invoice date** saves when you
+leave it or press **Enter**, not while you type; it may not be blank, so a date emptied, or left
+half-typed or impossible, is refused in the red line at the top of the page (*"Invoice date is
+required."*) and the box goes back to the saved date. **PO number**, **Terms**, **Bill to** and
+**Ship to** each have a length limit: a text past it is not sent and stays in the box, marked
+**Not saved**, with the reason in red under it and a **Restore** button that puts the saved value
+back; shorten it and leave the box and it saves. While a box is marked Not saved, or the line
+grid has unsaved edits, the Finalize and Print buttons and, on an invoice, **Recalculate lines**
+are disabled, each saying *"Save the changes first, or restore a value marked Not saved"* and why (finalize freezes
+what the server holds; a recalculate replaces every line; a print archives what the server
+holds). The line grid is split in two —
 **Part / operation lines**, then **Surcharges, freight, charges, cert & tax** — but it is one
 grid: **Save lines** writes the whole set at once.
 
@@ -215,7 +225,7 @@ line** and no **Save lines** / **Discard** beneath them. A line reading *Finaliz
 grid and says so. **Unlock invoice** brings the editor back (below).
 
 Every operation line names where its price came from, under the description: **Part price**,
-**Manual**, or **Quote #1006**.
+**Manual**, or **Quote #2418**.
 
 On a draft invoice an operation line's description box also offers a list (a credit memo's does
 not): the part's own process steps first (on the order's first part line, the steps the order was
@@ -410,7 +420,7 @@ instead."*
 ## Printing
 
 **Print invoice** renders the invoice or credit, archives it under **Documents** on the
-**Documents & history** tab, and opens the stored copy in a new tab: the same page Documents hands back, named `Invoice-92026.pdf` (an invoice goes by its
+**Documents & history** tab, and opens the stored copy in a new tab: the same page Documents hands back, named `Invoice-58104.pdf` (an invoice goes by its
 order number) or `Credit-1000.pdf` (a credit by its own). Drafts print too — useful for checking a
 layout before you finalize. Print it a second time and you get a new page. A finalized invoice's
 lines and amounts are the frozen snapshot above, so they do not change, but the page is laid out by

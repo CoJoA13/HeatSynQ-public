@@ -94,7 +94,7 @@ function sameEditor(a: EditorKey, b: EditorKey) {
 /** The session holding screen's status. It names hidden drafts only while some are retained:
  *  a 401 purges them before the check it starts can fail (#332). */
 export function sessionCheckStatus(failed: boolean, drafts: Pick<DraftSummary, "count">): string {
-  if (!failed) return "Confirming your session…";
+  if (!failed) return "Loading…"; // ruling 13: one word while a read is out
   return drafts.count > 0
     ? "Could not confirm your session. Your retained drafts are hidden. Please retry."
     : "Could not confirm your session. Please retry.";

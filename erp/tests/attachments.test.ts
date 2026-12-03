@@ -70,7 +70,7 @@ async function orderOwnerFixture(suffix = ""): Promise<string> {
   const customer = await prisma.customer.create({ data: { code: `BETA${suffix}`, name: "Beta Co" } });
   const code = await prisma.processStepCode.create({ data: { code: `HT-01${suffix}`, name: "Austenitize" } });
   const lead = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `DEMO-RG-1001${suffix}`, name: "Ring gear", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: `DEMO-RG-1001${suffix}`, name: "Ring gear", eachWeight: "12.5000" },
   });
   const rev = await prisma.partProcessRevision.create({ data: { partId: lead.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({

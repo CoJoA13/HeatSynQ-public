@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { tabForLocation, tabsWithUnsaved } from "@/lib/record-tabs";
 import { CERT_TAB_LABEL, certTabs, requiredText, valueHeading } from "@/lib/cert-tabs";
+import { CERT_NOTES_TEXTS } from "@/lib/part-boxes";
 
 describe("the certification page's tabs", () => {
   it("names the three tabs in order, Inspection results first", () => {
@@ -23,6 +24,17 @@ describe("the certification page's tabs", () => {
   it("badges the readings' unsaved work on Inspection results alone (review focus 1)", () => {
     expect([...tabsWithUnsaved(certTabs(), ["Cert results"])]).toEqual(["results"]);
     expect(tabsWithUnsaved(certTabs(), []).size).toBe(0);
+  });
+
+  it("badges Wording & signature for each of its two notes, which register only while one is marked Not saved (ruling 17, PR 7a)", () => {
+    // The labels the boxes register under, typed in the tab leaf and held here to the boxes' own.
+    const labels = Object.values(CERT_NOTES_TEXTS).map((text) => text.label);
+    expect(labels).toEqual(["Certification text", "Internal notes"]);
+    expect(certTabs().find((tab) => tab.key === "wording")!.sections).toEqual(labels);
+    for (const label of labels) expect([...tabsWithUnsaved(certTabs(), [label])]).toEqual(["wording"]);
+    // A held note beside unsaved readings badges both tabs; Documents & history lists nothing.
+    expect([...tabsWithUnsaved(certTabs(), ["Cert results", "Internal notes"])]).toEqual(["results", "wording"]);
+    expect(certTabs().find((tab) => tab.key === "documents")!.sections).toEqual([]);
   });
 });
 

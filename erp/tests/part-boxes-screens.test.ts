@@ -4,12 +4,18 @@
 // the component itself declares (helpers/lift-callback).
 import { describe, expect, it, vi } from "vitest";
 import { decimalRefusal } from "../src/lib/decimal-entry";
-import { EACH_WEIGHT, INSPECTION_MAX, INSPECTION_MIN, LOAD_WEIGHT } from "../src/lib/part-boxes";
+import {
+  EACH_WEIGHT, INSPECTION_MAX, INSPECTION_MIN, LOAD_WEIGHT, addInspectionRefusal, addPartRefusal, savedInspectionPairRefusal,
+} from "../src/lib/part-boxes";
 import { wholeNumberRefusal, readWholeNumber } from "../src/lib/whole-number-entry";
 import { LOAD_QTY, REQUEST_DAYS_OVERRIDE } from "../src/lib/whole-number-boxes";
 import { callback } from "./helpers/lift-callback";
 import { oneShotHold } from "../src/lib/single-flight";
 import { enterBox, focusRecord, leaveBox, noteFocus, type BoxCommit } from "../src/lib/focus-record";
+import { isEnterCommit } from "../src/lib/enter-commit";
+import { commitHeld, makeHeldStore } from "../src/lib/held-boxes";
+import { isHeld, released, typedBack } from "../src/lib/held-texts";
+import { INSPECTION_TEXTS, inspectionKey, isInspectionText } from "../src/lib/inspection-holds";
 
 function identity(name: "commitEachWeight" | "commitLoadWeight") {
   const save = vi.fn(async () => true); const patchDraft = vi.fn(); const onError = vi.fn();
@@ -67,14 +73,15 @@ describe("IdentitySection: Load weight", () => {
 });
 
 describe("PartsPage add (New part)", () => {
-  function lift(eachWeight: string, api: () => Promise<unknown> = async () => ({})) {
-    const draft = { customerId: "c1", partNumber: "P-1", eachWeight };
+  function lift(eachWeight: string, api: () => Promise<unknown> = async () => ({ id: "p-new" }), over: { customerId?: string; partNumber?: string } = {}) {
+    const draft = { customerId: "c1", partNumber: "P-1", ...over, eachWeight };
     const sent = vi.fn(api); const setError = vi.fn(); const setDraft = vi.fn();
+    const router = { push: vi.fn() }; const setLeaving = vi.fn(); const loadRef = { current: vi.fn(async () => undefined) };
     const run = callback<() => Promise<void>>("app/parts/page.tsx", "PartsPage", "add", {
-      draft, api: sent, setError, setDraft, decimalRefusal, EACH_WEIGHT, addHold: oneShotHold(),
-      invalidateSetupBanner: vi.fn(), loadRef: { current: vi.fn(async () => undefined) },
+      draft, api: sent, setError, setDraft, addPartRefusal, addHold: oneShotHold(),
+      invalidateSetupBanner: vi.fn(), loadRef, router, setLeaving,
     });
-    return { run, api: sent, setError, setDraft, draft };
+    return { run, api: sent, setError, setDraft, draft, router, setLeaving, loadRef };
   }
   async function add(eachWeight: string) {
     const r = lift(eachWeight); await r.run(); return r;
@@ -93,9 +100,23 @@ describe("PartsPage add (New part)", () => {
     const r = await add(".5");
     expect(r.api.mock.calls).toEqual([["/api/parts", { method: "POST", body: JSON.stringify(r.draft) }]]);
   });
+  // Ruling 10 of the 2026-11-26 screen review: the new part opens, as New quote and New batch do.
+  it("a part that is created opens its own page, the list neither read again nor the row cleared", async () => {
+    const r = await add(".5");
+    expect(r.router.push.mock.calls).toEqual([["/parts/p-new"]]);
+    expect(r.setLeaving.mock.calls).toEqual([[true]]);
+    expect(r.loadRef.current).not.toHaveBeenCalled();
+    expect(r.setDraft).not.toHaveBeenCalled();
+  });
+  it("a refusal from the server stays on the list", async () => {
+    const r = lift(".5", async () => { throw new Error("A part with that number already exists for this customer"); });
+    await r.run();
+    expect(r.setError.mock.calls).toEqual([["A part with that number already exists for this customer"]]);
+    expect(r.router.push).not.toHaveBeenCalled(); expect(r.setLeaving).not.toHaveBeenCalled();
+  });
   it("a second Add while the POST is out sends nothing (#720)", async () => {
     let answer!: () => void;
-    const r = lift(".5", () => new Promise((resolve) => { answer = () => resolve({}); }));
+    const r = lift(".5", () => new Promise((resolve) => { answer = () => resolve({ id: "p-new" }); }));
     const first = r.run(); const second = r.run();
     await second;
     expect(r.api).toHaveBeenCalledTimes(1);
@@ -103,6 +124,37 @@ describe("PartsPage add (New part)", () => {
     const third = r.run(); answer(); await third;
     expect(r.api).toHaveBeenCalledTimes(2); // the hold cleared when the first answer landed
     expect(JSON.parse((r.api.mock.calls[0] as unknown as [string, { body: string }])[1].body).eachWeight).toBe(".5");
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-92 to T-94. The Add row's line is the
+  // page's one-line banner, so it names the first refused box in the order the row draws them:
+  // Customer, Part number, Each weight. Sentences and figures are spelled out, not read from the leaf.
+  describe("the customer picker and Part number (ruling 17)", () => {
+    async function refused(over: { customerId?: string; partNumber?: string }, eachWeight = ".5") {
+      const r = lift(eachWeight, undefined, over); await r.run(); return r;
+    }
+    it.each([
+      [{ customerId: "" }, ".5", "Pick a customer."],
+      [{ partNumber: "" }, ".5", "Part number is required."],
+      [{ partNumber: "   " }, ".5", "Part number is required."],
+      [{ partNumber: "9".repeat(61) }, ".5", "Part number must be at most 60 characters."],
+      [{ partNumber: ` ${"9".repeat(61)} ` }, ".5", "Part number must be at most 60 characters."],
+      // One line: the first in the row's order.
+      [{ customerId: "", partNumber: "" }, "1e2", "Pick a customer."],
+      [{ partNumber: "" }, "1e2", "Part number is required."],
+    ])("%j with Each weight %j: %s", async (over, eachWeight, sentence) => {
+      const r = await refused(over, eachWeight);
+      expect(r.setError.mock.calls).toEqual([[sentence]]);
+      expect(r.api).not.toHaveBeenCalled(); expect(r.setDraft).not.toHaveBeenCalled();
+    });
+    it("a part number exactly at its limit is posted as typed, spaces either side included (the schema trims)", async () => {
+      for (const partNumber of ["9".repeat(60), `  ${"9".repeat(60)}  `]) {
+        const r = await refused({ partNumber });
+        expect(r.api.mock.calls).toEqual([["/api/parts", { method: "POST", body: JSON.stringify(r.draft) }]]);
+        expect(r.draft.partNumber).toBe(partNumber);
+        expect(r.setError).not.toHaveBeenCalled();
+      }
+    });
   });
 });
 
@@ -116,7 +168,7 @@ describe("InspectionsSection: a saved row's Min and Max", () => {
     const codes = [{ id: "c1", name: "Hardness" }, { id: "c2", name: "Case Depth" }];
     const saveBox = callback<(id: string, field: string, value: string, sent: string | null) => Promise<string | false>>(
       INSPECTIONS, "InspectionsSection", "saveBox", { saveRow, savedMarks, boxKey });
-    const env = { rows, codes, saveRow, saveBox, setRowField, onError, decimalRefusal, INSPECTION_MIN, INSPECTION_MAX };
+    const env = { rows, codes, saveRow, saveBox, setRowField, onError, decimalRefusal, INSPECTION_MIN, INSPECTION_MAX, savedInspectionPairRefusal };
     const commit = callback<(id: string, field: "min" | "max", value: string, atFocus: string) => false | Promise<string | false>>(
       INSPECTIONS, "InspectionsSection", "commitInspectionLimit", env);
     return { commit, saveRow, setRowField, onError, savedMarks, env };
@@ -161,15 +213,27 @@ describe("InspectionsSection: a saved row's Min and Max", () => {
       const r = row();
       const focus = { current: focusRecord() };
       noteFocus(focus.current, boxKey("r1", field), atFocus);
+      // Sample qty and Location commit through the hold (ruling 17, PR 7b): a text that fits is
+      // saveBox's as before, and one past its limit is kept, unsent
+      // (tests/inspection-held-boxes.test.ts runs every rule of it). Min and Max do not.
+      const holds = { store: makeHeldStore() };
+      const text = {
+        holds, focus, boxKey, saveBox: r.env.saveBox, setRowField: r.setRowField,
+        commitHeld, noteFocus, isHeld, released, typedBack, isInspectionText, inspectionKey, INSPECTION_TEXTS,
+      };
+      // The row's stored value for the box: what the record noted at focus.
+      const storedText = () => atFocus;
+      const commitText = callback(INSPECTIONS, "InspectionsSection", "commitText", { ...text, storedText });
+      const beforeTextCommit = callback(INSPECTIONS, "InspectionsSection", "beforeTextCommit", { ...text, storedText });
       const commitBox = callback<(id: string, field: string) => BoxCommit>(INSPECTIONS, "InspectionsSection", "commitBox", {
-        commitInspectionLimit: r.commit, saveBox: r.env.saveBox,
+        commitInspectionLimit: r.commit, commitText,
       });
-      const env = { focus, boxKey, commitBox, leaveBox, enterBox };
+      const env = { focus, boxKey, commitBox, leaveBox, enterBox, beforeTextCommit, isEnterCommit };
       const blurSave = callback<(e: unknown, id: string, field: string) => void>(INSPECTIONS, "InspectionsSection", "blurSave", env);
       const enterSave = callback<(e: unknown, id: string, field: string) => void>(INSPECTIONS, "InspectionsSection", "enterSave", env);
       const enter = (value: string) => enterSave({ key: "Enter", currentTarget: { value }, preventDefault: vi.fn() }, "r1", field);
       const blur = (value: string) => blurSave({ target: { value } }, "r1", field);
-      return { ...r, enter, blur };
+      return { ...r, enter, blur, holds };
     }
     it("an unchanged box sends and says nothing", () => {
       const r = boxes("40", "min"); r.blur("40");
@@ -180,10 +244,18 @@ describe("InspectionsSection: a saved row's Min and Max", () => {
       expect(r.onError.mock.calls).toEqual([["Hardness, Min: cannot be negative."]]);
       expect(r.saveRow).not.toHaveBeenCalled();
     });
-    it("a text field is sent as typed, unchecked", () => {
+    it("a text field that fits is sent as typed, unchecked but for its length", () => {
       const r = boxes("2", "sampleQty"); r.blur("-1 of 3");
       expect(r.saveRow.mock.calls).toEqual([["r1", { sampleQty: "-1 of 3" }]]);
       expect(r.onError).not.toHaveBeenCalled();
+      expect(r.holds.store.get().size).toBe(0);
+    });
+    it("a text field past its limit is no longer sent: the hold keeps it, and the row goes back to what the record held at focus", () => {
+      const r = boxes("2", "sampleQty"); r.blur("9".repeat(61));
+      expect(r.saveRow).not.toHaveBeenCalled();
+      expect(r.onError).not.toHaveBeenCalled();
+      expect([...r.holds.store.get()]).toEqual([["inspections:r1:sampleQty", "9".repeat(61)]]);
+      expect(r.setRowField.mock.calls).toEqual([["r1", "sampleQty", "2"]]);
     });
     it("Enter saves the box, and leaving it after sends nothing more (R7)", async () => {
       const r = boxes("40", "min"); r.enter("45"); r.blur("45");
@@ -201,13 +273,15 @@ describe("InspectionsSection: a saved row's Min and Max", () => {
 });
 
 describe("InspectionsSection add (the Add row)", () => {
-  async function add(min: string, max: string, over: { rowsReady?: boolean; inspectionCodeId?: string } = {}) {
-    const draft = { inspectionCodeId: over.inspectionCodeId ?? "c1", scaleId: "", min, max, sampleQty: "", location: "" };
+  async function add(min: string, max: string, over: { rowsReady?: boolean; inspectionCodeId?: string; sampleQty?: string; location?: string } = {}) {
+    const draft = {
+      inspectionCodeId: over.inspectionCodeId ?? "c1", scaleId: "", min, max, sampleQty: over.sampleQty ?? "", location: over.location ?? "",
+    };
     const api = vi.fn(async () => ({})); const onError = vi.fn(); const setDraft = vi.fn();
     await callback<() => Promise<void>>("app/parts/[id]/InspectionsSection.tsx", "InspectionsSection", "add", {
       draft, rows: [], rowsReady: over.rowsReady ?? true, partId: "p1", api, onError, setDraft,
-      load: vi.fn(async () => undefined), invalidateHistory: vi.fn(), emptyDraft: {},
-      decimalRefusal, INSPECTION_MIN, INSPECTION_MAX,
+      load: vi.fn(async () => undefined), invalidateHistory: vi.fn(), emptyDraft: {}, focusAddedRow: vi.fn(),
+      addInspectionRefusal,
       adding: { current: false }, setAddingState: vi.fn(), // #681: the one-request-in-flight hold
     })();
     return { api, onError, setDraft, draft };
@@ -223,8 +297,8 @@ describe("InspectionsSection add (the Add row)", () => {
     const adding = { current: false }; const setAddingState = vi.fn();
     const add = callback<() => Promise<void>>("app/parts/[id]/InspectionsSection.tsx", "InspectionsSection", "add", {
       draft, rows: [], rowsReady: true, partId: "p1", api, onError, setDraft,
-      load: vi.fn(async () => undefined), invalidateHistory: vi.fn(), emptyDraft: {},
-      decimalRefusal, INSPECTION_MIN, INSPECTION_MAX, adding, setAddingState,
+      load: vi.fn(async () => undefined), invalidateHistory: vi.fn(), emptyDraft: {}, focusAddedRow: vi.fn(),
+      addInspectionRefusal, adding, setAddingState,
     });
     const first = add();
     const second = add();
@@ -261,6 +335,62 @@ describe("InspectionsSection add (the Add row)", () => {
     expect(none.onError).not.toHaveBeenCalled(); expect(none.api).not.toHaveBeenCalled();
     const early = await add("-1", "-1", { rowsReady: false });
     expect(early.onError.mock.calls).toEqual([["Inspection rows have not finished loading yet — reload the page and try again."]]);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-115, T-118 and T-120. Sentences and
+  // figures are spelled out, not read from the leaf.
+  describe("Min above Max, Sample qty and Location (ruling 17)", () => {
+    const body = (r: Awaited<ReturnType<typeof add>>) => JSON.parse((r.api.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    it("Min above Max is refused in its sentence, and nothing is posted", async () => {
+      for (const [min, max] of [["40", "30"], ["30.0001", "30"], [" 40 ", "30."], ["1", ".5"]]) {
+        const r = await add(min, max);
+        expect(r.onError.mock.calls, `${min} over ${max}`).toEqual([["Min cannot be more than Max."]]);
+        expect(r.api).not.toHaveBeenCalled(); expect(r.setDraft).not.toHaveBeenCalled();
+      }
+    });
+    it("Min equal to Max, Min under Max and a bound left blank are posted", async () => {
+      for (const [min, max] of [["30", "30"], ["30", "30.0"], ["9", "10"], ["40", ""], ["", "30"]]) {
+        const r = await add(min, max);
+        expect(r.api, `${min} to ${max}`).toHaveBeenCalledTimes(1);
+        expect(r.onError.mock.calls).toEqual([[null]]);
+      }
+    });
+    it("a refused Min or Max is named alone: the two are compared only once both read as figures", async () => {
+      const r = await add("x", "30");
+      expect(r.onError.mock.calls).toEqual([["Min: enter a number without $ or commas, such as 0.36."]]);
+      const both = await add("50", "-1");
+      expect(both.onError.mock.calls).toEqual([["Max: cannot be negative."]]);
+    });
+    it("Sample qty and Location one over their limits are refused, each measured as typed", async () => {
+      for (const sampleQty of ["9".repeat(61), `${"9".repeat(60)} `]) {
+        const r = await add("", "", { sampleQty });
+        expect(r.onError.mock.calls).toEqual([["Sample qty must be at most 60 characters."]]);
+        expect(r.api).not.toHaveBeenCalled(); expect(r.setDraft).not.toHaveBeenCalled();
+      }
+      for (const location of ["9".repeat(201), ` ${"9".repeat(200)}`]) {
+        const r = await add("", "", { location });
+        expect(r.onError.mock.calls).toEqual([["Location must be at most 200 characters."]]);
+        expect(r.api).not.toHaveBeenCalled(); expect(r.setDraft).not.toHaveBeenCalled();
+      }
+    });
+    it("Sample qty and Location exactly at their limits are posted as typed", async () => {
+      const r = await add("28", "32", { sampleQty: "9".repeat(60), location: "9".repeat(200) });
+      expect(r.api).toHaveBeenCalledTimes(1);
+      expect(body(r).sampleQty).toBe("9".repeat(60)); expect(body(r).location).toBe("9".repeat(200));
+      expect(r.onError.mock.calls).toEqual([[null]]);
+    });
+    it("every refusal is a line of its own, in the order the row draws its boxes", async () => {
+      const r = await add("40", "30", { sampleQty: "9".repeat(61), location: "9".repeat(201) });
+      expect(r.onError.mock.calls).toEqual([[
+        "Min cannot be more than Max.\nSample qty must be at most 60 characters.\nLocation must be at most 200 characters.",
+      ]]);
+      const mixed = await add("-1", "x", { sampleQty: "9".repeat(61), location: "9".repeat(201) });
+      expect(mixed.onError.mock.calls).toEqual([[
+        "Min: cannot be negative.\nMax: enter a number without $ or commas, such as 0.36.\n"
+        + "Sample qty must be at most 60 characters.\nLocation must be at most 200 characters.",
+      ]]);
+      expect(mixed.api).not.toHaveBeenCalled();
+    });
   });
 });
 

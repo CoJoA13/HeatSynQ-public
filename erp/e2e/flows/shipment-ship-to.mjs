@@ -5,10 +5,10 @@
 //
 //   1. As admin: key an order of 5 for the shipping fixture customer and ship it whole.
 //   2. The list read: the select offers the fixture address once, from the list. Picking it saves,
-//      and "Ships to:" spells it out. "Requires customers.view" is not shown.
+//      and "Ships to:" spells it out. "Requires the Customers view permission." is not shown.
 //   3. A failed list read (this browser answers it 500): the banner names the failure, and the
 //      select still shows the address as its one option beside "— none —", from the shipment's
-//      answer, with "Ships to:" under the freight fields. "Requires customers.view" is not shown:
+//      answer, with "Ships to:" under the freight fields. "Requires the Customers view permission." is not shown:
 //      the cause is a failed read, not a permission.
 //   4. No customers.view: the restricted user, narrowed to parts.view (login's checkpoint),
 //      shipping.view and shipping.edit, reads no list. The select is open, its accessible name is
@@ -19,13 +19,14 @@
 //
 // The restricted role's narrowing is armed before the write and restored first, as admin, in
 // `finally` (#321): later flows sign in as that user. An address made inactive or deleted is left
-// to vitest (tests/shipper-routes.test.ts, tests/shipment-ship-to.test.ts): doing that here would
-// write customerAddress audit rows, which the fixture teardown does not remove. The order and the
-// shipment belong to the shipping fixture customer, whose teardown reaps them; the address goes
-// with that customer. The flow leaves a fully shipped order and a shipment with no ship-to.
+// to vitest (tests/shipper-routes.test.ts, tests/shipment-ship-to.test.ts): the fixture address is
+// that customer's one address and its default ship-to, which the flows after this one meet as it
+// is. The order and the shipment belong to the shipping fixture customer, whose teardown reaps
+// them; the address goes with that customer. The flow leaves a fully shipped order and a shipment
+// with no ship-to.
 //
 // The Ship-to address is a Combobox picker since #1056. It is found by role and accessible name
-// (its own `aria-label`), which would take in "Requires customers.view" if that text sat inside
+// (its own `aria-label`), which would take in "Requires the Customers view permission." if that text sat inside
 // the label. Its options show while it is open, so they are read by opening it.
 import assert from "node:assert/strict";
 import { login } from "../lib/auth.mjs";
@@ -36,7 +37,7 @@ import { openRecordTab } from "../lib/record-tabs.mjs";
 import { routeRequests } from "../route-keep-alive.mjs";
 
 const NONE = "— none —";
-const REQUIRES = "Requires customers.view";
+const REQUIRES = "Requires the Customers view permission.";
 const REFUSED = "E2E address read refused";
 
 /** The saved shipment page's Header section, which holds the Ship-to select, its reason and the

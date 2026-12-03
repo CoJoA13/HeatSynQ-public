@@ -125,7 +125,7 @@ describe("printStatement with a canvas template", () => {
     const parent = await makeCustomer({ code: "FAM" });
     const divisionA = await makeCustomer({ code: "FAM-A", parentId: parent.id });
     const divisionB = await makeCustomer({ code: "FAM-B", parentId: parent.id });
-    await setDefaultBillTo(parent.id, { street: "1 Parent Street", city: "Anniston" });
+    await setDefaultBillTo(parent.id, { street: "1 Parent Street", city: "Exampleton" });
     await finalizedInvoice(divisionA.id, { total: 300, dueDate: daysBack(40) }); // 31-60
     await finalizedInvoice(divisionB.id, { total: 700, dueDate: daysBack(5) }); // 1-30
     const versionId = await publishStatementTemplate("Family canvas", [parent.id], standardStatementLayout());
@@ -219,7 +219,7 @@ describe("printStatement with a canvas template", () => {
   // no customer (the Standard's stamp).
   it("a canvas statement is live paper: a second print carries the new bill-to, open amounts and aging, the lines a pin", async () => {
     const customer = await makeCustomer({ code: "LIVE" });
-    await setDefaultBillTo(customer.id, { street: "1 Old Street", city: "Anniston" });
+    await setDefaultBillTo(customer.id, { street: "1 Old Street", city: "Exampleton" });
     const invoice = await finalizedInvoice(customer.id, { total: 1000, dueDate: daysBack(40) }); // 31-60
     const credit = await finalizedCredit(customer.id, { total: -200 });
     const versionId = await publishStatementTemplate("Live canvas", [customer.id], standardStatementLayout());
@@ -231,7 +231,7 @@ describe("printStatement with a canvas template", () => {
     expect(firstLines.filter((l) => /^\d+.*\$1,000\.00\$1,000\.00$/.test(l))).toHaveLength(1);
     expect(firstLines).toContain("$0.00$0.00$1,000.00$0.00$0.00$200.00$800.00");
 
-    await setDefaultBillTo(customer.id, { street: "2 New Street", city: "Anniston" });
+    await setDefaultBillTo(customer.id, { street: "2 New Street", city: "Exampleton" });
     await payInvoice(invoice.id, 300);
     await applyCredit(credit.id, invoice.id, 200);
 

@@ -21,7 +21,7 @@ describe("inlineDecimalSave", () => {
     });
 
   it.each<[string, unknown]>([
-    ["a decimal as text", "42.5"], ["a number", 42.5], ["a whole figure", "310"],
+    ["a decimal as text", "42.5"], ["a number", 42.5], ["a whole figure", "295"],
   ])("a blank box over a stored figure (%s) sends null, which clears it", (_name, stored) => {
     expect(inlineDecimalSave(stored, "")).toEqual(sends(null));
     expect(inlineDecimalSave(stored, "   ")).toEqual(sends(null));
@@ -34,13 +34,13 @@ describe("inlineDecimalSave", () => {
 
   it.each<[unknown, string]>([
     ["42.5", "42.5"], ["42.5", "42.50"], ["42.5", "042.5"], [42.5, "42.50"],
-    ["310", "310.00"], ["0", "0.00"], [0, "0"], ["0", "-0"],
+    ["295", "295.00"], ["0", "0.00"], [0, "0"], ["0", "-0"],
   ])("the stored figure %j typed as %j sends nothing", (stored, typed) => {
     expect(inlineDecimalSave(stored, typed)).toEqual(NOTHING);
   });
 
   it.each<[unknown, string]>([
-    ["42.5", "60"], ["42.5", "42.51"], ["42.5", "42.505"], [null, "42.50"], [undefined, "310"],
+    ["42.5", "60"], ["42.5", "42.51"], ["42.5", "42.505"], [null, "42.50"], [undefined, "295"],
   ])("a different figure is sent as typed: %j, then %j", (stored, typed) => {
     expect(inlineDecimalSave(stored, typed)).toEqual(sends(typed));
   });

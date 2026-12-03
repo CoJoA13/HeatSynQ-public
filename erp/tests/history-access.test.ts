@@ -16,8 +16,8 @@ describe("historyAccess (#620)", () => {
   });
 
   it("is denied, with the gate's own title, when admin.view is not held", () => {
-    expect(historyAccess([], null)).toEqual({ kind: "denied", title: "Requires admin.view" });
-    expect(historyAccess(["orders.view", "admin.edit"], null)).toEqual({ kind: "denied", title: "Requires admin.view" });
+    expect(historyAccess([], null)).toEqual({ kind: "denied", title: "Requires the Admin view permission." });
+    expect(historyAccess(["orders.view", "admin.edit"], null)).toEqual({ kind: "denied", title: "Requires the Admin view permission." });
   });
 
   it("is allowed when admin.view is held", () => {

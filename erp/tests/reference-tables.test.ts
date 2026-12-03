@@ -4,7 +4,13 @@ import { prisma, truncateAll } from "./helpers/db";
 import { listReference, createReference, updateReference, deleteReference } from "@/server/reference";
 import { readAudit } from "@/server/audit";
 import { pasteReference } from "@/server/paste";
-import { REFERENCE_KINDS, REFERENCE_EXTRA_FIELDS } from "@/lib/reference-constants";
+import {
+  GL_ACCOUNT_DESCRIPTION, REFERENCE_KINDS, REFERENCE_EXTRA_FIELDS, REFERENCE_NAME_MAX, REFERENCE_TEXT, referenceNameBox,
+} from "@/lib/reference-constants";
+import { addDiscountPairRefusal } from "@/lib/terms-discount-pair";
+import { readWholeNumber } from "@/lib/whole-number-entry";
+import { callback } from "./helpers/lift-callback";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import { HttpError } from "@/server/errors";
 import { withDbErrors } from "@/server/db-errors";
 import { POST as createRoute } from "@/app/api/admin/reference/[kind]/route";
@@ -460,9 +466,8 @@ describe("ending statement: at-most-one-live-default normalization", () => {
 
   it("paste reports a non-boolean default cell per-row instead of guessing", async () => {
     const result = await pasteReference("endingStatement", "Standard\tValid 30 days.\tmaybe");
-    expect(result.created).toBe(0);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].message).toMatch(/isDefault.*boolean/i);
+    // Ruling 17, PR 5 (T-139, point 12): the paste takes only the two words, and says so.
+    expect(result).toEqual({ created: 0, errors: [{ row: 1, message: "Row 1: Default must be TRUE or FALSE." }] });
   });
 
   it("deleting the default leaves the kind defaultless", async () => {
@@ -544,13 +549,13 @@ describe("container type: default tare each", () => {
     // "42.50" is text, which is what the Add row and a pasted cell send. 9999999999.99 is the
     // largest figure a Decimal(12,2) column holds.
     const basket = await createReference("containerType", { name: "Steel Basket", tareEach: "42.50" });
-    const bin = await createReference("containerType", { name: "Bin", tareEach: 310 });
+    const bin = await createReference("containerType", { name: "Bin", tareEach: 295 });
     const pallet = await createReference("containerType", { name: "Pallet", tareEach: "0" });
     const fixture = await createReference("containerType", { name: "Furnace Fixture", tareEach: "9999999999.99" });
     const wire = await createReference("containerType", { name: "Wire Basket" });
 
     expect(await storedTare(basket.id)).toBe("42.5");
-    expect(await storedTare(bin.id)).toBe("310");
+    expect(await storedTare(bin.id)).toBe("295");
     expect(await storedTare(pallet.id)).toBe("0");
     expect(await storedTare(fixture.id)).toBe("9999999999.99");
     expect(await storedTare(wire.id)).toBeNull();
@@ -631,5 +636,94 @@ describe("container type: default tare each", () => {
     expect(REFERENCE_EXTRA_FIELDS.containerType).toHaveLength(1);
     expect(REFERENCE_EXTRA_FIELDS.containerType[0])
       .toMatchObject({ key: "tareEach", label: "Tare each (lb)", kind: "decimal" });
+  });
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review, rows T-122 to T-128. The Add row refuses a text
+// past its limit before it posts (ReferenceTable's `add`), and each figure is the one this schema
+// reads from src/lib/reference-constants.ts. Spelled out here, never read from the leaf.
+describe("pick lists: the text limits the Add row states are the schema's (ruling 17)", () => {
+  beforeEach(async () => await truncateAll());
+
+  it("states each box once: the first column by its list's own heading, trimmed; Description and Text as typed", () => {
+    expect(REFERENCE_NAME_MAX).toBe(100);
+    expect(REFERENCE_KINDS.map((kind) => [kind, referenceNameBox(kind)])).toEqual(REFERENCE_KINDS.map((kind) => [kind, {
+      label: kind === "glAccount" ? "Account number" : kind === "inspectionCode" ? "Code" : "Name", max: 100, trim: true,
+    }]));
+    expect(GL_ACCOUNT_DESCRIPTION).toEqual({ label: "Description", max: 200 });
+    expect(REFERENCE_TEXT).toEqual({ label: "Text", max: 4000 });
+    // Each text column carries its box, and no other column does.
+    expect(Object.entries(REFERENCE_EXTRA_FIELDS).flatMap(([kind, fields]) =>
+      fields.filter((f) => f.textBox !== undefined).map((f) => [kind, f.key, f.label, f.textBox]))).toEqual([
+      ["glAccount", "description", "Description", { label: "Description", max: 200 }],
+      ["commentSnippet", "text", "Text", { label: "Text", max: 4000 }],
+      ["specification", "text", "Text", { label: "Text", max: 4000 }],
+      ["endingStatement", "text", "Text", { label: "Text", max: 4000 }],
+    ]);
+    expect(Object.values(REFERENCE_EXTRA_FIELDS).flat().filter((f) => f.kind === "text" && f.textBox === undefined)).toEqual([]);
+  });
+
+  it("the first column is stored at 100 characters, trimmed, and one more is refused, on every list (T-124)", async () => {
+    for (const kind of REFERENCE_KINDS) {
+      const { id } = await createReference(kind, { name: `  ${"n".repeat(100)} ` });
+      expect((await listReference(kind)).find((r) => r.id === id)?.name, kind).toBe("n".repeat(100));
+      await refusedTooBig(() => createReference(kind, { name: "m".repeat(101) }), ["name"], 100);
+      expect(await listReference(kind), kind).toHaveLength(1);
+    }
+  });
+
+  it("a first column never sent, emptied or of spaces alone is refused (T-122, T-123)", async () => {
+    await expect(createReference("material", {})).rejects.toMatchObject({ issues: [{ code: "invalid_type", path: ["name"] }] });
+    for (const name of ["", "   "]) {
+      await expect(createReference("material", { name })).rejects.toMatchObject({ issues: [{ code: "too_small", path: ["name"] }] });
+    }
+    expect(await listReference("material")).toEqual([]);
+  });
+
+  it("a GL account's Description is stored at 200 characters as sent, and one more is refused (T-125)", async () => {
+    const description = `${"d".repeat(199)} `;
+    const { id } = await createReference("glAccount", { name: "4000", description });
+    expect((await listReference("glAccount")).find((r) => r.id === id)?.description).toBe(description);
+    await refusedTooBig(() => createReference("glAccount", { name: "4001", description: `${"d".repeat(200)} ` }), ["description"], 200);
+    expect(await listReference("glAccount")).toHaveLength(1);
+  });
+
+  it.each(["commentSnippet", "specification", "endingStatement"] as const)(
+    "%s: Text is stored at 4,000 characters as sent, and one more is refused (T-126)", async (kind) => {
+      const text = `${"t".repeat(3999)} `;
+      const { id } = await createReference(kind, { name: "Kept", text });
+      expect((await listReference(kind)).find((r) => r.id === id)?.text).toBe(text);
+      await refusedTooBig(() => createReference(kind, { name: "Refused", text: " ".repeat(4001) }), ["text"], 4000);
+      expect(await listReference(kind)).toHaveLength(1);
+    });
+
+  // T-127 and T-128. The page's rule and the server's are asked the same question over every
+  // combination the two boxes can hold, through the payload the Add row builds (its own
+  // `buildPayload`, run from the component's source): the server refuses the pair exactly when the
+  // page does, so the page never refuses a row the server would take, nor sends one it would not.
+  it("the Add row refuses the discount pair exactly when the server would (T-127, T-128)", async () => {
+    const extras = REFERENCE_EXTRA_FIELDS.terms;
+    const boxes: (string | undefined)[][] = [];
+    for (const discountPercent of [undefined, "", "  ", "0", "2", " 2.5 "]) {
+      for (const discountDays of [undefined, "", " ", "10", " 15 "]) boxes.push([discountPercent, discountDays]);
+    }
+    const seen: [string | undefined, string | undefined, boolean, boolean][] = [];
+    for (const [index, [discountPercent, discountDays]] of boxes.entries()) {
+      const draft: Record<string, string> = { name: `Terms ${index}` };
+      if (discountPercent !== undefined) draft.discountPercent = discountPercent;
+      if (discountDays !== undefined) draft.discountDays = discountDays;
+      const payload = callback<() => Record<string, unknown>>("components/ReferenceTable.tsx", "ReferenceTable", "buildPayload",
+        { draft, extras, readWholeNumber })();
+      const server = await createReference("terms", payload).then(() => null, (e: unknown) => e);
+      if (server !== null) {
+        expect((server as { issues?: { message: string }[] }).issues?.map((i) => i.message), JSON.stringify(draft))
+          .toEqual(["an early-pay discount needs both a percent and a day count"]);
+      }
+      seen.push([discountPercent, discountDays, addDiscountPairRefusal({ discountPercent, discountDays }) !== null, server !== null]);
+    }
+    expect(seen.filter(([, , page, server]) => page !== server)).toEqual([]);
+    // Both answers occur, so the comparison is not empty on either side.
+    expect(seen.filter(([, , page]) => page)).toHaveLength(15);
+    expect(seen.filter(([, , page]) => !page)).toHaveLength(15);
   });
 });

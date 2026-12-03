@@ -12,7 +12,7 @@ import type { Gate } from "@/lib/permission-ui";
 // Not saved) and Containers block; Serials, Charges and Loads are not on a tag and do not.
 
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
-const NO_VIEW: Gate = { allowed: false, disabled: true, title: "Requires orders.view" };
+const NO_VIEW: Gate = { allowed: false, disabled: true, title: "Requires the Orders view permission." };
 const open = { voided: false, viewGate: OPEN, draftsReady: true, unsaved: false, rows: 2 };
 
 describe("containerTagsGate", () => {

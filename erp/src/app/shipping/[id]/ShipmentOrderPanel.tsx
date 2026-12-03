@@ -1,6 +1,6 @@
 "use client";
 import { formatNumber } from "@/lib/format";
-// One panel per `ShipperOrderDetail` (design spec §11), headed with its label (`92036-3`) and
+// One panel per `ShipperOrderDetail` (design spec §11), headed with its label (`58217-3`) and
 // carrying the three grids task-14-brief.md calls out as this phase's largest sibling group:
 // lines, containers, serials. The grid MARKUP and candidate-prefill arithmetic live in ONE shared
 // copy for the whole group — ../ShipmentGrids.tsx, shared with the create page (`/shipping/new`,
@@ -131,7 +131,9 @@ function LinesGrid({
   }
 
   async function save() {
-    const built = shipmentLinesPayload(rows, infoByLineId, shippedByLineId, savedQtyByLineId);
+    // The override reason rides this save, so the leaf refuses one that is too long with the rows'
+    // own refusals, in this grid's message (ruling 17, T29).
+    const built = shipmentLinesPayload(rows, infoByLineId, shippedByLineId, savedQtyByLineId, creditHoldReason);
     if (!built.ok) { onError(built.error); return; }
     const payload = built.payload;
     const binding = grid.binding;
@@ -394,7 +396,7 @@ export function ShipmentOrderPanel({
   const gridsUnsaved = useUnsavedInScope(shipmentOrderScope(order.id));
   const removeGate = removeOrderGate(editGate, removeRefusal ?? null, gridsUnsaved, order.label);
   return (
-    <section className={`${CARD} mb-6`}>
+    <section data-row-first={order.id} className={`${CARD} mb-6`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">
           <Link href={`/orders/${order.orderId}`} className={LINK}>{order.label}</Link>

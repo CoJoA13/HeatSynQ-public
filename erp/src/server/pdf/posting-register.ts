@@ -11,7 +11,7 @@
  * never the reverse).
  *
  * There is no owner-supplied sample to mirror (a posting register is this phase's own document,
- * not a port of a Visual Shop report — the `pdf/statement.ts` precedent), so the layout below is
+ * not a port of a legacy-system report — the `pdf/statement.ts` precedent), so the layout below is
  * this project's own built-in default: a header naming the period and export number, then the two
  * sub-registers side has printed in the source order the export always emits them, SALES then
  * CASH (§4.3) — each a table of the lines with a totals row proving Σdebit = Σcredit for THAT side.

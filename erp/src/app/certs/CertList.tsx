@@ -12,6 +12,9 @@ import { ListTabs } from "@/components/ListTabs";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { certEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirror of src/server/certs.ts's CertRow — not imported from src/server/** (CLAUDE.md
 // "Constraints that will bite you": a client component pulling from there drags node:async_hooks
@@ -31,7 +34,7 @@ type CertRow = {
 type CustomerOption = { id: string; code: string; name: string };
 
 /** Spec §3.19: a cert has no number of its own. Its label is the order number plus, for a
- *  SHIPMENT-scope cert, that order's own shipment sequence — `#92036-3` — and just the bare
+ *  SHIPMENT-scope cert, that order's own shipment sequence — `#58217-3` — and just the bare
  *  order number for ORDER/LOAD scope. */
 function orderLabel(row: CertRow): string {
   return row.scope === "SHIPMENT" && row.sequence !== null
@@ -78,10 +81,10 @@ export function CertList() {
   // clears (the NewShipment `loadError` precedent) — never auto-cleared, since nothing retries
   // the picker.
   const [customersError, setCustomersError] = useState<string | null>(null);
-  // A `loaded` flag distinct from "the array is empty" (the InvoicingList `candidatesLoaded`
-  // precedent): the empty-state row must not render before the first load resolves — an
-  // in-flight first fetch is not "No certifications match these filters."
-  const [loaded, setLoaded] = useState(false);
+  // The query the shown rows were read for, distinct from "the array is empty": an in-flight first
+  // fetch is not "No certifications yet.", and the empty words name only filters whose read has
+  // answered (ruling 7, `filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const { permissions: perms, error: permsError } = usePermissions();
 
   const customersGate = gate(perms, "customers.view");
@@ -107,16 +110,13 @@ export function CertList() {
     try {
       data = await api<CertRow[]>(`/api/certs${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) {
-        setError((e as Error).message);
-        setLoaded(true);
-      }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setError(null);
     setRows(data);
-    setLoaded(true);
+    setLandedFor(query);
   }, [query, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -190,6 +190,9 @@ export function CertList() {
       </div>
 
       <div className={`${CARD_FLUSH} overflow-x-auto`}>
+        <FilteredList state={filteredListState({ landedFor, key: query, failed: error !== null, count: rows.length })}
+                      words={certEmptyWords(filters, pickedLabel(customerOptions(customers), filters.customerId))}
+                      className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -225,11 +228,9 @@ export function CertList() {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && loaded && !error && (
-              <tr><td className={`${TABLE_CELL} text-ink-500`} colSpan={5}>No certifications match these filters.</td></tr>
-            )}
           </tbody>
         </table>
+        </FilteredList>
       </div>
     </div>
   );

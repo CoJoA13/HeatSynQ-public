@@ -652,7 +652,7 @@ describe("every guard-fed setter under src/ is called only with a function or a 
   it("agrees with the per-site test's list: every patchDraft onChange in a census file, and no other", () => {
     const derived = census.flatMap((file) => patchDraftSites(file, readRepoFile(file))).sort();
     expect(derived).toEqual(headerSetterSiteKeys());
-    expect(derived).toHaveLength(31);
+    expect(derived).toHaveLength(36);
   });
 
   it("agrees with the per-site test's keyed-cell list: every onChange in a census file that calls a guard-fed setter itself, and no other", () => {

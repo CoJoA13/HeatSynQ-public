@@ -42,9 +42,9 @@ export const ORDER_1032: {
   containers: [],
 });
 
-/** Fourteen bins at 310: tare 4,340. On 4,128.00 lb of parts, gross 8,468.00. */
-export const BINS_14: { typeName: string; count: 14; pieces: null; tareEach: 310 } =
-  frozen({ typeName: "Bin", count: 14, pieces: null, tareEach: 310 });
+/** Fourteen bins at 295: tare 4,130. On 4,366.00 lb of parts, gross 8,496.00. */
+export const BINS_14: { typeName: string; count: 14; pieces: null; tareEach: 295 } =
+  frozen({ typeName: "Bin", count: 14, pieces: null, tareEach: 295 });
 
 /** The largest weight the calculation holds, in pounds. */
 export const CEILING_LB = 9_999_999_999.99;

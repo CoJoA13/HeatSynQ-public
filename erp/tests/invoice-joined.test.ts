@@ -33,12 +33,12 @@ async function draftInvoice() {
   const customer = await prisma.customer.create({ data: { code: `IRG${seq}`, name: `Register Customer ${seq}` } });
   await prisma.customerAddress.create({
     data: {
-      customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Columbus LLC", street: "500 Example Street",
-      city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+      customerId: customer.id, kind: "BILL_TO", name: "Demo Foundry - Eastside LLC", street: "500 Example Street",
+      city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
     },
   });
   const part = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: `P-${seq}`, name: "EQUALIZER-RR SUSP", eachWeight: "21.0000" },
+    data: { customerId: customer.id, partNumber: `P-${seq}`, name: "CROSS ARM-FR ASSY", eachWeight: "19.0000" },
   });
   const stepCode = await prisma.processStepCode.create({ data: { code: `HT-${seq}`, name: "Austemper" } });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
@@ -46,11 +46,11 @@ async function draftInvoice() {
     data: { revisionId: rev.id, position: 1, codeId: stepCode.id, instruction: "Austemper at 1650F." },
   });
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "89499",
-    lines: [{ partId: part.id, qty: 144, weight: "3024.00" }],
+    customerId: customer.id, poNumber: "61372",
+    lines: [{ partId: part.id, qty: 168, weight: "3192.00" }],
   }));
   const { shipper } = await createShipper({
-    customerId: order.customerId, shipDate: "2026-07-29",
+    customerId: order.customerId, shipDate: "2026-07-23",
     orders: [{
       orderId: order.id,
       lines: [{ orderLineId: order.lines[0].id, qty: order.lines[0].qty, weight: order.lines[0].weight, lineComplete: true }],
@@ -60,7 +60,7 @@ async function draftInvoice() {
   const gl = await prisma.glAccount.create({ data: { name: `40${seq}`, description: "Sales" } });
   const priceCode = await prisma.processStepCode.create({ data: { code: `AUST-${seq}`, name: "Austemper", glAccountId: gl.id } });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: priceCode.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+    processStepCodeId: priceCode.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
   }));
   const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
   return { customer, order, shipper, invoice };

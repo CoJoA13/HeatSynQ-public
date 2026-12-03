@@ -31,25 +31,25 @@ const asSystem = <T>(fn: () => Promise<T>) =>
 
 function sampleData(overrides: Partial<StatementData> = {}): StatementData {
   return {
-    asOf: "2026-07-29",
+    asOf: "2026-07-23",
     company: {
-      name: "Example Heat Treating - Alabama, LLC",
-      address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100",
+      name: "Example Heat Treating - Midland, LLC",
+      address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100",
     },
     remitTo: {
-      name: "Example Heat Treating - Alabama, LLC",
-      lines: ["100 Example Way", "Anniston AL 36207"],
+      name: "Example Heat Treating - Midland, LLC",
+      lines: ["100 Example Way", "Exampleton ZZ 00112"],
     },
     customer: {
-      code: "C100", name: "Demo Foundry - Columbus LLC",
-      billTo: ["Demo Foundry - Columbus LLC", "500 Example Street", "Columbus GA 31902-0096"],
+      code: "C100", name: "Demo Foundry - Eastside LLC",
+      billTo: ["Demo Foundry - Eastside LLC", "500 Example Street", "Eastside ZZ 00211-0042"],
     },
     openItems: [
-      { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
+      { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
       { documentNumber: "1000", date: "2026-07-19", dueDate: null, kind: "CREDIT", original: -200, open: -200 },
     ],
     aging: {
-      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Columbus LLC",
+      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Eastside LLC",
       current: 0, d1_30: 0, d31_60: 400, d61_90: 0, d90_plus: 0, unapplied: 200, net: 200,
     },
     financeCharge: null,
@@ -193,38 +193,38 @@ describe("buildStatementDefinition — fonts and number formats", () => {
     const c = cfg();
     c.formats.thousandsSeparator = false;
     const big = sampleData({
-      openItems: [{ documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 12000, open: 9374.4 }],
-      aging: { customerId: "x", customerCode: "C100", customerName: "Demo Foundry", current: 9374.4, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0, unapplied: 0, net: 9374.4 },
-      totalDue: 9374.4,
+      openItems: [{ documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 12000, open: 9559.2 }],
+      aging: { customerId: "x", customerCode: "C100", customerName: "Demo Foundry", current: 9559.2, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0, unapplied: 0, net: 9559.2 },
+      totalDue: 9559.2,
     });
     const text = textOf(buildStatementDefinition(big, checked(c)));
-    expect(text).toContain("$9374.40");
-    expect(text).not.toContain("$9,374.40");
+    expect(text).toContain("$9559.20");
+    expect(text).not.toContain("$9,559.20");
   });
 });
 
 describe("buildStatementDefinition — the date knob (both slots, one style)", () => {
   it.each([
-    ["M/D/YYYY", "7/29/2026"],
-    ["MM/DD/YYYY", "07/29/2026"],
-    ["YYYY-MM-DD", "2026-07-29"],
-    ["MMMM D, YYYY", "July 29, 2026"],
-    ["MMM - DD - YYYY", "Jul - 29 - 2026"],
+    ["M/D/YYYY", "7/23/2026"],
+    ["MM/DD/YYYY", "07/23/2026"],
+    ["YYYY-MM-DD", "2026-07-23"],
+    ["MMMM D, YYYY", "July 23, 2026"],
+    ["MMM - DD - YYYY", "Jul - 23 - 2026"],
   ])("renders the statement date as %s", (format, expected) => {
     const c = cfg();
     c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
     expect(textOf(buildStatementDefinition(sampleData(), checked(c)))).toContain(expected);
   });
 
-  it("defaults to the 'July 29, 2026' long-full-month style", () => {
-    expect(textOf(buildStatementDefinition(sampleData()))).toContain("July 29, 2026");
+  it("defaults to the 'July 23, 2026' long-full-month style", () => {
+    expect(textOf(buildStatementDefinition(sampleData()))).toContain("July 23, 2026");
   });
 });
 
 describe("buildStatementDefinition — the negativeStyle knob formats credit/payment money (ruling 3)", () => {
   const withPayment = () => sampleData({
     openItems: [
-      { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
+      { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
       { documentNumber: "CHK-4711", date: "2026-07-19", dueDate: null, kind: "PAYMENT", original: 300, open: -300 },
     ],
   });
@@ -322,7 +322,7 @@ describe("buildStatementDefinition — pageFooter knob and continuation band", (
   it("the definition carries the statement's identity band for continuation pages", () => {
     const def = buildStatementDefinition(sampleData());
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Customer: C100 — Demo Foundry - Columbus LLC");
+    expect(band).toContain("Customer: C100 — Demo Foundry - Eastside LLC");
     expect(band).toContain("(continued)");
     expect(def.continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
   });
@@ -333,7 +333,7 @@ describe("buildStatementDefinition — pageFooter knob and continuation band", (
     fieldOf(c, "identity", "customer").visible = false;
     const def = buildStatementDefinition(sampleData(), checked(c));
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Account: C100 — Demo Foundry - Columbus LLC");
+    expect(band).toContain("Account: C100 — Demo Foundry - Eastside LLC");
     // …while the sheet body honours the hide.
     expect(textOf(def.content)).not.toContain("Account:");
   });
@@ -343,7 +343,7 @@ describe("buildStatementDefinition — pageFooter knob and continuation band", (
     // counts (77/78 and 122–124), where the raised margin legitimately spills the final Total Due
     // block onto its own page (#102, closed not-reproducible 2026-08-18).
     const openItems = Array.from({ length: 60 }, (_, i) => ({
-      documentNumber: `7 - ${72000 + i}`, date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE" as const, original: 1000, open: 400,
+      documentNumber: `3 - ${58000 + i}`, date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE" as const, original: 1000, open: 400,
     }));
     const pdf = await renderPdf(buildStatementDefinition(sampleData({ openItems })));
     expect(pageCount(pdf)).toBeGreaterThanOrEqual(2);
@@ -386,11 +386,11 @@ async function makeCustomer(): Promise<Customer> {
   return prisma.customer.create({ data: { code: `STP${customerSeq}`, name: `Statement Template Customer ${customerSeq}` } });
 }
 
-async function makeBillTo(customerId: string, name = "Demo Foundry - Columbus LLC") {
+async function makeBillTo(customerId: string, name = "Demo Foundry - Eastside LLC") {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name, street: "500 Example Street",
-      city: "Columbus", state: "GA", zip: "31902-0096", isDefault: true,
+      city: "Eastside", state: "ZZ", zip: "00211-0042", isDefault: true,
     },
   });
 }
@@ -415,7 +415,7 @@ async function finalizedInvoice(customerId: string, total: number): Promise<void
   });
 }
 
-const ASOF = "2026-07-29";
+const ASOF = "2026-07-23";
 
 /** Create → tweak the v1 draft → (optionally logo) → publish, for the STATEMENT docType. */
 let tplSeq = 0;
@@ -440,9 +440,9 @@ async function stampOf(documentId: string): Promise<string | null> {
 describe("printStatement — resolution stamps the STATEMENT version", () => {
   beforeEach(async () => {
     await truncateAll();
-    await asSystem(() => setSetting("company_name", "Example Heat Treating - Alabama, LLC"));
-    await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
-    await asSystem(() => setSetting("company_phone", "256-555-0100"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating - Midland, LLC"));
+    await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
+    await asSystem(() => setSetting("company_phone", "202-555-0100"));
   });
 
   it("no assignment: resolves the seeded Standard statement and stamps ITS version id", async () => {
@@ -532,8 +532,8 @@ describe("printStatement — resolution stamps the STATEMENT version", () => {
 describe("printStatement — the LIVE-REBUILD proof (the OPPOSITE of the invoice's frozen paper)", () => {
   beforeEach(async () => {
     await truncateAll();
-    await asSystem(() => setSetting("company_name", "Example Heat Treating - Alabama, LLC"));
-    await asSystem(() => setSetting("company_address", "100 Example Way\nAnniston AL 36207"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating - Midland, LLC"));
+    await asSystem(() => setSetting("company_address", "100 Example Way\nExampleton ZZ 00112"));
   });
 
   it("a live bill-to change between two prints shows in the SECOND print (a statement is rebuilt, not frozen)", async () => {

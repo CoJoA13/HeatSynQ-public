@@ -60,7 +60,7 @@ it("an advertised on-page unknown retry uses the read accepted by the actual add
     binding: h.binding, addChoice: "order", addingOrder: false, readIdRef,
     getBrowserDraftSession: () => session, mounted: { current: true },
     setAddingOrder: vi.fn(), setAddChoice: vi.fn(), setError: vi.fn(), setAddRefusal: vi.fn(), addOrderRefusalSentence,
-    runNewShipmentAddOrder, readContext, newId: () => "original-line-key",
+    runNewShipmentAddOrder, readContext, newId: () => "original-line-key", focusAddedRow: vi.fn(),
   });
   await addOrder();
   expect(readContext).toHaveBeenCalledTimes(1);
@@ -181,7 +181,7 @@ it("the actual add-order command shows a refused add beside Add order and leaves
       binding: h.binding, addChoice: "order", addingOrder: false, readIdRef: { current: h.readId },
       getBrowserDraftSession: () => session, mounted: { current: true },
       setAddingOrder: vi.fn(), setAddChoice, setError, setAddRefusal, addOrderRefusalSentence,
-      runNewShipmentAddOrder, newId: () => "key",
+      runNewShipmentAddOrder, newId: () => "key", focusAddedRow: vi.fn(),
       readContext: async (): Promise<NewShipmentRead> => ({ kind: "authorized", baseline: newShipmentBaselineFrom(shipped), editable: true }),
     });
     await addOrder();

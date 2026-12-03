@@ -203,12 +203,12 @@ const CASES: Record<string, () => Case> = {
   "40 lines, page line off": () => ({ data: fortyLines(), config: configWith((c) => { c.pageFooter = false; }) }),
 
   // The company address (filtered and trimmed in the header).
-  "a company address with a blank middle line": () => ({ data: withAddress("600 Example Street\n\nCrystal Lake IL 60014") }),
+  "a company address with a blank middle line": () => ({ data: withAddress("600 Example Street\n\nExample Falls ZZ 00411") }),
   "a company address whose lines carry leading and trailing spaces": () => ({
-    data: withAddress("  600 Example Street  \n\tCrystal Lake IL 60014 "),
+    data: withAddress("  600 Example Street  \n\tExample Falls ZZ 00411 "),
   }),
-  "a company address with a whitespace-only line": () => ({ data: withAddress("600 Example Street\n   \nCrystal Lake IL 60014") }),
-  "a company address of one line alone": () => ({ data: withAddress("600 Example Street, Crystal Lake IL 60014") }),
+  "a company address with a whitespace-only line": () => ({ data: withAddress("600 Example Street\n   \nExample Falls ZZ 00411") }),
+  "a company address of one line alone": () => ({ data: withAddress("600 Example Street, Example Falls ZZ 00411") }),
   "a blank company address": () => ({ data: withAddress("") }),
 
   // The two texts.
@@ -281,11 +281,11 @@ const CASES: Record<string, () => Case> = {
 
   // The parties and the closing.
   "an R14 stacked bill-to": () => ({
-    data: sampleQuote({ billTo: ["Accounts Payable", "Demo Tractor Parts", "700 Demo Drive", "Chicago, IL 12345"] }),
+    data: sampleQuote({ billTo: ["Accounts Payable", "Demo Harvester Supply", "700 Demo Drive", "Quoteville, ZZ 00412"] }),
   }),
   "a blank contact": () => ({ data: sampleQuote({ attn: "" }) }),
   "blank phones": () => ({ data: sampleQuote({ company: { ...sampleQuote().company, phone: "" }, customerPhone: "" }) }),
-  "a blank signer title": () => ({ data: sampleQuote({ signer: { name: "Mr. Johnathen Smith", title: "" } }) }),
+  "a blank signer title": () => ({ data: sampleQuote({ signer: { name: "Morgan Example", title: "" } }) }),
   "a blank ending statement": () => ({ data: sampleQuote({ endingStatementText: "" }) }),
   "blank notes": () => ({ data: sampleQuote({ notes: "" }) }),
   "a blank ending statement and blank notes": () => ({ data: sampleQuote({ endingStatementText: "", notes: "" }) }),

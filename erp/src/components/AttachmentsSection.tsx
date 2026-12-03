@@ -8,6 +8,8 @@ import { useLatest } from "@/lib/use-latest";
 import { askConfirm } from "@/lib/modal";
 import { ATTACHMENT_ACCEPT, attachmentSizeError, attachmentTypeError } from "@/lib/upload-limits";
 import { CARD, NOTICE } from "@/lib/ui-classes";
+import { ListStatus } from "@/components/PageStatus";
+import { listStatus } from "@/lib/list-status";
 
 // Mirrors src/server/attachments.ts's AttachmentOwner/AttachmentMeta shape — not imported from
 // src/server/**, since a client component pulling from there drags node:async_hooks and Prisma
@@ -51,6 +53,11 @@ export function AttachmentsSection({
   disabledTitle?: string;
 }) {
   const [rows, setRows] = useState<AttachmentRow[]>([]);
+  // The record the rows were read for (`listStatus`): `rows` starts empty, so without it the section
+  // read "No attachments." before its read landed and beside a failed one. Keyed by the owner, never
+  // the request's URL: a setter is not a request (tests/api-answer-body-sweep.test.ts).
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const listKey = `${owner}:${ownerId}`;
   // #144: the error carries WHICH operation failed, so a success can only ever clear its own
   // operation's failure (plus a load failure, which its reload is about to either refresh away
   // or re-report) — an upload landing must never erase a delete's failure banner, nor the
@@ -83,8 +90,13 @@ export function AttachmentsSection({
     }
     if (!latest.isCurrent(t)) return;
     setRows(data);
-  }, [basePath, latest]);
+    setLoadedFor(listKey);
+  }, [basePath, listKey, latest]);
   useEffect(() => { void load(); }, [load]);
+  const status = listStatus({
+    allowed: true, error: loadedFor === listKey ? null : error?.source === "load" ? error.message : null,
+    loadedFor, key: listKey, count: rows.length,
+  });
 
   async function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -155,8 +167,9 @@ export function AttachmentsSection({
       {error && <p className={`${NOTICE.refusal} mb-2`}>{error.message}</p>}
       {uploading && <p className="mb-2 text-sm text-ink-500">Uploading…</p>}
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-ink-500">No attachments.</p>
+      {status !== "rows" ? (
+        // A failed first read is the banner's above; this draws "Loading…" or the empty sentence.
+        <ListStatus status={status} empty="No attachments." />
       ) : (
         <ul className="divide-y rounded border text-sm">
           {rows.map((r) => (

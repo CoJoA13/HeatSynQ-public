@@ -109,7 +109,7 @@ const MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 
 /**
  * A date, driven by the contract's ONE date knob (default "MMMM D, YYYY" — the statement's own
- * "July 29, 2026" long-FULL-month style, shared with the invoice). Both date slots — the Statement
+ * "July 23, 2026" long-FULL-month style, shared with the invoice). Both date slots — the Statement
  * Date and each open item's Date/Due Date — print through the SAME renderer (`longDate` was the sole
  * date function), so the single knob maps directly with no two-styles trap. Pure string work —
  * parsing to a Date would drag a timezone into a date-only value.

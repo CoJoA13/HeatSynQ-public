@@ -7,6 +7,7 @@ import {
 } from "@/server/part-field-defs";
 import { listPartFieldValues, setPartFieldValues } from "@/server/part-field-values";
 import { readAudit } from "@/server/audit";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 const asSystem = <T>(fn: () => Promise<T>) =>
   runWithContext({ actor: { id: null, name: "test" }, user: null }, fn);
@@ -20,6 +21,30 @@ async function fixture() {
 
 describe("part field definitions", () => {
   beforeEach(truncateAll);
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-158 to T-161. The Add row refuses a Name
+  // past its limit and a Sort that is no whole number of 0 or more before it sends (PartFieldsPage's
+  // `add`), and the Name's figure is the one this schema reads from src/lib/part-field-boxes.ts.
+  // Spelled out here, never read from the leaf. The schema trims before it measures.
+  it("Name is stored at 100 characters, trimmed, one more is refused, and a blank one is refused (ruling 17, T-158, T-159)", async () => {
+    const { id } = await asSystem(() => createPartFieldDef({ name: `  ${"n".repeat(100)} `, type: "TEXT", sort: 0 }));
+    expect((await prisma.partFieldDef.findUniqueOrThrow({ where: { id }, select: { name: true } })).name).toBe("n".repeat(100));
+    await refusedTooBig(() => asSystem(() => createPartFieldDef({ name: "m".repeat(101), type: "TEXT", sort: 1 })), ["name"], 100);
+    for (const name of ["", "   "]) {
+      await expect(asSystem(() => createPartFieldDef({ name, type: "TEXT", sort: 1 })))
+        .rejects.toMatchObject({ issues: [{ code: "too_small", path: ["name"] }] });
+    }
+    expect(await prisma.partFieldDef.count()).toBe(1);
+  });
+
+  it("a Sort that is a fraction or below zero is refused, and 0 is stored (ruling 17, T-160, T-161)", async () => {
+    await expect(asSystem(() => createPartFieldDef({ name: "Fraction", type: "TEXT", sort: 1.5 })))
+      .rejects.toMatchObject({ issues: [{ code: "invalid_type", path: ["sort"] }] });
+    await expect(asSystem(() => createPartFieldDef({ name: "Negative", type: "TEXT", sort: -1 })))
+      .rejects.toMatchObject({ issues: [{ code: "too_small", path: ["sort"] }] });
+    const { id } = await asSystem(() => createPartFieldDef({ name: "Zero", type: "TEXT", sort: 0 }));
+    expect((await prisma.partFieldDef.findUniqueOrThrow({ where: { id }, select: { sort: true } })).sort).toBe(0);
+  });
 
   it("creates, lists by sort, partial-unique name among live rows", async () => {
     await asSystem(() => createPartFieldDef({ name: "Drawing #", type: "TEXT", sort: 1 }));

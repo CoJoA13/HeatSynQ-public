@@ -12,8 +12,9 @@
 // in one place instead of splitting the concern between src/lib and src/components.
 import { useEffect, useState } from "react";
 import { api } from "./fetcher";
+import type { HeldPermissions } from "./permission-ui";
 
-export type PermissionsState = { permissions: string[] | undefined; error: string | null };
+export type PermissionsState = { permissions: HeldPermissions; error: string | null };
 
 /** Fetches the signed-in user's permission keys once per mount.
  *
@@ -24,17 +25,20 @@ export type PermissionsState = { permissions: string[] | undefined; error: strin
  *  The saved shipment page renders no control in that beat: its early return waits while
  *  `permissionsPending` (src/lib/permission-ui.ts) answers true (#483).
  *
- *  A failed fetch is reported via `error`, never swallowed: an empty permissions array on
+ *  A failed fetch is reported via `error`, and `permissions` becomes the failure itself
+ *  (`PermissionsFailed`, carrying the same message), so `gate()` titles a control `Your
+ *  permissions could not be loaded.` rather than `Loading…` for good (ruling 13). Never swallowed:
+ *  an empty permissions array on
  *  failure is indistinguishable from a real "no grants" account, and every control on the page
  *  would silently and permanently disable with no way for the user to tell why. Callers fold
  *  `error` into their own error banner alongside their other fetch failures. */
 export function usePermissions(): PermissionsState {
-  const [permissions, setPermissions] = useState<string[] | undefined>(undefined);
+  const [permissions, setPermissions] = useState<HeldPermissions>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ permissions: string[] }>("/api/auth/me").then((me) => setPermissions(me.permissions))
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => { const message = (e as Error).message; setPermissions({ failedRead: message }); setError(message); });
   }, []);
 
   return { permissions, error };

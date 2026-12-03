@@ -5,16 +5,29 @@ import { currentActor } from "./context";
 import { auditSettingChange } from "./audit";
 import { CERT_SCOPES } from "@/lib/cert-constants";
 import { DEFAULT_STALE_HOURS } from "@/lib/backup-constants";
+import { INT4_MAX } from "@/lib/order-constants";
+import { SETTING_NUMBER_BOXES, type NumberSettingBoxKey } from "@/lib/setting-boxes";
+import { boundText, type WholeNumberBox } from "@/lib/whole-number-entry";
 import type { Prisma } from "../../prisma/generated/prisma/client";
 
 const int = (min: number, max = Number.MAX_SAFE_INTEGER) => z.number().int().min(min).max(max);
 
-// Postgres's INTEGER (int4) column range — what Order.orderNumber (and every other *_number_next
-// consumer downstream) actually stores the allocated value into. Fix-wave finding 8: nothing
-// bounded these against it before, so a value past this wedged every create against the column
-// with an opaque database error instead of a clean 400 where the setting is entered.
-const INT4_MAX = 2_147_483_647;
-const numberSeed = int(1, INT4_MAX);
+/**
+ * A whole-number setting: its schema and its label are both built from its box in
+ * `src/lib/setting-boxes.ts`, the one place its bounds and label are stated (owner ruling 17 of the
+ * 2026-11-26 screen review), which the Settings page reads too, so the page's sentence is true of
+ * what this schema refuses. A box with no ceiling ends at the largest safe integer, as before.
+ *
+ * The numbering counters' ceiling there is `INT4_MAX`, Postgres's INTEGER (int4) column range:
+ * what Order.orderNumber (and every other *_number_next consumer downstream) actually stores the
+ * allocated value into. Fix-wave finding 8: nothing bounded these against it before, so a value
+ * past this wedged every create against the column with an opaque database error instead of a
+ * clean 400 where the setting is entered.
+ */
+function numberSetting(key: NumberSettingBoxKey, fallback: number, group: string) {
+  const box: WholeNumberBox = SETTING_NUMBER_BOXES[key];
+  return { schema: int(box.min, box.max), default: fallback, label: box.label, group };
+}
 
 // The four standing-text settings (cert_statement / shipper_liability_text / quote_intro_text /
 // quote_liability_text) were RETIRED in Phase 7 Task 14: every document builder is now a
@@ -28,25 +41,21 @@ export const SETTINGS = {
   company_name: { schema: z.string(), default: "", label: "Company name", group: "Company" },
   company_address: { schema: z.string(), default: "", label: "Company address", group: "Company" },
   company_phone: { schema: z.string(), default: "", label: "Company phone", group: "Company" },
-  order_number_next: { schema: numberSeed, default: 1000, label: "Next order", group: "Numbering" },
-  shipper_number_next: { schema: numberSeed, default: 1000, label: "Next packing list", group: "Numbering" },
-  credit_number_next: { schema: numberSeed, default: 1000, label: "Next credit", group: "Numbering" },
-  // The invoice's number IS the order number (spec §3.2 — the sample's "7 −" is a plant/form
-  // code, not a sequence). This prefix is what prints ahead of it.
+  order_number_next: numberSetting("order_number_next", 1000, "Numbering"),
+  shipper_number_next: numberSetting("shipper_number_next", 1000, "Numbering"),
+  credit_number_next: numberSetting("credit_number_next", 1000, "Numbering"),
+  // The invoice's number IS the order number (spec §3.2 — a prefix such as the fixture's "3 −" is
+  // a plant/form code, not a sequence). This prefix is what prints ahead of it.
   invoice_number_prefix: { schema: z.string(), default: "", label: "Invoice number prefix", group: "Numbering" },
   // Intentionally unused for the rest of the project — certifications carry no number of their own
   // (P4 §3.19) and an invoice is identified by its order number (5A §3.2). Left in place rather
   // than removed; do not wire either of these up to anything.
-  invoice_number_next: { schema: numberSeed, default: 1000, label: "Next invoice number", group: "Numbering" },
-  cert_number_next: { schema: numberSeed, default: 1000, label: "Next certification number", group: "Numbering" },
-  quote_number_next: { schema: numberSeed, default: 1000, label: "Next quote", group: "Numbering" },
-  bol_number_next: { schema: numberSeed, default: 1000, label: "Next BOL", group: "Numbering" },
-  receipt_batch_number_next: {
-    schema: numberSeed, default: 1000, label: "Next receipt batch", group: "Numbering",
-  },
-  gl_export_batch_number_next: {
-    schema: numberSeed, default: 1000, label: "Next GL export batch", group: "Numbering",
-  },
+  invoice_number_next: numberSetting("invoice_number_next", 1000, "Numbering"),
+  cert_number_next: numberSetting("cert_number_next", 1000, "Numbering"),
+  quote_number_next: numberSetting("quote_number_next", 1000, "Numbering"),
+  bol_number_next: numberSetting("bol_number_next", 1000, "Numbering"),
+  receipt_batch_number_next: numberSetting("receipt_batch_number_next", 1000, "Numbering"),
+  gl_export_batch_number_next: numberSetting("gl_export_batch_number_next", 1000, "Numbering"),
   cert_required_default: {
     schema: z.boolean(), default: false, label: "Required by default", group: "Certifications",
   },
@@ -57,14 +66,14 @@ export const SETTINGS = {
   // Phase 7 Task 14 — they are template text blocks now, see the note above the constants.)
   // Capped to match addBusinessDays' own guard (src/lib/business-days.ts, fix-wave finding 5) —
   // this value feeds straight into its day-at-a-time loop as the plant-wide default.
-  request_days_default: { schema: int(0, 3650), default: 5, label: "Default request days", group: "Dates" },
+  request_days_default: numberSetting("request_days_default", 5, "Dates"),
   // Phase 6 (ruling 9): pre-fills a new quote's expiry as quoteDate + this many days, editable
   // per quote. Positive — a quote effective for zero days is a contradiction, not a default —
   // and capped like request_days_default above: the value feeds date arithmetic.
-  quote_valid_days: { schema: int(1, 3650), default: 30, label: "Quote validity (days)", group: "Dates" },
-  traffic_may_miss_days: { schema: int(0), default: 5, label: "May-miss window (days)", group: "Dates" },
-  traffic_will_miss_days: { schema: int(0), default: 3, label: "Will-miss window (days)", group: "Dates" },
-  session_timeout_minutes: { schema: int(5, 1440), default: 480, label: "Session timeout (minutes)", group: "System" },
+  quote_valid_days: numberSetting("quote_valid_days", 30, "Dates"),
+  traffic_may_miss_days: numberSetting("traffic_may_miss_days", 5, "Dates"),
+  traffic_will_miss_days: numberSetting("traffic_will_miss_days", 3, "Dates"),
+  session_timeout_minutes: numberSetting("session_timeout_minutes", 480, "System"),
   // Phase 8C §6.4: the ONLY backup setting. The folder, cadence and retention are deploy config —
   // the nightly container cannot honor a live change, and a setting the writer ignores is a
   // half-working feature. This one the app CAN honor, because the app is what evaluates staleness.
@@ -72,9 +81,7 @@ export const SETTINGS = {
   // most about 25h old plus the dump time; a late or retried run never cries wolf, and a slot
   // missed with no restart to catch it up goes red about 12h after it. Capped at a year, floored
   // at 1 (a zero-hour window is permanently red and therefore meaningless).
-  backup_stale_hours: {
-    schema: int(1, 8760), default: DEFAULT_STALE_HOURS, label: "Backup stale after (hours)", group: "System",
-  },
+  backup_stale_hours: numberSetting("backup_stale_hours", DEFAULT_STALE_HOURS, "System"),
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; label: string; group: string }>;
 
 export type SettingKey = keyof typeof SETTINGS;
@@ -192,8 +199,10 @@ export async function allocateNumber(key: NumberSettingKey, tx: Prisma.Transacti
   // in practice once the increment below has stored `INT4_MAX + 1` in this Json column, which
   // holds it without complaint even though it could never be handed out as a real column value.
   if (typeof row.value === "number" && row.value > INT4_MAX) {
+    // The setting by the label Settings shows for it, never its key, and the figure with commas
+    // (owner ruling 17 of the 2026-11-26 screen review, row T-43).
     throw new HttpError(400,
-      `"${key}" has reached its maximum value (${INT4_MAX}) — an administrator must reset it in Settings`);
+      `${def.label} has reached its maximum value (${boundText(INT4_MAX)}). An administrator must reset it in Settings.`);
   }
   const parsed = def.schema.safeParse(row.value);
   const current = (parsed.success ? parsed.data : def.default) as number;

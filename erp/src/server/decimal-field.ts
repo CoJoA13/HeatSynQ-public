@@ -64,8 +64,18 @@ export function decimalBoxField(
   box: DecimalBox,
   opts?: { required?: boolean },
 ): z.ZodType<number | null | undefined, number | string | null | undefined> {
-  // Deliberately passes no `unit` on: the server answers the plain sentence, and a pasted figure
-  // keeps the server's wording (owner ruling).
+  // Deliberately passes no `unit` on: the server answers the plain sentence. A request that
+  // bypasses a screen reads it after the field's path (`eachWeight: must be greater than zero.`).
+  // A spreadsheet paste reads a decimal cell before it creates the row (`pastedDecimalRefusal`,
+  // src/lib/paste-entry.ts): the Parts paste's two weights, and the pick lists' Tare each (lb)
+  // and Discount %, which are every decimal column the three pastes hold (the Customers paste
+  // has none). It names the cell by its row and its column's label and keeps this sentence
+  // (`Row 3, Each weight (lb): must be greater than zero.`, `Row 3, Discount %: enter a number
+  // without $ or commas, such as 0.36.`; owner ruling 17, PR 5): the same reading, the same box
+  // and no unit, so a pasted figure keeps the server's wording and only the name in front of it
+  // changes. Discount %'s box is a percent box on its screen, and its pasted cell still says the
+  // plain sentence. A decimal column added to a paste later, with no such check, would show this
+  // sentence after its row and the field's path.
   const precision = box.intDigits + box.scale;
   return opts?.required
     ? decimalField(precision, box.scale, { required: true, min: box.min })

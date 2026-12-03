@@ -31,6 +31,7 @@ import { UnsavedBadge } from "@/components/UnsavedBadge";
 import { DiscardButton } from "@/components/DiscardButton";
 import { BADGE_WARNING, INPUT_COMPACT, NOTICE, BADGE_DANGER } from "@/lib/ui-classes";
 import { requiredText, valueHeading } from "@/lib/cert-tabs";
+import { focusAddedRowOnceKnown, newRowKey } from "@/lib/focus-new-row";
 
 /** The page's blocks read the cert and /me through one batched reader each per cert (#701): the
  *  blocks mount in one commit, so one task's reads are one request. The readers hold nothing past a
@@ -154,8 +155,18 @@ export function RequirementBlock({ certId, requirement, editGate: parentEditGate
   function edit(key: number, patch: Partial<Omit<DraftRow, "key">>) {
     if (editGate.allowed) binding?.change(data => editCertReading(data, key, patch));
   }
+  // The readings as the newest render drew them, for Add another reading's cursor (ruling 3).
+  const rowKeysNow = useRef<string[]>([]);
+  // A reading's key counts within its block, so its mark carries the requirement's id: every block
+  // of a certification numbers its readings from 0, and the page holds several blocks.
+  const readingMark = (key: number) => `${requirementId}:${key}`;
+  useEffect(() => { rowKeysNow.current = rows.map((r) => readingMark(r.key)); });
   function addRow() {
-    if (editGate.allowed) binding?.change(addCertReading);
+    if (!editGate.allowed || !binding) return;
+    const before = rowKeysNow.current;
+    binding.change(addCertReading);
+    // Ruling 3: the cursor goes to the new reading's first box, once the block draws it.
+    focusAddedRowOnceKnown(() => newRowKey(before, rowKeysNow.current));
   }
   function removeRow(key: number) {
     if (editGate.allowed) binding?.change(data => removeCertReading(data, key));
@@ -218,7 +229,7 @@ export function RequirementBlock({ certId, requirement, editGate: parentEditGate
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={row.key} className="border-t">
+            <tr key={row.key} data-row-first={readingMark(row.key)} className="border-t">
               <td className="py-1 text-ink-500">{i + 1}</td>
               <td className="pr-2">
                 <input value={row.value} inputMode="decimal"

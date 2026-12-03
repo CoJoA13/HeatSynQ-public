@@ -5,7 +5,7 @@ import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedSoftDelete } from "./audit";
 import { decimalBoxField } from "./decimal-field";
-import { APPLY_LINE_AMOUNT, AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF } from "../lib/money-boxes";
+import { APPLY_LINE_AMOUNT, AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF, WRITE_OFF_REASON } from "../lib/money-boxes";
 import { claimOrder, claimOrdersInOrder, sortedClaimIds } from "./order-locks";
 import { invoiceOpenBalance, paymentOnAccount, creditRemaining, type ApplicationLite } from "./ar-balances";
 import { assertPeriodOpen, closedMonthsForDisplay, monthKey } from "./period-locks";
@@ -797,7 +797,7 @@ const APPLY = z.object({
     invoiceId: z.string().min(1),
     type: z.enum(["PAYMENT", "DISCOUNT", "WRITE_OFF"]),
     amount: decimalBoxField(APPLY_LINE_AMOUNT.box, { required: true }),
-    reason: z.string().max(4000).optional(),
+    reason: z.string().max(WRITE_OFF_REASON.max).optional(),
   })).min(1),
 }).strict();
 
@@ -1144,6 +1144,11 @@ const APPLICATIONS_LITE_SELECT = {
   amount: true, type: true, deletedAt: true,
 } satisfies Prisma.ApplicationSelect;
 
+/** A credit that is still a draft (R11c). One sentence for the two places that refuse it: the
+ *  unlocked stub pass, and the same check made again under the claim, which only a credit unlocked
+ *  between the two reaches. */
+const DRAFT_CREDIT_REFUSAL = "Only a finalized credit can be applied.";
+
 async function applyCreditInTx(tx: Db, data: ApplyCreditInput): Promise<void> {
   // (1) UNLOCKED stub reads — the target invoice must be a live FINALIZED INVOICE; the source must
   // be a live FINALIZED CREDIT. Both live in the same `Invoice` table (kind discriminates), so
@@ -1170,7 +1175,7 @@ async function applyCreditInTx(tx: Db, data: ApplyCreditInput): Promise<void> {
     throw new HttpError(400, "That document is an invoice, not a credit — only a credit can be applied");
   }
   if (creditStub.status !== "FINALIZED") {
-    throw new HttpError(400, "only a finalized credit can be applied");
+    throw new HttpError(400, DRAFT_CREDIT_REFUSAL);
   }
 
   // A credit applies only within its OWN customer's family (§4.1/§5) — never to an unrelated
@@ -1225,7 +1230,7 @@ async function applyCreditInTx(tx: Db, data: ApplyCreditInput): Promise<void> {
     throw new HttpError(400, "That document is an invoice, not a credit — only a credit can be applied");
   }
   if (credit.status !== "FINALIZED") {
-    throw new HttpError(400, "only a finalized credit can be applied");
+    throw new HttpError(400, DRAFT_CREDIT_REFUSAL);
   }
 
   // Refuse over-application on EITHER side before any write.
@@ -1315,7 +1320,7 @@ const WRITE_OFF = z.object({
   // Optional in the SCHEMA so that a missing reason and a whitespace-only one produce the SAME
   // refusal from `resolveReason`'s wording below, rather than a zod field error for one and the
   // house message for the other. §4.1 requires the reason; this is where it is required.
-  reason: z.string().max(4000).optional(),
+  reason: z.string().max(WRITE_OFF_REASON.max).optional(),
 }).strict();
 
 type WriteOffInput = z.infer<typeof WRITE_OFF>;

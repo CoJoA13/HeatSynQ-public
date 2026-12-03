@@ -56,6 +56,11 @@ describe("the saved shipment's shape (PR 4)", () => {
     }
     const card = squash(named("AtAGlance")[0].attr("rows"));
     expect(card).toContain("totals.shipment");
+    // The owner's PR 4 ruling on #819 and the answers of 2026-11-30: four rows, Pieces shipped first,
+    // summed from the same input the totals read (the grids as typed); no Orders count.
+    expect(card.startsWith("[ { label: PIECES_SHIPPED, value: shipmentPieces(totalsInput) },")).toBe(true);
+    expect(card).not.toContain('"Orders"');
+    expect(src).toContain("const totals = shipmentTotals(totalsInput);");
   });
 
   it("asks Void, Reverse and Remove order through the modal", () => {

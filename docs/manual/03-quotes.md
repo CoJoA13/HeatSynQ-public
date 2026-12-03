@@ -20,9 +20,12 @@ the earliest expiry); All quotes is newest first. A quote can appear in both wor
 that is information, not a fault.
 
 Every row carries a **Follow-up** date box you can change in place (that is the "bump it a week"
-action): the quote is saved and the list read again, so a quote bumped into the future leaves
-the Follow-up due view as you watch. **Export to Excel** exports exactly what the filters are
-showing.
+action). The date is saved when you leave the box or press **Enter**, not while you type; then
+the list is read again, so a quote bumped into the future leaves the Follow-up due view as you
+watch, and a row that stays shows **Saved** beside its box. A date left half-typed or impossible
+is not saved, and the box goes back to the saved date; emptying the box and leaving it clears
+the follow-up date. A closed quote's box is greyed: reopen the quote to change it. **Export to
+Excel** exports exactly what the filters are showing.
 
 ## Open, Closed — and Expired
 
@@ -130,7 +133,7 @@ link** panel:
 
 | What it shows | What it means |
 |---|---|
-| "Quote link (auto): Quote #1006 (effective … to …)" | The app found one open, in-date quote for this customer and part and will use it |
+| "Quote link (auto): Quote #2418 (effective … to …)" | The app found one open, in-date quote for this customer and part and will use it |
 | "No eligible quote — part prices apply." | Nothing covers it; the part's own price list will price the line |
 | "Quote link (picked): Quote #…" | You overrode the automatic choice |
 | "No quote (explicit) — part prices apply." | You deliberately turned the link off |
@@ -148,7 +151,7 @@ order can change which quote covers it. If you pick a quote and then move the da
 window, the panel warns *"The picked quote line is not eligible as of this received date — Save
 will refuse it."* A refused save says exactly which clause failed, for example:
 
-> Line 2 (ACME · P-100): Quote #1006 is not in effect on 2026-08-19 (effective 2026-01-01 to
+> Line 2 (ACME · P-100): Quote #2418 is not in effect on 2026-08-19 (effective 2026-01-01 to
 > 2026-06-30)
 
 Once saved, **the link is stored on the order line and stays there.** Closing the quote later
@@ -158,7 +161,7 @@ else on the line, a quantity say, never silently re-resolves it onto a newer quo
 > **A linked line is priced by the quote and by nothing else.** The part's own price list is not
 > consulted, not merged in, and not used as a fallback — even for operations the quote never
 > priced. That is the whole value of the link, and the reason an empty quote line invoices as
-> *needs price*. On the invoice, a line priced this way names its source: **Quote #1006**,
+> *needs price*. On the invoice, a line priced this way names its source: **Quote #2418**,
 > frozen onto the invoice line and still readable long after the quote itself is gone.
 
 A part's own page carries an **Active quotes** section — *"No open quote covers this part
@@ -216,7 +219,7 @@ where **Open PDF** opens any earlier print. A closed or expired quote still prin
 record of an agreement that existed. Only a deleted quote refuses.
 
 Each part line ends with one row per surcharge that applies to it, such as
-`EnergySur 4% (estimate):  $4.08`. The figure is today's rate after the customer's surcharge
+`EnergyFee 4% (estimate):  $5.00`. The figure is today's rate after the customer's surcharge
 settings, worked out as if that part were invoiced alone, the minimum included, so a flat fee shows
 under each part. It is an estimate: the invoice still charges the surcharge in effect when the
 invoice is made, once per invoice. A line with nothing to figure over shows the rate alone. In

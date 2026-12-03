@@ -64,7 +64,7 @@ function data(instruction = "Heat to the specified temperature."): TravelerData 
     lines: [{ qty: 10, partNumber: "DEMO-10", partName: "Demo Part", description: "Fixture", eachWeight: 2, lineWeight: 20 }],
     orderQty: 10,
     containers: [],
-    materialName: "Ductile Iron",
+    materialName: "4140 Steel",
     processId: "DEMO-PROCESS",
     processName: "Austemper",
     inspections: [],
@@ -73,7 +73,7 @@ function data(instruction = "Heat to the specified temperature."): TravelerData 
       position: 1,
       codeName: "Preheat",
       instruction,
-      values: [{ label: "Furnace Temp", value: "1100", unit: "F" }],
+      values: [{ label: "Furnace Temp", value: "1525", unit: "F" }],
     }],
     sheets: [{ loadNumber: 1, loadQty: 10, loadWeight: 20, barcodeDataUri: BARCODE }],
   };
@@ -256,36 +256,36 @@ function formSized(): TravelerData {
   return {
     ...base,
     lines: [
-      { qty: 2500, partNumber: "DEMO-100", partName: "Ring gear", description: "Machined", eachWeight: 13.5, lineWeight: 33750 },
-      { qty: 2000, partNumber: "DEMO-101", partName: "Ring gear, rear", description: "Machined", eachWeight: 13.5, lineWeight: 27000 },
+      { qty: 2600, partNumber: "DEMO-100", partName: "Ring gear", description: "Forged", eachWeight: 12.5, lineWeight: 32500 },
+      { qty: 1700, partNumber: "DEMO-101", partName: "Ring gear, rear", description: "Forged", eachWeight: 12.5, lineWeight: 21250 },
     ],
-    orderQty: 4500,
-    // The mockup's own figures: 8 drop pans at 367 lb are 2,936, 12 bins at 319 lb are 3,828, and
-    // with the 60,750 lb of parts on the two lines the gross is 67,514.
+    orderQty: 4300,
+    // The fixture's figures: 8 drop pans at 351 lb are 2,808, 12 bins at 307 lb are 3,684, and
+    // with the 53,750 lb of parts on the two lines the gross is 60,242.
     containers: [
-      { typeName: "Drop pan", count: 8, pieces: null, tareEach: 367 },
-      { typeName: "Bin", count: 12, pieces: null, tareEach: 319 },
+      { typeName: "Drop pan", count: 8, pieces: null, tareEach: 351 },
+      { typeName: "Bin", count: 12, pieces: null, tareEach: 307 },
     ],
     inspections: [
-      { code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "" },
+      { code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "" },
       { code: "Mag particle", scale: null, min: null, max: null, sampleQty: "100%", location: "" },
     ],
     steps: [
-      { position: 1, codeName: "Receiving inspection", instruction: "Receiving inspection completed when the shop order is issued.", values: [] },
-      { position: 2, codeName: "Racking", instruction: "Load parts lying flat\nX rows of X pieces\nXX layers per basket, XXX pieces per load\n\nJig tag: ________   Quantity: ________", values: [] },
-      { position: 3, codeName: "Pre-heat", instruction: "Pre-heat for 1 hour minimum.", values: [{ label: "Temperature", value: "1100", unit: "°F" }] },
+      { position: 1, codeName: "Receiving inspection", instruction: "Count the parts against the packing list on arrival.", values: [] },
+      { position: 2, codeName: "Racking", instruction: "Stand parts on end in the fixture\nX columns of X parts\nXX tiers per rack, XXX parts per charge\n\nRack no.: ________   Count: ________", values: [] },
+      { position: 3, codeName: "Pre-heat", instruction: "Preheat for 30 minutes.", values: [{ label: "Temperature", value: "1000", unit: "°F" }] },
       {
         position: 4, codeName: "Austemper",
-        instruction: "Water flow: 35 mL / 10 s\n\nTime in: ________   Quench in: ________   Quench out: ________",
+        instruction: "Agitator speed: 40 rpm\n\nTime in: ________   Bath in: ________   Bath out: ________",
         values: [
           { label: "Furnace temp", value: "1650", unit: "°F" }, { label: "Furnace time", value: "120", unit: "min" },
           { label: "Carbon potential", value: "0.85", unit: "%" }, { label: "Quench temp", value: "690", unit: "°F" },
           { label: "Quench time", value: "120", unit: "min" },
         ],
       },
-      { position: 5, codeName: "Hot wash", instruction: "Wash parts to remove residual salt.", values: [] },
-      { position: 6, codeName: "Final inspection", instruction: "Inspect parts per customer requirements.", values: [] },
-      { position: 7, codeName: "Pack", instruction: "Return parts to the containers they were received in.", values: [] },
+      { position: 5, codeName: "Hot wash", instruction: "Rinse parts in clean water until clear.", values: [] },
+      { position: 6, codeName: "Final inspection", instruction: "Check hardness and finish per the drawing.", values: [] },
+      { position: 7, codeName: "Pack", instruction: "Ship parts in the containers they came in.", values: [] },
     ],
   };
 }
@@ -374,7 +374,7 @@ describe("mandatory traveler handwriting columns", () => {
 
     expect(table.widths).toEqual([16, 62, "*", 34, 30, 46]);
     expect(JSON.stringify(table.body)).toContain("Heat to the specified temperature.");
-    expect(JSON.stringify(table.body)).toContain("Furnace Temp: 1100 F");
+    expect(JSON.stringify(table.body)).toContain("Furnace Temp: 1525 F");
   });
 });
 
@@ -532,11 +532,11 @@ describe("compact traveler proportions (spec §6)", () => {
     expect(pageCount(pdf)).toBe(1);
   });
 
-  it("carries the mockup's own tare totals and the order's net, tare and gross on the form-sized traveler", () => {
+  it("carries the fixture's tare totals and the order's net, tare and gross on the form-sized traveler", () => {
     // What the one-page case above measures: both container rows print a tare total over a tare
     // each, so each is a two-line row.
     const texts = textValues(buildTravelerDefinition(formSized()));
-    for (const figure of ["2,936 lb", "367 lb each", "3,828 lb", "319 lb each", "Net 60,750 lb", "Tare 6,764 lb", "Gross 67,514 lb"]) {
+    for (const figure of ["2,808 lb", "351 lb each", "3,684 lb", "307 lb each", "Net 53,750 lb", "Tare 6,492 lb", "Gross 60,242 lb"]) {
       expect(texts, figure).toContain(figure);
     }
   });
@@ -889,8 +889,8 @@ describe("compact traveler proportions (spec §6)", () => {
   it("prints parameter lines above the instruction text", () => {
     const table = tableWithWidths(buildTravelerDefinition(data("Hold until uniform.")), [16, 62, "*", 34, 30, 46]);
     const texts = textValues(table.body[1]);
-    expect(texts.indexOf("Furnace Temp: 1100 F")).toBeGreaterThanOrEqual(0);
-    expect(texts.indexOf("Furnace Temp: 1100 F")).toBeLessThan(texts.indexOf("Hold until uniform."));
+    expect(texts.indexOf("Furnace Temp: 1525 F")).toBeGreaterThanOrEqual(0);
+    expect(texts.indexOf("Furnace Temp: 1525 F")).toBeLessThan(texts.indexOf("Hold until uniform."));
   });
 
   it("prints an empty parameter as a handwriting blank (spec 2026-09-26 §6, slice 2)", () => {
@@ -1121,7 +1121,7 @@ describe("the customer PO in the header (#518)", () => {
   });
 
   it("adds 2.39 points at the Standard size when the customer name and the street each wrap, and none when the name alone does", async () => {
-    const name = "Consolidated Precision Castings and Forgings of North Alabama";
+    const name = "Consolidated Precision Castings and Forgings of Northern Example";
     const street = "Building 7, Dock 4, 12345 Industrial Parkway Southwest Extension";
     const added = async (d: TravelerData) => at2(await eqY(d, variant({ visible: false })) - await eqY(d));
     const both = await added(withPhone({ customerName: name, receivedFrom: [street, "Sample City, AL 35000"] }));
@@ -1221,7 +1221,7 @@ const SECOND_LAST = { left: 410, right: 488 };
 /** The owner's example order (the weights design §13.2) on this file's sheet. */
 function example(overrides: Partial<TravelerData> = {}): TravelerData {
   const lines = ORDER_1031.lines.map((l, i) => ({
-    qty: l.qty, partNumber: `DEMO-${200 + i}`, partName: "Ring gear", description: "Machined", eachWeight: l.eachWeight, lineWeight: l.weight,
+    qty: l.qty, partNumber: `DEMO-${200 + i}`, partName: "Ring gear", description: "Forged", eachWeight: l.eachWeight, lineWeight: l.weight,
   }));
   return {
     ...data(), orderNumber: ORDER_1031.number, lines, orderQty: 300, containers: ORDER_1031.containers.map((row) => ({ ...row })),
@@ -1297,7 +1297,7 @@ describe("the weights on a printed traveler (weights design §13.5)", () => {
   });
 
   it.each<[sheet: string, containers: TravelerData["containers"]]>([
-    ["one container row", [{ typeName: "Drop pan", count: 8, pieces: null, tareEach: 367 }]],
+    ["one container row", [{ typeName: "Drop pan", count: 8, pieces: null, tareEach: 351 }]],
     ["two container rows of one line each", [{ typeName: "Drop pan", count: 8, pieces: null, tareEach: null }, { typeName: "Bin", count: 12, pieces: null, tareEach: null }]],
   ])("fits the form-sized traveler with %s on one page", async (_sheet, containers) => {
     expect(pageCount(await renderSheetGroups(buildTravelerDefinitions({ ...formSized(), containers })))).toBe(1);

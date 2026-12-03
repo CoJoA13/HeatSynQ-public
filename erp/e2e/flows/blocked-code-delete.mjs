@@ -1,7 +1,7 @@
 // Flow 4: attempt to delete E2E-QNCH — the step code the fixture part's process steps still use —
 // from the admin Process step codes screen. Spec §3.2/§7: ANY live use blocks the delete, and the
 // refusal must name what's blocking it (CLAUDE.md "blocked deletes need discoverable blockers" —
-// the Visual Shop dead end this app is escaping), not just say no. Also checks the blocker export
+// the legacy system's dead end this app is escaping), not just say no. Also checks the blocker export
 // link actually serves a file.
 import assert from "node:assert/strict";
 import { answerModal, modalTitle } from "../lib/modal.mjs";

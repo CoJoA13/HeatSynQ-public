@@ -226,7 +226,7 @@ describe("field reorder", () => {
 describe("the reason a section's or a field's ↑/↓ is disabled (#408)", () => {
   type Gate = { disabled: boolean; title: string | undefined };
   const open: Gate = { disabled: false, title: undefined };
-  const blocked: Gate = { disabled: true, title: "Requires admin.edit" };
+  const blocked: Gate = { disabled: true, title: "Requires the Admin edit permission." };
   const PINNED = "This section is pinned in place";
   const section = (key: string, dir: -1 | 1, gate = open, pinnedReason = PINNED) =>
     sectionMoveGate(gate, traveler(), TRAVELER_CONTRACT, key, dir, pinnedReason);

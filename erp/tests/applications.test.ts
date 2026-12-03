@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { prisma, truncateAll } from "./helpers/db";
 import { runWithContext } from "@/server/context";
 import {
@@ -8,6 +10,7 @@ import {
 import { invoiceOpenBalance, paymentOnAccount, creditRemaining, type ApplicationLite } from "@/server/ar-balances";
 import { parseDateOnly } from "@/lib/business-days";
 import type { Payment, Terms } from "../prisma/generated/prisma/client";
+import { refusedTooBig } from "./helpers/zod-too-big";
 
 // Task 7 (P5B §4.1/§4.2): the single cash write path. `applyPayment` settles a payment across one
 // or more finalized invoices under ONE sorted claim (orders, then the invoice rows); each line
@@ -1228,6 +1231,25 @@ describe("applyPayment — WRITE_OFF line", () => {
     }))).rejects.toMatchObject({ status: 400, message: "a write-off needs a reason" });
   });
 
+  // Owner ruling 17 of the 2026-11-26 screen review, row T61. The apply grid refuses a write-off
+  // Reason past its limit by the row's document (payment-apply-payload), and that figure is the one
+  // this schema reads from src/lib/money-boxes.ts. Spelled out here, never read from the leaf. The
+  // schema measures the reason as sent, before the service trims it: the grid sends it trimmed, so
+  // the grid measures the trimmed text.
+  it("a WRITE_OFF reason is stored at 4,000 characters, and refused at 4,001 as sent (ruling 17, T61)", async () => {
+    const inv = await finalizedInvoice({ total: 1000 });
+    const payment = await makePayment(inv.customerId, 1000);
+    const writeOff = (reason: string) => asSystem(() => applyPayment({
+      paymentId: payment.id, lines: [{ invoiceId: inv.invoiceId, type: "WRITE_OFF", amount: 100, reason }],
+    }));
+    await refusedTooBig(() => writeOff("x".repeat(4001)), ["lines", 0, "reason"], 4000);
+    await refusedTooBig(() => writeOff(`${"x".repeat(4000)} `), ["lines", 0, "reason"], 4000);
+    expect(await prisma.application.count()).toBe(0);
+    await writeOff("x".repeat(4000));
+    const app = await prisma.application.findFirstOrThrow({ where: { invoiceId: inv.invoiceId, type: "WRITE_OFF" } });
+    expect(app.reason).toBe("x".repeat(4000));
+  });
+
   it("reduces the open balance and records the reason on the application and the audit entry", async () => {
     const inv = await finalizedInvoice({ total: 1000 });
     const payment = await makePayment(inv.customerId, 1000);
@@ -1351,9 +1373,19 @@ describe("applyCredit — both balances guarded", () => {
       creditInvoiceId: credit.invoiceId, invoiceId: inv.invoiceId, amount: 100,
     }))).rejects.toMatchObject({
       status: 400,
-      message: "only a finalized credit can be applied",
+      message: "Only a finalized credit can be applied.",
     });
     expect(await prisma.application.count()).toBe(0);
+  });
+
+  // R11c. The test above reaches the first of two places that refuse a draft credit, the unlocked
+  // stub pass. The second makes the same check again under the claim, and only a credit unlocked
+  // between the two reaches it: no test here races that. So both are held to one sentence from
+  // the source: each throws the one constant, and the words are written once.
+  it("refuses a DRAFT credit in one sentence, at the stub pass and again under the claim", () => {
+    const source = readFileSync(fileURLToPath(new URL("../src/server/applications.ts", import.meta.url)), "utf8");
+    expect(source.match(/throw new HttpError\(400, DRAFT_CREDIT_REFUSAL\);/g)).toHaveLength(2);
+    expect(source.match(/"[^"\n]*finalized credit can be applied[^"\n]*"/gi)).toEqual(['"Only a finalized credit can be applied."']);
   });
 
   it("refuses a plain INVOICE as the credit source", async () => {

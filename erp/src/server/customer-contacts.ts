@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { HttpError } from "./errors";
 import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
+import { CONTACT_EMAIL, CONTACT_NAME, CONTACT_PHONE } from "../lib/customer-boxes";
 
 export type ContactRow = {
   id: string; name: string; email: string; phone: string;
@@ -12,12 +13,15 @@ export type ContactRow = {
 
 // Blank is allowed — plenty of shop contacts are phone-only — but anything present must be a
 // real address, since Phases 4-5 email documents to these and a typo fails silently at send time.
-const email = z.union([z.literal(""), z.string().email().max(200)]).optional();
+// The rule itself (blank, or an address of at most 200 characters) is `CONTACT_EMAIL.field`,
+// src/lib/customer-boxes.ts: the Add contact row asks that same field before it sends (ruling 17,
+// T-89 and T-90), so the page refuses exactly what this schema refuses.
+const email = CONTACT_EMAIL.field.optional();
 
 const FIELDS = {
-  name: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(CONTACT_NAME.max),
   email,
-  phone: z.string().max(50).optional(),
+  phone: z.string().max(CONTACT_PHONE.max).optional(),
   getsShippers: z.boolean().optional(),
   getsInvoices: z.boolean().optional(),
   getsStatements: z.boolean().optional(),

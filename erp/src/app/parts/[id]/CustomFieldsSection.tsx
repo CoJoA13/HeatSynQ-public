@@ -14,12 +14,13 @@ import { newId } from "@/lib/client-id";
 import { UnsavedBadge } from "@/components/UnsavedBadge";
 import { DiscardButton } from "@/components/DiscardButton";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT } from "@/lib/ui-classes";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 export function CustomFieldsSection({
   partId, perms,
 }: {
   partId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
 }) {
   // This section's own message (owner ruling R1, P6 step 5c): its reads, saves and row actions
   // report here, through the shared PanelMessage, where they used to write the page banner. The
@@ -113,7 +114,7 @@ export function CustomFieldsSection({
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Custom fields</h2>
         {notice}
-        <p className="text-sm text-ink-500">{baseline ? "No custom fields defined." : "Checking access to custom fields…"}</p>
+        <p className="text-sm text-ink-500">{baseline ? "No custom fields defined." : "Loading…"}</p>
       </section>
     );
   }

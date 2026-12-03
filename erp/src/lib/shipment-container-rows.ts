@@ -17,10 +17,11 @@ import type { ContainerFields, ContainerRow } from "../app/shipping/ShipmentGrid
 import type { ShipperOrder } from "../app/shipping/[id]/ShipmentDetail";
 import { tareEachText } from "./container-tare-prefill";
 import { decimalRefusal } from "./decimal-entry";
-import { SHIPMENT_TARE_EACH } from "./shipment-boxes";
+import { SHIPMENT_CONTAINER_COUNT, SHIPMENT_TARE_EACH } from "./shipment-boxes";
+import { wholeNumberSentence } from "./whole-number-entry";
 
 /** A stored shipment container row as the grid's three fields. A stored figure is spelled as
- *  `tareEachText` spells it ("42.5", "310", "0", "" for none), and the grid compares its texts
+ *  `tareEachText` spells it ("42.5", "295", "0", "" for none), and the grid compares its texts
  *  exactly, so a box that holds that spelling reads as saved. */
 export function shipmentContainerFields(c: { orderContainerId: string | null; count: number; tareEach: number | null }): ContainerFields {
   return { orderContainerId: c.orderContainerId ?? "", count: String(c.count), tareEach: tareEachText(c.tareEach) };
@@ -66,7 +67,8 @@ export type ShipmentContainersBody = {
 
 /** The body of Save containers, or every refusal, one per line of `error`: rows in the order drawn,
  *  and within a row the number of containers (not typed on a kept row, so not checked there) before
- *  the tare each. A tare each is read through the one rule (`decimalRefusal`) and named by the row's
+ *  the tare each. The number of containers keeps this screen's own reading (`Number`) and its own
+ *  sentence, which states both of the column's bounds (ruling 17, T28). A tare each is read through the one rule (`decimalRefusal`) and named by the row's
  *  label and the box's (owner answer 1). A kept row sends its tare each alone, by the shipment row's
  *  own id, which is the row's key. */
 export function shipmentContainersPayload(rows: readonly ContainerRow[]):
@@ -78,8 +80,8 @@ export function shipmentContainersPayload(rows: readonly ContainerRow[]):
     const label = labels[i];
     const kept = isKeptContainer(row);
     const count = Number(row.count);
-    const countRefused = !kept && (!Number.isInteger(count) || count < 1);
-    if (countRefused) refusals.push(`${label}: containers must be a whole number of at least 1.`);
+    const countRefused = !kept && (!Number.isInteger(count) || count < SHIPMENT_CONTAINER_COUNT.min || count > SHIPMENT_CONTAINER_COUNT.max);
+    if (countRefused) refusals.push(wholeNumberSentence(SHIPMENT_CONTAINER_COUNT, label));
     const tareRefusal = decimalRefusal(`${label}, ${SHIPMENT_TARE_EACH.label}`, row.tareEach, SHIPMENT_TARE_EACH.box);
     if (tareRefusal !== null) refusals.push(tareRefusal);
     if (countRefused || tareRefusal !== null) continue;

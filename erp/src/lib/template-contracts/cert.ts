@@ -184,7 +184,7 @@ export const CERT_CONTRACT: TemplateContract = {
       defaultText: CERT_STATEMENT_TEXT_DEFAULT,
     },
   ],
-  // `num()` groups thousands; the header's Date / Entry Date print `paddedDate` ("08/03/2026").
+  // `num()` groups thousands; the header's Date / Entry Date print `paddedDate` ("08/07/2026").
   // No money ever prints on a cert, so the price knobs are off this document's surface; the
   // readings' own 1-to-4-decimal rendering is data precision, not a knob.
   formats: { thousandsSeparator: true, dateFormat: "MM/DD/YYYY" },

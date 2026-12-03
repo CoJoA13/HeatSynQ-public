@@ -103,7 +103,7 @@ export async function run(page, shot, ctx) {
   const shipmentOption = page.locator(`${PICKER} option[value="SHIPMENT:${shipment.id}"]`);
   await shipmentOption.waitFor({ state: "attached", timeout: 15000 });
   assert.equal(
-    (await shipmentOption.textContent())?.trim(), `By shipment — Shipper #${shipment.shipperNumber}`,
+    (await shipmentOption.textContent())?.trim(), `By shipment — Packing List ${shipment.shipperNumber}`,
     "the shipment target must be named by its packing-list number",
   );
   await page.locator(PICKER).selectOption(`SHIPMENT:${shipment.id}`);
@@ -112,13 +112,13 @@ export async function run(page, shot, ctx) {
   await raise(page, `/api/shippers/${shipment.id}/certs`, true);
   await page.getByRole("link", { name: "By shipment", exact: true }).waitFor({ state: "visible", timeout: 15000 });
   // The section's own subject column resolves the cert back to the shipment it certifies.
-  await page.getByText(`Shipper #${shipment.shipperNumber}`, { exact: true }).waitFor({ state: "visible", timeout: 10000 });
+  await page.getByText(`Packing List ${shipment.shipperNumber}`, { exact: true }).waitFor({ state: "visible", timeout: 10000 });
   await shot("shipment-scope-raised");
 
   // --- And its collision names the SHIPMENT, not merely "this order" — the two live certs on
   // this order are different scope instances, and the notice has to tell them apart. ---
   await raise(page, `/api/shippers/${shipment.id}/certs`, false);
-  await page.getByText(`A live certification already covers Shipper #${shipment.shipperNumber}.`)
+  await page.getByText(`A live certification already covers Packing List ${shipment.shipperNumber}.`)
     .waitFor({ state: "visible", timeout: 10000 });
   const shipmentCertHref = await page.getByRole("link", { name: "Open it", exact: true }).getAttribute("href");
   assert.notEqual(

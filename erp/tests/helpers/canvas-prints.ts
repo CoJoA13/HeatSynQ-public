@@ -62,23 +62,23 @@ function tagData(): ContainerTagData[] {
 /** tests/traveler-canvas.test.ts's traveler, with one step and one load. */
 async function travelerData(): Promise<TravelerData> {
   return {
-    orderNumber: 91246, poNumber: "", customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"], customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
+    orderNumber: 63508, poNumber: "", customerName: "Demo Castings Group",
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"], customerPhone: "",
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
     lines: [{
-      qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate",
-      description: "Machined", eachWeight: 13.5, lineWeight: 60750,
+      qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket",
+      description: "Forged", eachWeight: 12.5, lineWeight: 53750,
     }],
-    orderQty: 4500,
-    containers: [{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }],
-    materialName: "Ductile Iron", processId: "DEMO-PL-2001",
-    inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+    orderQty: 4300,
+    containers: [{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }],
+    materialName: "4140 Steel", processId: "DEMO-PL-2001",
+    inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
     revisionNumber: 1,
     steps: [{
-      position: 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.",
+      position: 1, codeName: "Austemper", instruction: "Preheat to 1000F.",
       values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }],
     }],
-    sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: pngDataUri(await barcodePng("91246")) }],
+    sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: pngDataUri(await barcodePng("63508")) }],
     processName: "Austemper",
   };
 }
@@ -87,20 +87,20 @@ async function travelerData(): Promise<TravelerData> {
 function ticketData(): TicketData {
   return {
     company: {
-      name: "Example Heat Treating - Alabama,", address: "1201 Front St", phone: "(256) 555-0100",
+      name: "Example Heat Treating - Midland,", address: "1201 Front St", phone: "(202) 555-0100",
       liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH.",
     },
     soldTo: {
-      code: "9054", attn: "Accounts payable", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201",
+      code: "5132", attn: "Accounts payable", name: "Demo Components Corporation", street: "300 Example Way",
+      city: "Exampleton", state: "ZZ", zip: "00122",
     },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: "92036-3", orderNumber: 92036, shipDate: "2026-07-29",
-    poNumber: "DEMO-PO-24115", packingListNo: 92826, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
-    lines: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: "58217-3", orderNumber: 58217, shipDate: "2026-07-23",
+    poNumber: "DEMO-PO-60418", packingListNo: 61744, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
+    lines: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
     containers: [{ typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 42.5 }],
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
-    shippedComplete: true, totalQty: 192,
+    shippedComplete: true, totalQty: 236,
   };
 }
 

@@ -103,12 +103,14 @@ const CLASSES: Record<string, Class> = {
   "app/quotes/[id]/QuoteDetail.tsx :: QUOTE_DETAILS_SECTION": "flag",
   "app/quotes/[id]/QuoteDetail.tsx :: QUOTE_LINES_SECTION": "flag",
   // No draft keeps these: the hub's blur-saved Lines, New order (its draft is the server's
-  // autosave, not the draft store), a New order line's typed serial range, and a pick list's
-  // waiting Terms discount pair.
+  // autosave, not the draft store), a New order line's typed serial range, a pick list's
+  // waiting Terms discount pair, and a self-saving text box that holds a text too long to save
+  // (ruling 17, PR 7a: one registration in the shared mark, under each box's own label).
   'app/orders/[id]/LinesSection.tsx :: "Lines"': "plain",
   'app/orders/new/page.tsx :: "New order"': "plain",
   "app/orders/new/OrderLineCard.tsx :: `Line ${index + 1} serial range`": "plain",
   "components/ReferenceTable.tsx :: labels.plural": "plain",
+  "components/HeldMark.tsx :: label": "plain",
 };
 
 function walk(dir: string): string[] {

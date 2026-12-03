@@ -87,8 +87,28 @@ Both are deliberate: a permission you hold but cannot find a link to is worse th
 all.
 
 **Inside a screen, controls are disabled rather than hidden**, and the tooltip names the exact
-permission you are missing — "Requires admin.edit", "Requires manage_users", "Requires
-change_prices". Hover before you ask.
+permission you are missing, in the words of the Roles page: *Requires the Admin edit permission.*, *Requires the
+"manage users" special action.*, *Requires the "change prices" special action.* Hover before you ask.
+
+## A text that is too long
+
+On these screens a text box that saves as you leave it has a length limit: the selected user's
+**Display name** and **Title**; a pick list row's first box (**Name**, **Account number** or **Code**), a GL account's
+**Description** and a row's **Text**; a step code's suggested parameter **Name**; the selected
+surcharge's **Name**; a part field's **Name**. A text past the limit is not sent. It stays in the
+box, marked **Not saved**, with the reason in red under the box (*"Title must be at most 200
+characters."*, or for a row *"Steel Basket: Name must be at most 100 characters."*) and a
+**Restore** button that puts the saved value back. Shorten the text and leave the box and it saves
+(in a one-line box **Enter** saves too). Until then it is unsaved work, and the app asks before you
+leave the page.
+
+Picking another user, another step code or another surcharge while a box of the one shown is
+marked Not saved asks first: *"Title has unsaved changes. Choose another user and discard them?"*
+**Cancel** stays where you are; **Discard** drops the text and goes on. Picking the one already
+shown asks nothing. On Pick lists a question of the same kind is asked before another list is
+chosen, before **Show inactive** is unticked over an inactive row that holds such a text, and before
+the **Active** box of a row that holds one is unticked while inactive rows are hidden. Deleting a
+row drops its text with it.
 
 ## Users
 
@@ -100,7 +120,8 @@ form under the table: username, display name, password and a role. Click a row t
 user**, where everything about that person is edited.
 
 **Display name** and **Title** save when you leave the box or press **Enter**, and a green **Saved**
-shows beside them. A blank Display name is refused. **Role** saves when you pick one, and **Active**
+shows beside them. Each takes at most 200 characters, and so does the display name typed on **Add
+user** (*"Display name must be at most 200 characters."*). A blank Display name is refused. **Role** saves when you pick one, and **Active**
 when you tick it. The Username cannot be changed.
 
 **Set password** opens a dialog: type the new password (minimum eight characters) and press **Set
@@ -117,7 +138,8 @@ signature — *No signature* means there is nothing to clear, so it offers no bu
 > longer sign in, but every audit entry they ever created still resolves to their name. Deleting the
 > row outright would leave years of history pointing at nobody, so the app does not offer it.
 
-A refused change shows at the top of the **Selected user** card, and a refused **Add** shows under
+A refused change shows at the top of the **Selected user** card (a **Title** that is too long is
+kept in its box instead: see above), and a refused **Add** shows under
 the Add user form, which keeps what you typed. Removing the last person who can manage users is
 refused: *"At least one active user must retain the ability to manage users."* A line at the top of the page means the list itself
 could not be read.
@@ -177,7 +199,8 @@ Each has a table with **Active** and an add row. Some carry extra columns — Te
 **An existing row can be changed in place.** Its name, and its text and number columns, are boxes:
 type in one, then leave the box or press **Enter**, and it is saved, with a green **Saved** beside it.
 A **Text** box takes **Enter** as a new line, so it saves when you leave it. If a value is refused, the
-box goes back to the stored value and the reason shows under that row. An emptied name box goes back
+box goes back to the stored value and the reason shows under that row; a text that is too long is
+kept in its box instead (see "A text that is too long"). An emptied name box goes back
 to the name. Renaming a row changes what screens and new paper show from then on; paper already
 printed does not change. The two columns that link to another list, an inspection code's **Default
 scale** and a payment type's **GL account**, are set when the row is added.
@@ -485,7 +508,7 @@ does not change the database installs without a notice.
 **Hold and Release hold.** During a month-end close or a big shipping day, a holder of *admin edit*
 can click **Hold** on the notice, or on the System screen. The notice then reads "Held by <name>
 since <time>" and the update waits, together with any newer one, until an administrator clicks
-**Release hold**. Without *admin edit* the button is shown greyed, with "Requires admin.edit".
+**Release hold**. Without *admin edit* the button is shown greyed, with *Requires the Admin edit permission.*
 
 **The System screen** shows the version that is running, the update waiting (with its notes, when
 the update agent has written them), when it installs or why it will not, and whether it is held.

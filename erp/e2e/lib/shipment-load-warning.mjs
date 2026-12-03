@@ -32,7 +32,7 @@ export async function assertShipmentLoadPreservesWarning(page, baseURL, shipment
     return;
   }
   const routeUrl = `${baseURL}/api/shippers/${shipmentId}`;
-  const refusal = page.getByText("Package count must be a whole number of at least 0.", { exact: true });
+  const refusal = page.getByText("Package count must be a whole number from 0 to 2,147,483,647.", { exact: true });
   for (const outcome of ["success", "failure"]) {
     await assertNeverVisible(page.getByText("Unsaved changes", { exact: true }),
       "the shipment warning probe must leave only a clean editor", 300);

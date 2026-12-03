@@ -75,7 +75,7 @@ const row: BoardRow = {
 describe("order board native controls (#224)", () => {
   it("renders the identifying order number as a link to its order", () => {
     const html = renderToStaticMarkup(
-      <BoardTable rows={[row]} loaded visibleDefs={[BOARD_COLUMNS[0]]}
+      <BoardTable rows={[row]} visibleDefs={[BOARD_COLUMNS[0]]}
                   sort={{ sort: "orderNumber", dir: "desc" }}
                   onToggleSort={noop} onOpenOrder={noop} />,
     );
@@ -86,7 +86,7 @@ describe("order board native controls (#224)", () => {
 
   it("uses buttons for sortable headings and exposes the current sort direction", () => {
     const html = renderToStaticMarkup(
-      <BoardTable rows={[]} loaded visibleDefs={[BOARD_COLUMNS[0], BOARD_COLUMNS[1], BOARD_COLUMNS[2]]}
+      <BoardTable rows={[]} visibleDefs={[BOARD_COLUMNS[0], BOARD_COLUMNS[1], BOARD_COLUMNS[2]]}
                   sort={{ sort: "customerCode", dir: "asc" }}
                   onToggleSort={noop} onOpenOrder={noop} />,
     );
@@ -102,12 +102,15 @@ describe("order board native controls (#224)", () => {
     expect(leadPart).not.toContain("<button");
 
     const descending = renderToStaticMarkup(
-      <BoardTable rows={[]} loaded visibleDefs={[BOARD_COLUMNS[1]]}
+      <BoardTable rows={[]} visibleDefs={[BOARD_COLUMNS[1]]}
                   sort={{ sort: "customerCode", dir: "desc" }}
                   onToggleSort={noop} onOpenOrder={noop} />,
     );
     expect(tableHeader(descending, "Customer")).toContain('aria-sort="descending"');
   });
+
+  // The board's empty and loading words are its page's (`FilteredList`, ruling 7), pinned in
+  // tests/filtered-list-states.test.tsx.
 
   it("labels every column visibility checkbox and gives reorder buttons distinct names", () => {
     const html = renderToStaticMarkup(
@@ -144,7 +147,7 @@ describe("order board native controls (#224)", () => {
 describe("order board: the weight column's words (the weights design §11.3, O12 to O14)", () => {
   it("heads the weight column Net weight (lb) on the default board", () => {
     const html = renderToStaticMarkup(
-      <BoardTable rows={[]} loaded visibleDefs={BOARD_COLUMNS}
+      <BoardTable rows={[]} visibleDefs={BOARD_COLUMNS}
                   sort={{ sort: "orderNumber", dir: "desc" }}
                   onToggleSort={noop} onOpenOrder={noop} />,
     );
@@ -167,7 +170,7 @@ describe("order board: the weight column's words (the weights design §11.3, O12
 describe("order board: the net weight heading's cell (the owner's ruling of 2026-10-15, #527)", () => {
   it("the cell carries lg:whitespace-nowrap and no bare whitespace-nowrap", () => {
     const html = renderToStaticMarkup(
-      <BoardTable rows={[]} loaded visibleDefs={BOARD_COLUMNS}
+      <BoardTable rows={[]} visibleDefs={BOARD_COLUMNS}
                   sort={{ sort: "orderNumber", dir: "desc" }}
                   onToggleSort={noop} onOpenOrder={noop} />,
     );

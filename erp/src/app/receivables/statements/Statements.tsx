@@ -19,9 +19,11 @@ import { ReceivablesNav } from "../ReceivablesNav";
 import { useStoredDocuments } from "@/lib/use-stored-documents";
 import { ListStatus } from "@/components/PageStatus";
 import { PageHeader } from "@/components/PageHeader";
+import { GateNotice } from "@/lib/report-ui";
 import { ActionMenu } from "@/components/ActionMenu";
 import { askConfirm } from "@/lib/modal";
 import { perDivisionConfirm, runConfirm } from "@/lib/statement-confirms";
+import { asOfRefusal, withoutAsOfRefusal } from "@/lib/statement-boxes";
 import { BUTTON_PRIMARY, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
@@ -95,7 +97,7 @@ function StatementDocumentsList({ customerId, viewGate, refresh }: {
   if (viewGate.allowed && !customerId) return <p className="text-sm text-ink-500">Pick a customer to see its statement history.</p>;
   if (status !== "rows") {
     return <ListStatus status={status} error={err} empty="Nothing printed yet."
-                       denied={viewGate.title ?? "You do not have permission to view statements."} />;
+                       gate={viewGate} />;
   }
   return (
     <table className="w-full text-sm">
@@ -151,18 +153,27 @@ export type FamilyLookup = "pending" | "known" | "unknown";
  * rather than reach for one. It takes the `preview` itself rather than a derived boolean so the
  * call site cannot get the derivation wrong; only its nullness is read.
  *
- * ORDER IS THE CONTRACT. Permission first, then a chosen customer, then the two async facts this
- * screen waits on, then the per-division grant, then the in-flight print.
+ * ORDER IS THE CONTRACT. Permission first, then a chosen customer, then a date in the As of box,
+ * then the two async facts this screen waits on, then the per-division grant, then the in-flight
+ * print.
  */
 export function printControlTitle(s: {
   viewAllowed: boolean; viewTitle: string | undefined;
-  customerId: string; familyLookup: FamilyLookup; loaded: boolean;
+  customerId: string; asOf: string; familyLookup: FamilyLookup; loaded: boolean;
   preview: StatementPreview | null; perDivisionMode: boolean;
   runAllowed: boolean; runTitle: string | undefined;
   printing: boolean;
 }): string | undefined {
   if (!s.viewAllowed) return s.viewTitle;
   if (s.customerId === "") return "Pick a customer first";
+  // The As of box blank (owner's words, 2026-11-27). Read from the box itself, never from the
+  // banner's sentence, and ahead of the two async facts: no read is sent for a blank date, so
+  // neither a lookup still out nor a preview that is "loading" or "could not be loaded" is what
+  // stands between the operator and a print. The preview read lands a blank date as settled with no
+  // preview (`loadPreview`), which the `preview === null` rung below would call a failed read; and
+  // in the one render between the box going blank and that landing, the previous date's preview is
+  // still held, which without this rung left Print open over a blank date.
+  if (asOfRefusal(s.asOf) !== null) return "Enter an As of date first";
   // Only while the lookup can still answer — see `FamilyLookup`. `"unknown"` falls through, and
   // the SERVER is the authority that makes that safe (see the note on `printSingle`'s call site).
   if (s.familyLookup === "pending") return "Checking whether this customer has divisions…";
@@ -182,6 +193,31 @@ export function printControlTitle(s: {
   if (s.perDivisionMode && !s.runAllowed) return s.runTitle;
   if (s.printing) return "Printing…";
   return undefined;
+}
+
+/**
+ * The one line the Preview pane shows in place of a statement, or null when it has none to show
+ * (a preview that landed, which the pane draws; or a read still out under a message of its own).
+ * `refusal` says the line is drawn red; otherwise it is the muted grey of the history pane's "Pick
+ * a customer to see its statement history."
+ *
+ * Hook-free and exported for the reason `printControlTitle` is: the decision is driven directly in
+ * tests/statements-screen.test.ts, there being no DOM to mount the pane in.
+ *
+ * The As of box blank comes first (owner's words, 2026-11-27), read from the box itself and never
+ * from the banner's sentence: no read is sent for a blank date, so nothing is loading and nothing
+ * failed, and the previous date's statement is not this one's. Then the two lines the pane always
+ * had, on their own conditions.
+ */
+export function previewPaneLine(s: {
+  asOf: string; loaded: boolean; preview: StatementPreview | null; error: string | null;
+}): { text: string; refusal: boolean } | null {
+  if (asOfRefusal(s.asOf) !== null) return { text: "Enter an As of date to see this customer's statement.", refusal: false };
+  if (!s.loaded && !s.error) return { text: "Loading…", refusal: false };
+  // Settled with nothing to show — the request for THESE inputs failed. Said here as well as in
+  // the banner above, so that this pane does not simply go blank.
+  if (s.loaded && !s.preview) return { text: "This customer's statement could not be loaded.", refusal: true };
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -267,14 +303,28 @@ function StatementsScreen() {
     // Ticket BEFORE the clear branch (§5.13 stale-gate): clearing the selection must also
     // invalidate an in-flight preview, or it lands afterwards and repaints the cleared pane.
     const t = latest.next();
-    if (!viewAllowed || !customerId) { setPreview(null); setLoaded(false); return; }
+    // With no customer no read is wanted, so no refusal of one stands: this read's own line gives up
+    // the As of sentence it may hold from a blank date under the customer just cleared, and nothing
+    // else (a read the server refused keeps its message, as it did). Without this the sentence stood
+    // over a refilled date until a customer was picked again.
+    if (!viewAllowed || !customerId) { setPreview(null); setLoaded(false); setError(withoutAsOfRefusal); return; }
+    // The As of box cleared (ruling 17, T63): no read is sent for a blank date. It lands exactly as
+    // the read the server refused did (the catch below): the sentence on this read's own line, no
+    // preview, settled. Print is closed by `printControlTitle`'s own reading of the blank box, and
+    // the pane says what to do through `previewPaneLine`; neither reads this landing. The
+    // ticket above has already set aside a read still in flight for the date the box held.
+    const blankDate = asOfRefusal(asOf);
+    if (blankDate !== null) { setError(blankDate); setPreview(null); setLoaded(true); return; }
     // The previous preview describes the PREVIOUS inputs, so it goes stale the moment any of them
     // change — clearing `loaded` here rather than leaving the old one on screen while a new request
     // is in flight. Without this the confirm dialog could say "the preview above shows this
     // customer's statement" over a preview built for a different customer, as-of date, or
     // finance-charge choice, and then print with the new ones (review round 8). The print button is
-    // gated on `loaded`, so it waits for the matching answer instead of guessing.
+    // gated on `loaded`, so it waits for the matching answer instead of guessing. The read also
+    // gives up the As of sentence its line may hold from the blank date just refilled, and nothing
+    // else: until it lands the line would say a date is required over a box that holds one.
     setLoaded(false);
+    setError(withoutAsOfRefusal);
     const query = `customerId=${encodeURIComponent(customerId)}&asOf=${encodeURIComponent(asOf)}` +
       `&combineFamily=${combineFamily}&assessFinanceCharges=${assessFinanceCharges}`;
     let data: StatementPreview;
@@ -313,6 +363,10 @@ function StatementsScreen() {
   const [docsRefresh, setDocsRefresh] = useState(0);
 
   async function printSingle() {
+    // A blank date sends nothing (ruling 17, T63). Print is closed while the preview for a blank
+    // date stands refused; this holds the request itself, whatever the button's state.
+    const blankDate = asOfRefusal(asOf);
+    if (blankDate !== null) { setPrintError(blankDate); return; }
     setPrinting(true);
     setPrintError(null);
     try {
@@ -353,6 +407,9 @@ function StatementsScreen() {
   const perDivisionMode = !combineFamily && familyMembers.length > 0;
 
   async function printPerDivision() {
+    // Before the question, which is worded from the date: a blank one asks and sends nothing (T63).
+    const blankDate = asOfRefusal(asOf);
+    if (blankDate !== null) { setPrintError(blankDate); return; }
     // The preview below shows the PARENT's statement only — `buildStatement` with combineFamily
     // false is a single customer by definition — while this archives one document per member.
     // Naming them and confirming is the disclosure that gap needs (review round 1): the operator
@@ -384,6 +441,11 @@ function StatementsScreen() {
   const [runResult, setRunResult] = useState<{ customerId: string; documentId: string }[] | null>(null);
 
   async function runForEveryone() {
+    // The run reads As of whatever customer is picked, so it can be asked for with the box blank and
+    // no preview on screen. It asks and sends nothing then (ruling 17, T63), and says so on its own
+    // line, where the server's refusal of the run showed.
+    const blankDate = asOfRefusal(asOf);
+    if (blankDate !== null) { setRunError(blankDate); return; }
     if (!(await askConfirm(runConfirm(asOf)))) return;
     setRunning(true);
     setRunError(null);
@@ -401,6 +463,15 @@ function StatementsScreen() {
     }
   }
 
+  // The As of box's own change. Given a date, the run's line and the prints' line each give up the
+  // As of sentence a click with the box blank left there, and nothing else: each line is otherwise
+  // written by its own action alone, and its sentence would stand over a filled box until the next
+  // run or print. The read's line is not written here; the preview read answers the new date itself.
+  function changeAsOf(next: string) {
+    setAsOf(next);
+    if (asOfRefusal(next) === null) { setRunError(withoutAsOfRefusal); setPrintError(withoutAsOfRefusal); }
+  }
+
   // §5.16, decided in `printControlTitle` above — a pure function so it can be driven directly in
   // this repo's node-only test environment (the `runControlState` precedent).
   //
@@ -416,19 +487,23 @@ function StatementsScreen() {
   // directly in the node-only test env. A preference, not a requirement — the React Compiler
   // constraint is on `viewAllowed`'s derivation above and is independent of this signature.
   const printTitle = printControlTitle({
-    viewAllowed, viewTitle: viewGate.title, customerId, familyLookup, loaded, preview,
+    viewAllowed, viewTitle: viewGate.title, customerId, asOf, familyLookup, loaded, preview,
     perDivisionMode, runAllowed: runGate.allowed, runTitle: runGate.title, printing,
   });
+  const paneLine = previewPaneLine({ asOf, loaded, preview, error });
   const runTitle = !runGate.allowed ? runGate.title : running ? "Running…" : undefined;
 
   // §5.16: a caller without receivables.view sees the page saying why, never a silently empty one.
+  // Three states, the reports' `GateNotice`: "Loading…" while the permission read is out and its
+  // error when it fails, where both used to read "Requires receivables.view".
   if (!viewGate.allowed) {
     return (
-      <div className="min-w-0 p-3 sm:p-6">
-        <ReceivablesNav />
-        <PageHeader title="Statements" subtitle="Choose the customer and date before printing." />
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view statements."}</p>
-      </div>
+      <GateNotice
+        header={<>
+          <ReceivablesNav />
+          <PageHeader title="Statements" subtitle="Choose the customer and date before printing." />
+        </>}
+        gate={viewGate} />
     );
   }
 
@@ -512,7 +587,7 @@ function StatementsScreen() {
           </label>
           <label className="block">
             As of
-            <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)}
+            <input type="date" value={asOf} onChange={(e) => changeAsOf(e.target.value)}
                    className={`${INPUT_COMPACT} mt-1 block`} />
           </label>
           <label className="flex items-center gap-1">
@@ -547,14 +622,11 @@ function StatementsScreen() {
               </>
             )}
           </h2>
-          {!loaded && !error && <p className="text-sm text-ink-500">Loading…</p>}
-          {/* Settled with nothing to show — the request for THESE inputs failed. Said here as well
-              as in the banner above, because the banner is a SHARED bucket (the customer-options
-              catch writes it too) and this pane must not simply go blank. */}
-          {loaded && !preview && (
-            <p className="text-sm text-red-700">This customer&apos;s statement could not be loaded.</p>
-          )}
-          {loaded && preview && (
+          {/* One line in place of a statement, decided in `previewPaneLine`: a blank As of box, a
+              read still out, or a read that failed (red). While it shows, no statement is drawn:
+              with the box blank the preview still held for a render is the previous date's. */}
+          {paneLine && <p className={paneLine.refusal ? "text-sm text-red-700" : "text-sm text-ink-500"}>{paneLine.text}</p>}
+          {paneLine === null && loaded && preview && (
             <>
               <div className="mb-3 overflow-x-auto">
                 <table className="w-full text-sm">

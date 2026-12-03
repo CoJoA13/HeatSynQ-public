@@ -17,8 +17,8 @@ or the name. Two views sit above the search box: **Active customers**, the usual
 applied.
 
 New customers are added on the bottom row of the table — a **Code** and a **Name** is all it takes;
-everything else is filled in on the record itself. **Add customer** at the top of the page takes
-you straight to that row. **Paste from spreadsheet** opens a panel that takes a block of customers
+everything else is filled in on the record itself. **Add** on that row creates the customer and opens
+its record, ready for the rest. **Add customer** at the top of the page takes you straight to that row. **Paste from spreadsheet** opens a panel that takes a block of customers
 at once (code, name, default PO and order notes).
 
 ## The customer record
@@ -149,6 +149,26 @@ Three free-text notes that surface at the three moments they matter: **At order 
 shipping**, **At invoicing**. Use them for the things a new person would not know — "always call
 before delivery", "PO must appear on the invoice".
 
+### A text that is too long
+
+The customer's text boxes save as you leave them, and each has a length limit: **Customer code**,
+**Customer name**, **Phone**, the three standing notes, **Default PO** and **Invoice folder**, and on
+a saved address or contact row its **Name**, **Street**, **City**, **State**, **Zip**, **Email** and
+**Phone**. A text past the limit is not sent. It stays in the box, marked **Not saved**, with the
+reason in red under the box (*"Phone must be at most 50 characters."*, or for a row *"Address 2:
+Street must be at most 200 characters."*) and a **Restore** button that puts the saved value back.
+Shorten the text and leave the box and it saves (in a one-line box **Enter** saves too). Until then
+it is unsaved work: its tab shows **Unsaved changes** and the app asks before you leave the page.
+While the Invoice folder box is marked Not saved, *"Folder found."* is not shown. A contact's Email
+that is not an email address is refused as before and goes back to the saved value, however long it
+is.
+
+A row that would leave the list while one of its boxes is marked Not saved is asked about first.
+That is an inactive row when you untick **Show inactive**, or a row whose **Active** box you untick
+while inactive rows are hidden: *"Address 2: Street has unsaved changes. Hide inactive addresses and
+discard them?"* **Cancel** leaves the list as it is; **Discard** drops the text and goes ahead.
+Deleting a row drops its text with it.
+
 ### Addresses
 
 Three uses — **Ship to**, **Bill to** and **Received from** — listed with **Use**, **Name**,
@@ -176,6 +196,9 @@ Which one gets used where:
 
 Only the name is required. **Email is optional** — plenty of shop contacts are phone-only — but if
 you type one it has to be a real address, because a typo fails silently when documents are sent.
+
+While **Show inactive** is unticked, an address or a contact whose **Active** box you untick leaves
+its list at once; tick **Show inactive** above the list to see it again.
 
 ### Receivables
 
@@ -209,13 +232,15 @@ the building is the decision.
 
 **At shipment it stops you.** Saving a shipment for a held customer is refused:
 
-> *"CASC · Cascade Spring Co is on credit hold — see /customers/… to lift it"*
+> *"CASC · Cascade Spring Co is on credit hold — see their record to lift it."*
+
+The words *see their record* are a link to the customer's page.
 
 Someone holding the **`override_credit_hold`** action can push it through, but only with a
 **reason** — the shipping screen makes that explicit: *"Saving this shipment records a credit-hold
 override. Reason (required, kept in the audit history — printed nowhere)."* A blank reason is
-refused. Without that action there is no reason box at all, just *"Saving a shipment for them
-requires the override_credit_hold action."*
+refused. Without that action there is no reason box at all, just *Saving a shipment for them
+requires the "override credit hold" special action.*
 
 The reason goes into the audit history and **never onto the paperwork** — the customer's BOL does
 not announce that their credit was overridden.

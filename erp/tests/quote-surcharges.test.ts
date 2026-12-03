@@ -4,7 +4,7 @@ import { quoteSurchargeEstimates, type QuoteEstimateOperation } from "../src/ser
 
 function sur(over: Partial<SurchargeInput> = {}): SurchargeInput {
   return {
-    surchargeId: "s1", name: "EnergySur", kind: "PERCENT", rate: 0.04, amount: null,
+    surchargeId: "s1", name: "EnergyFee", kind: "PERCENT", rate: 0.04, amount: null,
     minimumAmount: null, scope: "ALL", stepCodeIds: [], position: 0,
     glAccountId: null, glAccountName: "", ...over,
   };
@@ -16,7 +16,7 @@ function op(amount: number | null, over: Partial<QuoteEstimateOperation> = {}): 
 describe("quoteSurchargeEstimates", () => {
   it("figures a percent over every in-scope amount", () => {
     expect(quoteSurchargeEstimates([sur()], [op(100), op(50)]))
-      .toEqual([{ name: "EnergySur", rateText: "4%", amount: 6 }]);
+      .toEqual([{ name: "EnergyFee", rateText: "4%", amount: 6 }]);
   });
   it("floors each line at the minimum on its own", () => {
     expect(quoteSurchargeEstimates([sur({ minimumAmount: 25 })], [op(100)])[0].amount).toBe(25);
@@ -37,7 +37,7 @@ describe("quoteSurchargeEstimates", () => {
   });
   it("a percent estimate is not the minimum when an amount is incomplete", () => {
     expect(quoteSurchargeEstimates([sur({ rate: 0.04, minimumAmount: 25 })], [op(null)]))
-      .toEqual([{ name: "EnergySur", rateText: "4%", amount: null }]);
+      .toEqual([{ name: "EnergyFee", rateText: "4%", amount: null }]);
   });
   it("no partial figure", () => {
     expect(quoteSurchargeEstimates([sur()], [op(100), op(null)])[0].amount).toBeNull();

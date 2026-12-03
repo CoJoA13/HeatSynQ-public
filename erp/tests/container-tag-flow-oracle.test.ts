@@ -19,7 +19,7 @@ import { buildContainerTags, type ContainerTagData } from "@/server/pdf/containe
 const ORACLE = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "container-tag-flow-oracle.json");
 
 const tag = (over: Partial<ContainerTagData> = {}): ContainerTagData => ({
-  orderNumber: "92036",
+  orderNumber: "58217",
   customer: "Acme Heat Treat",
   poNumber: "PO-5531",
   parts: ["WIDGET-100 × 100", "GADGET-200 × 40"],

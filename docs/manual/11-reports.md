@@ -89,7 +89,8 @@ Filtered by **From** / **To** (the received date), customer and part. Grouping: 
 
 Detail columns are **Order**, **Customer**, **Part**, **Ordered**,
 **Net weight (lb)**, **Received** and **Days open**. When there is nothing outstanding it
-says *"No matching orders"*.
+says *"No orders in the backlog."*; with a filter set and nothing matching, *"No orders match these
+filters."* with a **Filters:** line under it naming each one.
 
 ![Backlog grouped by customer](img/interaction-reports-backlog-filtered.png)
 
@@ -106,7 +107,8 @@ Filtered by **Ship from** / **Ship to**, customer and part. Grouping adds *By sh
 set, which is the one to use when somebody asks what left the building on a particular date.
 
 Detail columns are **Packing list**, **Ship date**, **Customer**, **Part**, **Quantity**,
-**Net weight (lb)**. Empty range reads *"Nothing shipped in range"*.
+**Net weight (lb)**. With no filter set and nothing shipped it reads *"Nothing shipped yet."*; with
+a filter set, *"Nothing shipped matches these filters."* and the **Filters:** line.
 
 In *Detail* mode a reversed shipment's own line carries a **Reversal** badge beside its packing list
 number — the same badge the Shipping list uses — so the negative quantity and weight beside it read
@@ -194,7 +196,7 @@ check.
 
 ## The comparison scoreboard
 
-This one exists for a single purpose: running HeatSynQ alongside Visual Shop and checking that the
+This one exists for a single purpose: running HeatSynQ alongside the legacy system and checking that the
 two tell the same story.
 
 ![The comparison scoreboard](img/reports-scoreboard.png)
@@ -217,21 +219,21 @@ asks when two systems disagree. Above the table the window is restated — *"Win
 *"All dates (pick a window or a preset above)"* if you have set neither.
 
 > **The scoreboard counts by invoice date. Every other financial screen recognises on the finalize
-> date.** This is the one deliberate exception in the system, and it is here because Visual Shop
+> date.** This is the one deliberate exception in the system, and it is here because the legacy system
 > works by invoice date — a scoreboard that recognised revenue differently from the system it is
 > being compared against would be useless for the one job it has.
 >
 > So **the scoreboard's invoiced figure will not match the Sales report**, and neither is wrong.
 > They use different dates, different range edges, and the scoreboard's figures include tax while
-> Sales excludes it. Compare the scoreboard with Visual Shop; compare Sales with the month-end
+> Sales excludes it. Compare the scoreboard with the legacy system; compare Sales with the month-end
 > close.
 
 The three invoiced figures are **dollar totals including tax**. Credits appear negative
 and reduce the net total. Every row names its unit beside the value.
 
-> **The scoreboard always shows six rows.** If the figures fail to load it shows six zeros with a
-> red error banner above them, and a genuine week of no activity looks the same. If every figure is
-> zero, check for the banner before concluding it was a quiet week.
+> **The scoreboard always shows six rows.** Until its figures have loaded, and if they fail to
+> load, every value reads "—" (with a red error banner above the rows after a failure). Six zeros
+> are a result: a window with no activity.
 
 ---
 

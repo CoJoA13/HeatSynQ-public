@@ -19,6 +19,6 @@ describe("oneLineAddress", () => {
   });
 
   it("leaves an address with no line break as it is, double spaces included", () => {
-    expect(oneLineAddress("100 Example Way  Anniston  AL  36207")).toBe("100 Example Way  Anniston  AL  36207");
+    expect(oneLineAddress("100 Example Way  Exampleton  ZZ  00112")).toBe("100 Example Way  Exampleton  ZZ  00112");
   });
 });

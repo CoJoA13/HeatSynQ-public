@@ -33,7 +33,7 @@ vi.mock("../src/lib/use-unsaved-section", async importOriginal => ({
 afterEach(() => { seam.views = []; seam.index = 0; seam.unsaved = []; });
 
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
-const NO_EDIT: Gate = { allowed: false, disabled: true, title: "Requires shipping.edit" };
+const NO_EDIT: Gate = { allowed: false, disabled: true, title: "Requires the Shipping edit permission." };
 /** The server's sentence for printed paper on Packing List 5001. */
 const PAPER = "Shipment paper covering this order has already printed (Packing List 5001) — void the shipment instead of removing it.";
 
@@ -96,7 +96,7 @@ describe("the Remove order button (#472)", () => {
   it("keeps a closed page gate's own title", () => {
     const tag = button(removeOrderGate(NO_EDIT, PAPER, true, "101-1"));
     expect(isDisabled(tag)).toBe(true);
-    expect(titleOf(tag)).toBe("Requires shipping.edit");
+    expect(titleOf(tag)).toBe("Requires the Shipping edit permission.");
   });
 });
 
@@ -137,7 +137,7 @@ describe("the order panel's Remove order button (#472)", () => {
     seam.unsaved = [shipmentOrderScope("so-1")];
     const tag = panelButton(NO_EDIT, PAPER);
     expect(isDisabled(tag)).toBe(true);
-    expect(titleOf(tag)).toBe("Requires shipping.edit");
+    expect(titleOf(tag)).toBe("Requires the Shipping edit permission.");
   });
 
   // The button and its message share one block at the right of the heading row. The row wraps, and

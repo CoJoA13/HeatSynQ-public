@@ -12,20 +12,35 @@ import { yesNo } from "@/lib/format";
 import { STEP_CODE_TAB_LABEL, addSuggestionGate, glAccountText, stepCodeTabs } from "@/lib/step-code-tabs";
 import { STEP_FIELD_TYPES, type StepFieldType } from "@/lib/step-field-constants";
 import { gate } from "@/lib/permission-ui";
-import { addSuggestionRefusal } from "@/lib/suggestion-names";
+import { SUGGESTION_NAME, addStepCodeRefusal, addSuggestionRowLine, addSuggestionRowRefusal } from "@/lib/step-code-boxes";
 import { moveGate } from "@/lib/reorder";
 import { fieldLabelDraftKey, moveFieldById, relabelFieldById, removeFieldById } from "@/lib/step-field-ops";
 import { usePermissions } from "@/lib/use-permissions";
 import { useLatest, useMutationGate } from "@/lib/use-latest";
 import { BlockerPanel, type Blocker } from "@/components/BlockerPanel";
 import { HistoryPanel, invalidateHistory } from "@/components/HistoryPanel";
+import { PanelMessage } from "@/components/PanelMessage";
 import { SavedMark } from "@/components/SavedMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { enterBox, focusRecord, heldText, leaveBox, noteFocus, trimmedText, withoutSettledDraft, type BoxCommit, type SameText } from "@/lib/focus-record";
+import { isEnterCommit } from "@/lib/enter-commit";
+import {
+  CHOOSE_ANOTHER_CODE, STEP_CODES_HELD, heldSuggestionLabels, ofSurvivingSuggestions, stepCodeHeld, suggestionBoxLabel,
+  suggestionBoxName, suggestionNameKey, suggestionPlace,
+} from "@/lib/admin-holds";
+import { heldBoxAttributes, heldSentenceId, pruneHeldUnder, pruneHeldWhere, typeHeld } from "@/lib/held-boxes";
+import { beforeHeldCommit, commitHeldRecord, noteHeldFocus, restoreHeldRecord, type HeldRecordBox } from "@/lib/held-record";
+import { anyHeldUnder, heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { askDiscardNamed } from "@/lib/use-unsaved-section";
+import { HeldLine } from "@/components/HeldMark";
 import { BADGE_WARNING, BUTTON_NEUTRAL, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
 import { Combobox } from "@/components/Combobox";
 import { glAccountOptions } from "@/lib/menu-options";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow, focusPanelFirstBox, newRowKey } from "@/lib/focus-new-row";
+import { LoadedList } from "@/components/PageStatus";
 
 // A saved suggestion always carries its id (`listStepCodes`); only a field being added lacks one.
 type Field = { id: string; label: string; type: StepFieldType; unit: string | null; sort: number };
@@ -40,6 +55,10 @@ type Code = {
 };
 type Gl = { id: string; name: string; description?: string };
 type SavePayload = { body: object };
+/** No further tab holds unsaved work: one array for every render that badges none. */
+const NO_TABS: readonly string[] = [];
+/** The tab that draws the suggestions: badged while one's Name holds a text (`alsoUnsaved`). */
+const SELECTED_TAB: readonly string[] = ["selected"];
 
 // The page (the UX redesign PR 9, spec §4.3–§4.4; owner 2026-11-01 on #824): Codes, Selected code
 // and History over mounted panels (src/lib/step-code-tabs.ts). A row opens Selected code, and each
@@ -47,6 +66,10 @@ type SavePayload = { body: object };
 // save, queue and draft below is what the master-detail page had.
 export default function StepCodesPage() {
   const [codes, setCodes] = useState<Code[]>([]);
+  // Whether a read of the list has landed (ruling 7: Loading… until then, never a bare header).
+  const [codesLoaded, setCodesLoaded] = useState(false);
+  // A failed first read: the page's line says why, and the list says nothing (not `Loading…` for good).
+  const [codesFailed, setCodesFailed] = useState(false);
   const [gls, setGls] = useState<Gl[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState({ code: "", name: "", defaultInstruction: "" });
@@ -68,6 +91,20 @@ export default function StepCodesPage() {
     return Object.hasOwn(textDrafts, key) ? textDrafts[key] : serverValue;
   }
   const { permissions: perms, error: permsError } = usePermissions();
+  // The texts the selected code's suggested parameters' Name boxes hold over what is stored
+  // (ruling 17, PR 7c, T-146; src/lib/held-texts.ts): a Name that is too long is not sent and not
+  // dropped. It stays in its box, marked Not saved, in this overlay, keyed by the code and the
+  // suggestion's own id, and `codes`, `codesRef` and `textDrafts` never hold it, so no queued
+  // whole-array PUT can carry it. A suggestion's box is drawn only while its code is the one
+  // picked and lists it, so an entry never outlives that: picking another code asks first and
+  // drops the left code's entries once agreed (`openCode`), every landing of the list prunes by
+  // the suggestions that survive (`load`: a removed suggestion goes with the landing that stops
+  // listing it), and Delete step code prunes under the code when it lands (`removeCode`).
+  const holds = useHeldTexts();
+  // Whether this mount is still the page: the pick question's answer lands a tick later
+  // (`askDiscardNamed`), and `openCode` proves itself current before it acts.
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   // Gated per the permission each route actually enforces (part-fields.tsx / ReferenceTable.tsx
   // precedent — this page previously gated none of this): create hits POST requiring
@@ -104,15 +141,19 @@ export default function StepCodesPage() {
       ]);
       if (codesRefGate.accept(ticket)) codesRef.current = c;
       if (!latest.isCurrent(ticket)) return; // a slower, now-superseded load lost the state race
-      setCodes(c); setGls(g);
+      setCodes(c); setGls(g); setCodesLoaded(true); setCodesFailed(false);
+      // A suggestion the list no longer holds takes its held text with it (the hold): a prune by
+      // the rows that survive, never a reset, and never a question.
+      pruneHeldWhere(holds.store, ofSurvivingSuggestions(c));
     } catch (e) {
       // F7 (customers/page.tsx): a superseded load's rejection must not surface an error over
       // state a newer load has already refreshed — only a current load's failure reaches the
       // caller's own handling.
       if (!latest.isCurrent(ticket)) return;
+      setCodesFailed(true); // a current read failed: the list stops saying Loading…, whichever read it was
       throw e;
     }
-  }, [latest, codesRefGate]);
+  }, [latest, codesRefGate, holds.store]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
   // A stale blocker panel — and any in-progress Label typing — from a previously selected
@@ -131,9 +172,28 @@ export default function StepCodesPage() {
     openRequests.current += 1;
     setOpenTab({ id, key: String(openRequests.current) });
   }
-  function openCode(id: string) {
+  // Picking ANOTHER code stops drawing the selected one's suggestions, and so their Name boxes.
+  // While one of them holds a text the pick asks first (the owner's ruling 13 of 2026-11-27, in
+  // the words chosen on 2026-11-29), naming each held box by its place in the list as this render
+  // drew it. It is decided here, at the click, from the hold's own store and this render's
+  // `current`, never from the unsaved registry, which hears of a held box an effect later. Cancel
+  // changes nothing: no selection, no panel opened, no entry dropped. Agreed, the left code's
+  // entries are dropped at once and the pick goes on. With nothing held nothing is awaited, so the
+  // pick is made in the click, as before. The row already shown is not another: it opens its card
+  // again and keeps its texts.
+  // Answers whether the code was opened (an add's cursor follows only a pick that went on).
+  async function openCode(id: string): Promise<boolean> {
+    if (current !== null && id !== current.id) {
+      const labels = heldSuggestionLabels(holds.store.get(), current);
+      if (labels.length > 0) {
+        if (!(await askDiscardNamed({ labels, action: CHOOSE_ANOTHER_CODE }))) return false;
+        if (!mounted.current) return false;
+        pruneHeldUnder(holds.store, stepCodeHeld(current.id));
+      }
+    }
     setSelected(id);
     openPanel("selected-code");
+    return true;
   }
   const codeRef = useRef<HTMLInputElement>(null);
   const suggestionNameRef = useRef<HTMLInputElement>(null);
@@ -194,12 +254,22 @@ export default function StepCodesPage() {
   }
 
   async function add() {
+    // Code and Name are checked before a request (ruling 17, T-142 to T-145): a blank or too-long
+    // box used to come back as the schema's path. A box of spaces alone is blank (owner ruling 3
+    // of 2026-11-27): the server trims both, and stores the trimmed text. The first refused box is named on the page's
+    // line, where this row's refusals show, the row keeps what was typed and nothing is sent.
+    const refused = addStepCodeRefusal(draft);
+    if (refused) { setError(refused); return; }
     await addHold.run(async () => {
       try {
-        await api("/api/admin/step-codes", { method: "POST", body: JSON.stringify(draft) });
+        const created = await api<{ id: string }>("/api/admin/step-codes", { method: "POST", body: JSON.stringify(draft) });
         // #110: the first step code completes the banner's `stepCodes` readiness step (#124/!131 ordering: before load()).
         invalidateSetupBanner();
         setDraft({ code: "", name: "", defaultInstruction: "" }); setError(null); await load();
+        // Ruling 3 (the owner's answers of 2026-11-30): the new code opens in its Selected tab, the
+        // cursor in its first box, through the pick's own path, so a text held on the one shown asks
+        // first and Cancel stays there.
+        if (await openCode(created.id)) focusPanelFirstBox("selected");
       } catch (e) { setError((e as Error).message); }
     });
   }
@@ -208,7 +278,13 @@ export default function StepCodesPage() {
     if (!await askConfirm({ title: `Delete step code "${code.code} — ${code.name}"?`, body: "", confirm: "Delete step code", danger: true })) return;
     try {
       await api(`/api/admin/step-codes/${code.id}`, { method: "DELETE" });
-      setSelected(null); setError(null); setBlocked(null); await load();
+      // The code is gone, and its suggestions' held texts with it (the hold): dropped here, under
+      // the code's own prefix, with no question, because the read below can fail.
+      pruneHeldUnder(holds.store, stepCodeHeld(code.id));
+      // Deselected only while it is still the one picked, read as the selection stands when the
+      // DELETE lands: another code picked while the DELETE was out stays picked, with its card
+      // and any text its box holds (an entry must never outlive the box that marks it).
+      setSelected((now) => (now === code.id ? null : now)); setError(null); setBlocked(null); await load();
     } catch (e) {
       // A refusal is not a dead end (ReferenceTable.tsx / part-fields.tsx precedent): say what's
       // blocking, and make the list exportable. Only the delete guard's own 400 means a blocker
@@ -265,6 +341,16 @@ export default function StepCodesPage() {
     });
   }
 
+  // A suggestion added from the row under the list: once its save and the read after it land, the
+  // cursor goes to the new row's first box (ruling 3). The new row is the one id the code's list did
+  // not hold when the add was asked (`newRowKey`), since the save answers no id.
+  async function addSuggestion(codeId: string, field: NewField) {
+    const idsOf = () => codesRef.current.find((c) => c.id === codeId)?.fields.map((f) => f.id) ?? [];
+    const before = idsOf();
+    if (!(await enqueueFieldOp(codeId, (fields) => [...fields, field]))) return;
+    focusAddedRow(newRowKey(before, idsOf()));
+  }
+
   function removeField(codeId: string, fieldId: string) {
     void enqueueFieldOp(codeId, (fields) => removeFieldById(fields, fieldId));
   }
@@ -286,12 +372,19 @@ export default function StepCodesPage() {
     if (held === null) clearDraft(key);
     else setTextDrafts((d) => ({ ...d, [key]: held }));
   }
-  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText) {
+  // `before` is a suggestion's Name box's alone (`beforeLabel`): what a held box does before the
+  // record runs, answering what to do once it has (src/lib/held-record.ts). Standard instructions
+  // hands none.
+  function leaveSave(key: string, value: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
     const settled = (sent: string) => dropSettledDraft(key, sent);
+    const after = before?.(value);
     if (leaveBox(focus.current, key, value, commit, same, settled) === "unchanged") clearDraft(key);
+    after?.();
   }
-  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText) {
+  function enterSave(e: React.KeyboardEvent<HTMLInputElement>, key: string, commit: BoxCommit, same?: SameText, before?: (value: string) => () => void) {
+    const after = before && isEnterCommit(e) ? before(e.currentTarget.value) : undefined;
     enterBox(e, focus.current, key, e.currentTarget.value, commit, same, (sent) => dropSettledDraft(key, sent));
+    after?.();
   }
 
   function commitLabel(codeId: string, fieldId: string, value: string): false | Promise<string | false> {
@@ -305,6 +398,32 @@ export default function StepCodesPage() {
     }
     return enqueueFieldOp(codeId, (fields) => relabelFieldById(fields, fieldId, label))
       .then((ok) => { if (ok) savedMarks.mark(key, label); return ok ? label : false; });
+  }
+
+  // A saved suggestion's Name keeps a text that is too long (the hold: ruling 17, PR 7c, T-146).
+  // The box has no edit guard: it commits through the at-focus record above, and
+  // src/lib/held-record.ts holds the steps a held box takes beside it (its header is the
+  // reasoning). What is this page's:
+  //  - the text under a held box is `draftValue(key, f.label)`: the stored name, or, while a save
+  //    of the box is out, the text that save sent (`putBack` leaves it in the draft);
+  //  - the first refusal puts the box back through the page's own `putBack`, which drops its
+  //    draft, and from then on typing goes to the overlay (`typeHeld`);
+  //  - a held text that now fits becomes the box's draft again (`adopt`) and goes to
+  //    `commitLabel`, unedited, which trims it, refuses a blank in its own sentence and queues the
+  //    rest. A blank is never too long (the box is measured trimmed, as a rename is sent), so the
+  //    page's own check answers for it. The check has to be here, before the queue: a queued
+  //    transform has no way to refuse with a sentence.
+  const labelBox = (codeId: string, f: Field): HeldRecordBox => ({
+    store: holds.store, key: suggestionNameKey(codeId, f.id), record: focus.current, recordKey: fieldLabelDraftKey(codeId, f.id),
+    box: SUGGESTION_NAME, stored: draftValue(fieldLabelDraftKey(codeId, f.id), f.label),
+  });
+  const beforeLabel = (codeId: string, f: Field) => (value: string) => beforeHeldCommit(labelBox(codeId, f), value);
+  function commitHeldLabel(codeId: string, f: Field): BoxCommit {
+    return (value) => commitHeldRecord(labelBox(codeId, f), value, {
+      putBack: () => putBack(fieldLabelDraftKey(codeId, f.id)),
+      adopt: () => setTextDrafts((d) => ({ ...d, [fieldLabelDraftKey(codeId, f.id)]: value })),
+      save: () => commitLabel(codeId, f.id, value),
+    });
   }
 
   function commitDefaultInstruction(codeId: string, value: string): Promise<string | false> {
@@ -340,10 +459,15 @@ export default function StepCodesPage() {
       {(error ?? permsError) && (
         <p className={`${NOTICE.refusal} mb-3`}>{error ?? permsError}</p>
       )}
-      <RecordTabs label={STEP_CODE_TAB_LABEL} tabs={stepCodeTabs()} open={openTab} panels={{
+      {/* A held suggestion Name registers under a name that carries its place (`Suggested
+          parameter 2: Name`), which no tab leaf can list, so the page says which tab draws it,
+          from the hold's store at this render. */}
+      <RecordTabs label={STEP_CODE_TAB_LABEL} tabs={stepCodeTabs()} open={openTab}
+                  alsoUnsaved={anyHeldUnder(holds.held, STEP_CODES_HELD) ? SELECTED_TAB : NO_TABS} panels={{
         codes: (
           <>
             <div id="step-codes-list" className={`${CARD_FLUSH} mb-3 overflow-x-auto`}>
+              <LoadedList loaded={codesLoaded} failed={codesFailed} count={codes.length} empty="No process step codes yet." className="p-3">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
@@ -373,15 +497,18 @@ export default function StepCodesPage() {
                   ))}
                 </tbody>
               </table>
+              </LoadedList>
             </div>
             <div id="new-step-code" className={CARD}>
               <div className="flex gap-1">
                 <input ref={codeRef} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })}
                        disabled={canCreate.disabled} title={canCreate.title}
-                       placeholder="Code" className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
+                       placeholder="Code" onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                       className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
                 <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                        disabled={canCreate.disabled} title={canCreate.title}
-                       placeholder="Name" className={`${INPUT_COMPACT} min-w-0 flex-1 disabled:bg-surface-50`} />
+                       placeholder="Name" onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
+                       className={`${INPUT_COMPACT} min-w-0 flex-1 disabled:bg-surface-50`} />
                 <button onClick={add} disabled={canCreate.disabled || adding} title={canCreate.title}
                         className={BUTTON_PRIMARY_COMPACT}>
                   Add
@@ -438,20 +565,32 @@ export default function StepCodesPage() {
             </label>
 
             <h3 className="mb-2 font-medium">Suggested parameters</h3>
+            {/* Ruling 7: a code with none says so in place of a bare heading row. */}
+            {current.fields.length === 0 ? <p className="mb-2 text-sm text-ink-500">No suggested parameters yet.</p> : (
             <table className="mb-2 w-full text-sm">
               <thead><tr className="text-left"><th>Name</th><th>Type</th><th>Unit</th><th /></tr></thead>
               <tbody>
                 {current.fields.map((f, i) => (
-                  <tr key={f.id} className="border-t">
+                  <tr key={f.id} data-row-first={f.id} className="border-t">
                     <td className="py-1">
-                      <input value={draftValue(fieldLabelDraftKey(current.id, f.id), f.label)}
+                      {/* A Name that is too long stays in the box, held over its draft and its row
+                          (`commitHeldLabel`): while it is held the box shows the hold's text, typing
+                          writes the hold, and the line under the box is its sentence, Not saved and
+                          Restore, each named by the row's place in the list as drawn now. */}
+                      <input value={shownText(holds.held, suggestionNameKey(current.id, f.id), draftValue(fieldLabelDraftKey(current.id, f.id), f.label))}
                              disabled={canEdit.disabled} title={canEdit.title}
-                             onFocus={(e) => noteFocus(focus.current, fieldLabelDraftKey(current.id, f.id), e.target.value)}
-                             onChange={(e) => setTextDrafts((d) => ({ ...d, [fieldLabelDraftKey(current.id, f.id)]: e.target.value }))}
-                             onBlur={(e) => leaveSave(fieldLabelDraftKey(current.id, f.id), e.target.value, (value) => commitLabel(current.id, f.id, value), trimmedText)}
-                             onKeyDown={(e) => enterSave(e, fieldLabelDraftKey(current.id, f.id), (value) => commitLabel(current.id, f.id, value), trimmedText)}
+                             onFocus={(e) => noteHeldFocus(labelBox(current.id, f), e.target.value)}
+                             onChange={(e) => { if (!typeHeld(holds.store, suggestionNameKey(current.id, f.id), e.target.value)) setTextDrafts((d) => ({ ...d, [fieldLabelDraftKey(current.id, f.id)]: e.target.value })); }}
+                             onBlur={(e) => leaveSave(fieldLabelDraftKey(current.id, f.id), e.target.value, commitHeldLabel(current.id, f), trimmedText, beforeLabel(current.id, f))}
+                             onKeyDown={(e) => enterSave(e, fieldLabelDraftKey(current.id, f.id), commitHeldLabel(current.id, f), trimmedText, beforeLabel(current.id, f))}
+                             {...heldBoxAttributes(holds.held, suggestionNameKey(current.id, f.id))}
                              className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
-                      <SavedMark label="Name" show={savedMarks.shows(fieldLabelDraftKey(current.id, f.id), draftValue(fieldLabelDraftKey(current.id, f.id), f.label))} />
+                      <SavedMark label="Name" show={savedUnlessHeld(holds.held, suggestionNameKey(current.id, f.id),
+                        savedMarks.shows(fieldLabelDraftKey(current.id, f.id), draftValue(fieldLabelDraftKey(current.id, f.id), f.label)))} />
+                      <HeldLine id={heldSentenceId(suggestionNameKey(current.id, f.id))}
+                                label={suggestionBoxLabel(suggestionPlace(i))} boxName={suggestionBoxName(suggestionPlace(i))}
+                                sentence={heldSentence(holds.held, suggestionNameKey(current.id, f.id), SUGGESTION_NAME, suggestionPlace(i))}
+                                onRestore={() => restoreHeldRecord(labelBox(current.id, f))} />
                     </td>
                     <td>
                       <select value={f.type} disabled title={FIXED_TYPE_AND_UNIT}
@@ -490,10 +629,11 @@ export default function StepCodesPage() {
                 ))}
               </tbody>
             </table>
+            )}
             <div id="add-suggestion">
               <AddField disabled={canEdit.disabled} title={canEdit.title} nameRef={suggestionNameRef}
                         names={current.fields.map((f) => f.label)}
-                        onAdd={(f) => void enqueueFieldOp(current.id, (fields) => [...fields, f])} />
+                        onAdd={(f) => void addSuggestion(current.id, f)} />
             </div>
             <p className="mt-3 text-xs text-ink-500">
               Copied onto a new step of this code, in this order and with empty values. Editing a
@@ -540,27 +680,42 @@ function AddField({ onAdd, disabled, title, names, nameRef }: {
   const [type, setType] = useState<StepFieldType>("NUMBER");
   const [unit, setUnit] = useState("");
   return (
+    <>
     <div className="flex gap-1">
       <input ref={nameRef} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Parameter name"
              disabled={disabled} title={title}
+             onKeyDown={(e) => addRowEnter(e, disabled || addSuggestionRowRefusal(label, unit, names) !== undefined,
+               () => { if (addSuggestionRowRefusal(label, unit, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } })}
              className={`${INPUT_COMPACT} flex-1 disabled:bg-surface-50`} />
       <select value={type} onChange={(e) => setType(e.target.value as StepFieldType)}
-              disabled={disabled} title={title}
+              disabled={disabled} title={title} onKeyDown={(e) => addRowEnter(e, disabled || addSuggestionRowRefusal(label, unit, names) !== undefined,
+               () => { if (addSuggestionRowRefusal(label, unit, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } })}
               className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
         {STEP_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
       </select>
       <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit"
-             disabled={disabled} title={title}
+             disabled={disabled} title={title} onKeyDown={(e) => addRowEnter(e, disabled || addSuggestionRowRefusal(label, unit, names) !== undefined,
+               () => { if (addSuggestionRowRefusal(label, unit, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } })}
              className={`${INPUT_COMPACT} w-20 disabled:bg-surface-50`} />
       {/* §5.16 (#396, #406): a name that is empty, only whitespace, or one the code already has
-          disables the button, with the reason; the permission's reason wins. The name is added
-          trimmed, as a rename saves it. */}
-      <button disabled={disabled || addSuggestionRefusal(label, names) !== undefined}
-              title={disabled ? title : addSuggestionRefusal(label, names)}
+          disables the button, with the reason; the permission's reason wins. So does a name or a
+          unit past its limit (ruling 17, T-147 and T-148), which the server would refuse after the
+          row had been cleared. The name is added trimmed, as a rename saves it. */}
+      {/* Each box's Enter repeats this button's `disabled=` and `onClick=` word for word (ruling 3;
+          tests/add-row-enter-sweep.test.ts holds them equal): tests/admin-screens.test.tsx reads the
+          two expressions here as written. */}
+      <button disabled={disabled || addSuggestionRowRefusal(label, unit, names) !== undefined}
+              title={disabled ? title : addSuggestionRowRefusal(label, unit, names)}
               className={BUTTON_PRIMARY_COMPACT}
-              onClick={() => { if (addSuggestionRefusal(label, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } }}>
+              onClick={() => { if (addSuggestionRowRefusal(label, unit, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } }}>
         Add parameter suggestion
       </button>
     </div>
+    {/* The closed button's reason, as a line under the row too (owner ruling 2 of 2026-11-27): a
+        title needs a hover and a keyboard cannot reach a closed button. The same words, once the
+        row holds anything; a row at rest draws none (`addSuggestionRowLine`). The row's own line,
+        never the page's, which the list read and the other saves write. */}
+    <PanelMessage message={addSuggestionRowLine(label, unit, names)} />
+    </>
   );
 }

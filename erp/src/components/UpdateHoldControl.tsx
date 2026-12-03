@@ -6,6 +6,7 @@ import { PanelMessage } from "./PanelMessage";
 import { BUTTON_NEUTRAL } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
 import { invalidateUpdates, sendHold, type UpdateHoldState } from "@/lib/updates-client";
+import { denialSentence } from "@/lib/permission-words";
 
 export function useHoldAction() {
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function HoldControl({ hold, canHold, busy, message, onHold }: {
   const held = hold?.held === true;
   return (
     <>
-      <button type="button" disabled={busy || !canHold} title={canHold ? undefined : "Requires admin.edit"}
+      <button type="button" disabled={busy || !canHold} title={canHold ? undefined : denialSentence("admin.edit")}
               onClick={() => onHold(!held)} className={BUTTON_NEUTRAL}>
         {held ? "Release hold" : "Hold"}
       </button>

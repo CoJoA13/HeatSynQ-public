@@ -11,6 +11,13 @@ export const SHIPMENT_BOX = {
   packageCount: "shipment-package-count",
   freightAmount: "shipment-freight-amount",
   creditHoldReason: "shipment-credit-hold-reason",
+  // The six header texts the form refuses when they are too long (ruling 17, T31 to T37).
+  route: "shipment-route",
+  comments: "shipment-comments",
+  freightClass: "shipment-freight-class",
+  freightDescription: "shipment-freight-description",
+  proNumber: "shipment-pro-number",
+  scacCode: "shipment-scac",
 } as const;
 
 /** A line row's Ship now quantity or Ship now net weight box; `index` counts from 0. */
@@ -38,6 +45,6 @@ export function shipmentServerRefusalBox(message: string, orderIds: readonly str
     if (row[2] === "lines") return row[4] === "qty" || row[4] === "weight" ? shipmentLineBoxId(orderId, index, row[4]) : null;
     return row[4] === "count" || row[4] === "tareEach" ? shipmentContainerBoxId(orderId, index, row[4]) : null;
   }
-  const field = /^(shipDate|packageCount|freightAmount|creditHoldReason): /.exec(message);
-  return field ? SHIPMENT_BOX[field[1] as "shipDate" | "packageCount" | "freightAmount" | "creditHoldReason"] : null;
+  const field = /^(shipDate|packageCount|freightAmount|creditHoldReason|route|comments|freightClass|freightDescription|proNumber|scacCode): /.exec(message);
+  return field ? SHIPMENT_BOX[field[1] as Exclude<keyof typeof SHIPMENT_BOX, "customer" | "addOrder">] : null;
 }

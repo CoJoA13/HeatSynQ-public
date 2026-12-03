@@ -1,7 +1,7 @@
 "use client";
 // Comparison scoreboard screen (Phase 8A Task 7, spec §4.3). Consumes GET /api/reports/scoreboard
 // (`reportScoreboard`, src/server/reports/scoreboard.ts): the weekly parallel-run eyeball page —
-// three HeatSynQ figures for one {from,to} window, to compare against Visual Shop's own reports.
+// three HeatSynQ figures for one {from,to} window, to compare against the legacy system's own reports.
 // A numeric table — no charts (§3 dashboard-graphs non-goal) — with this-week / this-month preset
 // buttons (client-side window math) and an Excel export link that reuses the SAME query string as the
 // fetch, so the table and the file can never disagree. Styling and the loaded/error discipline mirror
@@ -11,7 +11,7 @@
 // INVOICE DATE (the VS eyeball, deliberately not the Sales report's finalizedAt).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/fetcher";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { MISSING, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
 import { useLatest } from "@/lib/use-latest";
@@ -40,7 +40,7 @@ const EMPTY: ScoreboardFigures = {
 };
 
 export function Scoreboard() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
 
   const [from, setFrom] = useState("");
@@ -95,16 +95,14 @@ export function Scoreboard() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Comparison scoreboard" subtitle="Basis: Per metric" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -113,13 +111,17 @@ export function Scoreboard() {
   // figures while a reload is behind the current window. See report-export-state.ts (Codex fixes 5 & 6).
   const { exportable, showingStale } = exportState(appliedQuery, query);
 
+  // Until a result is on screen (`exportable`, the leaf's "a successful load has produced a
+  // displayable result") each Value is the app's missing mark, never a zero: before the first read
+  // lands, and when it fails, six zeros read as a quiet week. A failed reload keeps the figures.
+  const shown = (value: string) => (exportable ? value : MISSING);
   const rows: { metric: string; basis: string; value: string; unit: string; strong?: boolean }[] = [
-    { metric: "Orders entered", basis: "by received date", value: formatNumber(figures.ordersEntered), unit: "orders" },
-    { metric: "Shipped — pieces", basis: "by ship date", value: formatNumber(figures.shipped.qty), unit: "pieces" },
-    { metric: "Shipped — net weight", basis: "by ship date", value: formatNumber(figures.shipped.weight, 2), unit: "lb" },
-    { metric: "Invoiced — invoice total", basis: "by invoice date, tax included", value: formatMoney(figures.invoiced.invoices), unit: "USD" },
-    { metric: "Invoiced — credit total", basis: "by invoice date, tax included", value: formatMoney(figures.invoiced.credits), unit: "USD" },
-    { metric: "Invoiced — net total", basis: "by invoice date, tax included", value: formatMoney(figures.invoiced.net), unit: "USD", strong: true },
+    { metric: "Orders entered", basis: "by received date", value: shown(formatNumber(figures.ordersEntered)), unit: "orders" },
+    { metric: "Shipped — pieces", basis: "by ship date", value: shown(formatNumber(figures.shipped.qty)), unit: "pieces" },
+    { metric: "Shipped — net weight", basis: "by ship date", value: shown(formatNumber(figures.shipped.weight, 2)), unit: "lb" },
+    { metric: "Invoiced — invoice total", basis: "by invoice date, tax included", value: shown(formatMoney(figures.invoiced.invoices)), unit: "USD" },
+    { metric: "Invoiced — credit total", basis: "by invoice date, tax included", value: shown(formatMoney(figures.invoiced.credits)), unit: "USD" },
+    { metric: "Invoiced — net total", basis: "by invoice date, tax included", value: shown(formatMoney(figures.invoiced.net)), unit: "USD", strong: true },
   ];
 
   return (

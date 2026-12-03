@@ -44,7 +44,7 @@ import {
   quoteBaselineFrom, quoteDraftFrom, quoteRecoveryAdapter,
   addQuoteLine, addQuotePrice, addQuoteBreak, removeQuoteLine, removeQuotePrice,
   runQuoteSave, runQuoteNative, runQuoteDelete,
-  type QuoteBinding, type QuoteBaseline, type QuoteRecoveryCatalogs,
+  type QuoteBinding, type QuoteBaseline, type QuoteDraft, type QuoteRecoveryCatalogs,
 } from "@/lib/quote-recovery";
 import { useUnsavedSection } from "@/lib/use-unsaved-section";
 import {
@@ -60,6 +60,11 @@ import { moveGate } from "@/lib/reorder";
 import { EACH_WEIGHT_LB } from "@/lib/weight-terms";
 import { oneShotHold } from "@/lib/single-flight";
 import { BREAK_PRICE, BREAK_THRESHOLD, MINIMUM_CHARGE, SETUP_CHARGE, UNIT_PRICE } from "@/lib/price-boxes";
+import {
+  QUOTE_BOX, QUOTE_TAB_ANCHOR, quoteBreakBoxId, quoteLineBoxId, quoteOperationBoxId, quoteTabForBox,
+} from "@/lib/quote-box-ids";
+import { focusWhenShown } from "@/lib/focus-when-shown";
+import { markRefused, refusedBox } from "@/lib/refused-boxes";
 import { ListStatus, PageStatus } from "@/components/PageStatus";
 import { useStoredDocuments } from "@/lib/use-stored-documents";
 import { UnsavedBadge } from "@/components/UnsavedBadge";
@@ -67,10 +72,14 @@ import { askConfirm, askReason } from "@/lib/modal";
 import { QUOTE_DETAILS_SECTION, QUOTE_LINES_SECTION, QUOTE_TAB_LABEL, quoteTabs } from "@/lib/quote-tabs";
 import {
   BUTTON_NEUTRAL, BUTTON_NEUTRAL_COMPACT, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE,
+  REFUSAL_BANNER,
 } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { labelledOptions, partOptions } from "@/lib/menu-options";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow, newRowKey } from "@/lib/focus-new-row";
+import { denialSentence } from "@/lib/permission-words";
 
 // Picker option slices (local mirrors, never src/server/** imports — CLAUDE.md).
 type ContactOption = { id: string; name: string; active: boolean };
@@ -106,7 +115,7 @@ function QuoteDocumentsList({ quoteId, viewGate, refresh }: {
   // sentence before then, and a read that lands clears an earlier failure.
   const { docs, error: err, status } = useStoredDocuments<StoredDoc>(`/api/quotes/${quoteId}/documents`, viewGate.allowed, refresh);
 
-  if (status !== "rows") return <ListStatus status={status} denied={viewGate.title} error={err} empty="Nothing printed yet." />;
+  if (status !== "rows") return <ListStatus status={status} gate={viewGate} error={err} empty="Nothing printed yet." />;
   return (
     <table className="w-full text-sm">
       <thead>
@@ -225,7 +234,7 @@ export function QuoteDetail({ id }: { id: string }) {
     const me = await api<{ id: string; permissions: string[] }>("/api/auth/me");
     const session = getBrowserDraftSession();
     if (session?.store.getSnapshot().owner?.userId !== me.id) throw new Error("Confirm your identity to access this quote.");
-    if (!me.permissions.includes("quotes.view")) throw new Error("Requires quotes.view");
+    if (!me.permissions.includes("quotes.view")) throw new Error(denialSentence("quotes.view"));
     return me.permissions;
   }, []);
   // The six catalogs in one wave, under permissions `checkIdentity` has already answered for.
@@ -358,11 +367,34 @@ export function QuoteDetail({ id }: { id: string }) {
 
   // ---- Save / discard ----
 
+  // A refused Save's boxes (owner ruling 7 of 2026-11-27; New shipment's R13 wiring): the banner
+  // and its sentences stay as they are, the cursor goes to the first box the banner's first
+  // sentence names and each named box carries `aria-invalid`, while `error` still shows that
+  // Save's sentence. A new object per refusal, so the same boxes are jumped to again. Only a
+  // refusal the page makes is routed (`prepareQuoteSave`'s `fieldIds`); a server refusal keeps the
+  // banner and jumps nowhere. Nothing here touches the draft: the form's text is the store's.
+  const [refused, setRefused] = useState<{ message: string; ids: readonly string[] } | null>(null);
+  // The tab the first refused box sits on, asked open through RecordTabs' `open`: the key changes
+  // per refusal, so the same tab is asked for again after the operator moved away. `open` only
+  // selects the tab; it writes no `tab` query.
+  const [refusedOpen, setRefusedOpen] = useState<{ id: string; key: string } | null>(null);
+  const refusalSeq = useRef(0);
+  useEffect(() => {
+    if (!refused || refused.ids.length === 0) return;
+    // The box's tab may still be opening, and a box in a hidden panel takes no focus (`focusWhenShown`).
+    return focusWhenShown(() => refusedBox(document, refused.ids[0]) as HTMLElement | null);
+  }, [refused]);
+  useEffect(() => (refused && refused.message === error ? markRefused(document, refused.ids) : undefined), [refused, error]);
+  function jumpToRefused(message: string, ids: readonly string[]) {
+    setRefused({ message, ids });
+    setRefusedOpen(ids.length > 0 ? { id: QUOTE_TAB_ANCHOR[quoteTabForBox(ids[0])], key: String(++refusalSeq.current) } : null);
+  }
+
   async function save() {
     if (!binding || !detail || !header || saving || editGate.disabled) return;
     const session = getBrowserDraftSession(); const ticket = session?.readAuthorizationTicket();
     if (!session || !ticket) return;
-    setSaving(true);
+    setSaving(true); setRefused(null);
     try {
       const result = await runQuoteSave({ binding, requestId: newId(),
         write: body => api<QuoteMutationData>(`/api/quotes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
@@ -375,7 +407,7 @@ export function QuoteDetail({ id }: { id: string }) {
         },
       });
       if (mounted.current && session.isReadAuthorized(ticket)) {
-        if (result.kind === "invalid") setError(result.error);
+        if (result.kind === "invalid") { setError(result.error); jumpToRefused(result.error, result.fieldIds); }
         if (result.kind === "failed") setError((result.error as Error).message);
       }
     } catch (error) {
@@ -540,7 +572,16 @@ export function QuoteDetail({ id }: { id: string }) {
   function patchLine(key: string, linePatch: Partial<LineForm>) {
     changeLines((cur) => cur.map((l) => (l.key === key ? { ...l, ...linePatch } : l)));
   }
-  function addLine() { binding?.change(addQuoteLine); }
+  // An add puts the cursor in the new row's first box (ruling 3, part B): the new row is the one key
+  // the draft did not hold before the add (`newRowKey`).
+  function addThenFocus(change: (d: QuoteDraft) => QuoteDraft, keysOf: (d: QuoteDraft) => string[]) {
+    if (!binding) return;
+    const keysNow = () => { const d = binding.getSnapshot().current?.data; return d ? keysOf(d) : []; };
+    const before = keysNow();
+    binding.change(change);
+    focusAddedRow(newRowKey(before, keysNow()));
+  }
+  function addLine() { addThenFocus(addQuoteLine, (d) => d.lines.map((l) => l.key)); }
   function removeLine(key: string) { binding?.change(d => removeQuoteLine(d, key)); }
   function moveLine(index: number, dir: -1 | 1) {
     changeLines((cur) => {
@@ -608,7 +649,10 @@ export function QuoteDetail({ id }: { id: string }) {
   // stay under Drafts (R24, owner's answer 2026-11-03; #704).
   useUnsavedSection(Object.keys(patch).length > 0, QUOTE_DETAILS_SECTION, undefined, { recoverable: true });
   useUnsavedSection(linesDirty || breakDraftStarted, QUOTE_LINES_SECTION, undefined, { recoverable: true });
-  function addBreak(lineKey: string, priceKey: string) { binding?.change(d => addQuoteBreak(d, lineKey, priceKey)); }
+  function addBreak(lineKey: string, priceKey: string) {
+    addThenFocus((d) => addQuoteBreak(d, lineKey, priceKey),
+      (d) => d.lines.flatMap((l) => l.prices.flatMap((p) => p.breaks.map((b) => b.key))));
+  }
   function removeBreak(lineKey: string, priceKey: string, breakKey: string) {
     changeLines((cur) => cur.map((l) => (l.key === lineKey
       ? {
@@ -692,7 +736,7 @@ export function QuoteDetail({ id }: { id: string }) {
           : editGate;
 
     return (
-      <div key={line.key} className="rounded border p-3">
+      <div key={line.key} data-row-first={line.key} className="rounded border p-3">
         <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
           <div className="text-sm">
             <span className="font-medium">Line {index + 1}</span>
@@ -770,13 +814,13 @@ export function QuoteDetail({ id }: { id: string }) {
           <div className="mb-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
             <label className="block">
               Part number (free text)
-              <input value={line.partNumberText} readOnly={!editGate.allowed} title={editGate.title}
+              <input id={quoteLineBoxId(line.key, "partNumber")} value={line.partNumberText} readOnly={!editGate.allowed} title={editGate.title}
                      onChange={(e) => patchLine(line.key, { partNumberText: e.target.value })}
                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
             </label>
             <label className="block">
               Name
-              <input value={line.partNameText} readOnly={!editGate.allowed} title={editGate.title}
+              <input id={quoteLineBoxId(line.key, "name")} value={line.partNameText} readOnly={!editGate.allowed} title={editGate.title}
                      onChange={(e) => patchLine(line.key, { partNameText: e.target.value })}
                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
             </label>
@@ -797,13 +841,13 @@ export function QuoteDetail({ id }: { id: string }) {
             </label>
             <label className="block">
               {EACH_WEIGHT_LB}
-              <input value={line.eachWeight} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+              <input id={quoteLineBoxId(line.key, "eachWeight")} value={line.eachWeight} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                      onChange={(e) => patchLine(line.key, { eachWeight: e.target.value })}
                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
             </label>
             <label className="col-span-2 block">
               Description
-              <input value={line.partDescriptionText} readOnly={!editGate.allowed} title={editGate.title}
+              <input id={quoteLineBoxId(line.key, "description")} value={line.partDescriptionText} readOnly={!editGate.allowed} title={editGate.title}
                      onChange={(e) => patchLine(line.key, { partDescriptionText: e.target.value })}
                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
             </label>
@@ -844,7 +888,7 @@ export function QuoteDetail({ id }: { id: string }) {
         <div className="mb-3 flex flex-wrap items-end gap-3 text-sm">
           <label className="block">
             Quoted qty (&quot;based on N pcs&quot;)
-            <input value={line.quotedQty} inputMode="numeric"
+            <input id={quoteLineBoxId(line.key, "quotedQty")} value={line.quotedQty} inputMode="numeric"
                    readOnly={!editGate.allowed || line.quotedUnlimited}
                    title={editGate.disabled ? editGate.title : line.quotedUnlimited ? "Untick Unlimited to quote a quantity" : undefined}
                    onChange={(e) => patchLine(line.key, { quotedQty: e.target.value })}
@@ -902,19 +946,19 @@ export function QuoteDetail({ id }: { id: string }) {
                 <div className="mb-2 grid grid-cols-2 gap-3 md:grid-cols-5">
                   <label className="block text-sm">
                     {SETUP_CHARGE.label}
-                    <input value={price.setupCharge} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+                    <input id={quoteOperationBoxId(price.key, "setupCharge")} value={price.setupCharge} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                            onChange={(e) => patchPrice(line.key, price.key, { setupCharge: e.target.value })}
                            className={`${INPUT_COMPACT} mt-1 w-full text-right read-only:bg-surface-50`} />
                   </label>
                   <label className="block text-sm">
                     {UNIT_PRICE.label}
-                    <input value={price.unitPrice} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+                    <input id={quoteOperationBoxId(price.key, "unitPrice")} value={price.unitPrice} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                            onChange={(e) => patchPrice(line.key, price.key, { unitPrice: e.target.value })}
                            className={`${INPUT_COMPACT} mt-1 w-full text-right read-only:bg-surface-50`} />
                   </label>
                   <label className="block text-sm">
                     {MINIMUM_CHARGE.label}
-                    <input value={price.minimumCharge} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+                    <input id={quoteOperationBoxId(price.key, "minimumCharge")} value={price.minimumCharge} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                            onChange={(e) => patchPrice(line.key, price.key, { minimumCharge: e.target.value })}
                            className={`${INPUT_COMPACT} mt-1 w-full text-right read-only:bg-surface-50`} />
                   </label>
@@ -928,7 +972,7 @@ export function QuoteDetail({ id }: { id: string }) {
                   </label>
                   <label className="block text-sm">
                     Quote notes (print)
-                    <input value={price.notes} readOnly={!editGate.allowed} title={editGate.title}
+                    <input id={quoteOperationBoxId(price.key, "notes")} value={price.notes} readOnly={!editGate.allowed} title={editGate.title}
                            onChange={(e) => patchPrice(line.key, price.key, { notes: e.target.value })}
                            className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
                   </label>
@@ -942,14 +986,14 @@ export function QuoteDetail({ id }: { id: string }) {
                     </thead>
                     <tbody>
                       {price.breaks.map((b) => (
-                        <tr key={b.key} className="border-t">
+                        <tr key={b.key} data-row-first={b.key} className="border-t">
                           <td className="py-1">
-                            <input value={b.threshold} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+                            <input id={quoteBreakBoxId(b.key, "threshold")} value={b.threshold} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                                    onChange={(e) => patchBreak(line.key, price.key, b.key, "threshold", e.target.value)}
                                    className={`${INPUT_COMPACT} w-24 text-right read-only:bg-surface-50`} />
                           </td>
                           <td>
-                            <input value={b.price} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
+                            <input id={quoteBreakBoxId(b.key, "price")} value={b.price} inputMode="decimal" readOnly={!editGate.allowed} title={editGate.title}
                                    onChange={(e) => patchBreak(line.key, price.key, b.key, "price", e.target.value)}
                                    className={`${INPUT_COMPACT} w-24 text-right read-only:bg-surface-50`} />
                           </td>
@@ -969,10 +1013,12 @@ export function QuoteDetail({ id }: { id: string }) {
                   <input value={draftFor(price.key).threshold} placeholder={BREAK_THRESHOLD.label} inputMode="decimal"
                          disabled={editGate.disabled} title={editGate.title}
                          onChange={(e) => binding?.change(d => ({ ...d, breakDrafts: patchBreakDraft(d.breakDrafts, price.key, "threshold", e.target.value) }))}
+                         onKeyDown={(e) => addRowEnter(e, editGate.disabled || !draftFor(price.key).threshold || !draftFor(price.key).price, () => addBreak(line.key, price.key))}
                          className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
                   <input value={draftFor(price.key).price} placeholder={BREAK_PRICE.label} inputMode="decimal"
                          disabled={editGate.disabled} title={editGate.title}
                          onChange={(e) => binding?.change(d => ({ ...d, breakDrafts: patchBreakDraft(d.breakDrafts, price.key, "price", e.target.value) }))}
+                         onKeyDown={(e) => addRowEnter(e, editGate.disabled || !draftFor(price.key).threshold || !draftFor(price.key).price, () => addBreak(line.key, price.key))}
                          className={`${INPUT_COMPACT} w-24 disabled:bg-surface-50`} />
                   <button type="button" onClick={() => addBreak(line.key, price.key)}
                           disabled={editGate.disabled || !draftFor(price.key).threshold || !draftFor(price.key).price}
@@ -1054,8 +1100,12 @@ export function QuoteDetail({ id }: { id: string }) {
         </div>} />
 
       {notice}
+      {/* The page-top banner holds Save's refusals, and a refused Save scrolls its first refused box
+          to the centre of the window (ruling 7 of 2026-11-27), so the banner stays in view as New
+          shipment's does (owner, 2026-11-28): it sticks to the top of the window and a long list
+          scrolls inside it (`REFUSAL_BANNER`). Shown only while there is a sentence to show. */}
       {(error ?? permsError) && (
-        <p className={`${NOTICE.refusal} mb-3 whitespace-pre-line`}>{error ?? permsError}</p>
+        <p className={REFUSAL_BANNER}>{error ?? permsError}</p>
       )}
       {printError && <p className={`${NOTICE.refusal} mb-3`}>{printError}</p>}
       {optionsError && (
@@ -1113,7 +1163,7 @@ export function QuoteDetail({ id }: { id: string }) {
       <div className="min-w-0 flex-1">
       {/* Three tabs over the mounted sections (spec §4.4; `src/lib/quote-tabs.ts`): the form is one
           single-save draft across them, so a tab switch is never a departure. */}
-      <RecordTabs label={QUOTE_TAB_LABEL} tabs={quoteTabs()} panels={{
+      <RecordTabs label={QUOTE_TAB_LABEL} tabs={quoteTabs()} open={refusedOpen} panels={{
         parts: (
           /* ---- Lines ---- */
           <section id="lines" tabIndex={-1} className={`${CARD} mb-6`}>
@@ -1174,19 +1224,19 @@ export function QuoteDetail({ id }: { id: string }) {
           </label>
           <label className="block">
             Quote date
-            <input type="date" value={header.quoteDate} disabled={editGate.disabled} title={editGate.title}
+            <input id={QUOTE_BOX.quoteDate} type="date" value={header.quoteDate} disabled={editGate.disabled} title={editGate.title}
                    onChange={(e) => patchHeader({ quoteDate: e.target.value })}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           <label className="block">
             Effective
-            <input type="date" value={header.effectiveDate} disabled={editGate.disabled} title={editGate.title}
+            <input id={QUOTE_BOX.effectiveDate} type="date" value={header.effectiveDate} disabled={editGate.disabled} title={editGate.title}
                    onChange={(e) => patchHeader({ effectiveDate: e.target.value })}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           <label className="block">
             Expires
-            <input type="date" value={header.expiryDate} disabled={editGate.disabled} title={editGate.title}
+            <input id={QUOTE_BOX.expiryDate} type="date" value={header.expiryDate} disabled={editGate.disabled} title={editGate.title}
                    onChange={(e) => patchHeader({ expiryDate: e.target.value })}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
@@ -1198,7 +1248,7 @@ export function QuoteDetail({ id }: { id: string }) {
           </label>
           <label className="block">
             RFQ number (prints)
-            <input value={header.rfqNumber} readOnly={!editGate.allowed} title={editGate.title}
+            <input id={QUOTE_BOX.rfqNumber} value={header.rfqNumber} readOnly={!editGate.allowed} title={editGate.title}
                    onChange={(e) => patchHeader({ rfqNumber: e.target.value })}
                    className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
           </label>
@@ -1221,13 +1271,13 @@ export function QuoteDetail({ id }: { id: string }) {
           </label>
           <label className="block md:col-span-2">
             Notes (print on the quote)
-            <textarea value={header.notes} rows={3} readOnly={!editGate.allowed} title={editGate.title}
+            <textarea id={QUOTE_BOX.notes} value={header.notes} rows={3} readOnly={!editGate.allowed} title={editGate.title}
                       onChange={(e) => patchHeader({ notes: e.target.value })}
                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
           </label>
           <label className="block">
             Internal notes (never print)
-            <textarea value={header.internalNotes} rows={3} readOnly={!editGate.allowed} title={editGate.title}
+            <textarea id={QUOTE_BOX.internalNotes} value={header.internalNotes} rows={3} readOnly={!editGate.allowed} title={editGate.title}
                       onChange={(e) => patchHeader({ internalNotes: e.target.value })}
                       className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
           </label>

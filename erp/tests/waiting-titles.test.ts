@@ -19,7 +19,7 @@ import {
 import { literalTexts } from "./helpers/ts-parse";
 
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
-const DENIED: Gate = { allowed: false, disabled: true, title: "Requires orders.edit" };
+const DENIED: Gate = { allowed: false, disabled: true, title: "Requires the Orders edit permission." };
 
 describe("the words", () => {
   it("a clean Save says there is nothing to save, in the sentence three Save buttons already use", () => {
@@ -59,7 +59,7 @@ describe("saveButtonTitle: the gate first, then none while a save is in flight, 
     ["clean and saving", false, false, true],
     ["dirty and saving", true, false, true],
   ])("a closed gate keeps its own title, %s", (_state, dirty, alsoUnsaved, saving) => {
-    expect(saveButtonTitle({ gate: DENIED, dirty, alsoUnsaved, saving })).toBe("Requires orders.edit");
+    expect(saveButtonTitle({ gate: DENIED, dirty, alsoUnsaved, saving })).toBe("Requires the Orders edit permission.");
   });
 
   it("an open gate over a dirty grid gives no title: the button is enabled", () => {
@@ -92,7 +92,7 @@ describe("saveButtonTitle: the gate first, then none while a save is in flight, 
 
 describe("waitingTitle: the gate first, then what the control waits for", () => {
   it.each([true, false])("a closed gate keeps its own title, waiting: %s", (waiting) => {
-    expect(waitingTitle(DENIED, waiting, ENTER_ORDER_NUMBER_FIRST)).toBe("Requires orders.edit");
+    expect(waitingTitle(DENIED, waiting, ENTER_ORDER_NUMBER_FIRST)).toBe("Requires the Orders edit permission.");
   });
 
   it("an open gate that is waiting gives the sentence it is handed", () => {
@@ -122,7 +122,7 @@ describe("pickerAddTitle: a picker's Add, on both shipment pages", () => {
 
   it.each(NOUNS)("%s: a closed gate keeps its own title, whatever the picker offers", (noun) => {
     for (const [count, pick] of [[0, ""], [2, ""], [2, "ol-1"]] as const) {
-      expect(pickerAddTitle(DENIED, count, pick, noun), `${count} ${pick}`).toBe("Requires orders.edit");
+      expect(pickerAddTitle(DENIED, count, pick, noun), `${count} ${pick}`).toBe("Requires the Orders edit permission.");
     }
   });
 });
@@ -142,7 +142,7 @@ describe("addOrderButtonTitle: the Add order button, on both shipment pages", ()
 
   it("a closed gate keeps its own title, whatever the list offers", () => {
     for (const [listOffers, choice] of [[true, ""], [false, ""], [true, "order-2"]] as const) {
-      expect(addOrderButtonTitle({ gate: DENIED, listOffers, choice }), `${listOffers} ${choice}`).toBe("Requires orders.edit");
+      expect(addOrderButtonTitle({ gate: DENIED, listOffers, choice }), `${listOffers} ${choice}`).toBe("Requires the Orders edit permission.");
     }
   });
 

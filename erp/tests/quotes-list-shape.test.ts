@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { LINE_PART_NUMBER } from "../src/lib/quote-boxes";
+import { textRefusal } from "../src/lib/text-entry";
 import { jsxTags, jsxTexts, mentions } from "./helpers/jsx-source";
+import { callback } from "./helpers/lift-callback";
 
 // How the quotes list is shaped since PR 3 of the UX redesign (spec §4.5; owner rulings of
 // 2026-10-31 on #818): a PageHeader, the New quote card, three ListTabs presets over ONE register
@@ -54,11 +57,16 @@ describe("the quotes list's shape (PR 3)", () => {
   it("edits the follow-up date in place on every row and reads the list again after the PATCH", () => {
     const dates = named("input").filter((t) => t.attr("type") === "date" && (t.attr("aria-label") ?? "").includes("follow-up date"));
     expect(dates.length).toBe(1);
-    expect(dates[0].attr("onChange")).toContain("bumpFollowUp");
+    // Typing writes the row's draft; the save is the box's commit, on blur and on Enter (the owner's
+    // answer of 2026-11-29; tests/quotes-follow-up-date.test.ts drives it).
+    expect(dates[0].attr("onChange")).toBe("(e) => typeFollowUp(r.id, e.target.value)");
+    expect(dates[0].attr("onBlur")).toBe("(e) => leaveFollowUp(e, r)");
+    expect(dates[0].attr("onKeyDown")).toBe("(e) => enterFollowUp(e, r)");
     // A closed quote's follow-up cannot be changed (`updateQuote` refuses a non-OPEN quote), and
     // the register shows closed rows where the worklists never did (Codex on #835): the box is
     // disabled on such a row, with the quote page's own reopen-first sentence.
-    expect(dates[0].attr("disabled")).toContain('r.status !== "OPEN"');
+    expect(dates[0].attr("disabled")).toBe("followUpClosed(r)");
+    expect(src).toContain('return editGate.disabled || r.status !== "OPEN";');
     expect(dates[0].attr("title")).toContain("reopen it before editing");
     const calls = callsInside("bumpFollowUp");
     expect(calls).toContain("api");
@@ -75,5 +83,58 @@ describe("the quotes list's shape (PR 3)", () => {
     expect(heads).not.toContain("Quote #");
     const create = named("button").find((t) => t.attr("onClick") === "() => void createQuote()");
     expect(create?.attr("className")).toBe("BUTTON_PRIMARY");
+  });
+});
+
+// Ruling 17, row T52 (approved 2026-11-27): New quote's free-text part number is refused by the
+// name the quote page's own box carries, before anything is sent. vitest has no DOM, so the page's
+// own `createQuote` is lifted out of its source (helpers/lift-callback) and run over the real
+// leaves, with recording stand-ins for the request and the page's state.
+describe("New quote refuses an over-long free-text part number (T52)", () => {
+  type Draft = { customerId: string; partId: string; partNumberText: string };
+  function page(draft: Draft) {
+    const api = vi.fn(async () => ({ id: "q1", quoteNumber: 1000, warnings: [] as string[] }));
+    const setCreateError = vi.fn();
+    const setCreating = vi.fn();
+    const router = { push: vi.fn() };
+    const createQuote = callback<() => Promise<void>>("app/quotes/Quotes.tsx", "Quotes", "createQuote", {
+      draft, api, setCreateError, setCreating, router, setCreatedQuote: vi.fn(), loadList: vi.fn(),
+      textRefusal, LINE_PART_NUMBER,
+    });
+    const sent = () => api.mock.calls.map((call) => JSON.parse(((call as unknown[])[1] as { body: string }).body) as unknown);
+    return { createQuote, api, setCreateError, setCreating, router, sent };
+  }
+
+  it("shows the sentence in the card's error and sends nothing", async () => {
+    const p = page({ customerId: "c1", partId: "", partNumberText: "P".repeat(61) });
+    await p.createQuote();
+    expect(p.setCreateError.mock.calls).toEqual([["Part number must be at most 60 characters."]]);
+    expect(p.api).not.toHaveBeenCalled();
+    expect(p.setCreating).not.toHaveBeenCalled();
+    expect(p.router.push).not.toHaveBeenCalled();
+  });
+
+  it("takes 60 characters, measured trimmed as the server measures them", async () => {
+    const p = page({ customerId: "c1", partId: "", partNumberText: `  ${"P".repeat(60)}  ` });
+    await p.createQuote();
+    expect(p.sent()).toEqual([{ customerId: "c1", lines: [{ partNumberText: "P".repeat(60), prices: [] }] }]);
+    expect(p.setCreateError.mock.calls).toEqual([[null]]);
+    expect(p.router.push).toHaveBeenCalledWith("/quotes/q1");
+  });
+
+  it("keeps the two existing refusals first and in their words", async () => {
+    const noCustomer = page({ customerId: "", partId: "", partNumberText: "P".repeat(61) });
+    await noCustomer.createQuote();
+    expect(noCustomer.setCreateError.mock.calls).toEqual([["Pick a customer first."]]);
+    const blank = page({ customerId: "c1", partId: "", partNumberText: "   " });
+    await blank.createQuote();
+    expect(blank.setCreateError.mock.calls).toEqual([["Pick a part or enter a free-text part number for the first line."]]);
+    expect(noCustomer.api).not.toHaveBeenCalled(); expect(blank.api).not.toHaveBeenCalled();
+  });
+
+  it("never refuses a picked part for text that is not sent", async () => {
+    const p = page({ customerId: "c1", partId: "part-1", partNumberText: "P".repeat(61) });
+    await p.createQuote();
+    expect(p.sent()).toEqual([{ customerId: "c1", lines: [{ partId: "part-1", prices: [] }] }]);
   });
 });

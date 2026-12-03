@@ -8,23 +8,28 @@ import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
 import { TARE_EACH } from "../lib/order-boxes";
 import { DISCOUNT_PERCENT } from "../lib/rate-boxes";
-import { REFERENCE_KINDS, REFERENCE_LABELS, type ReferenceKind } from "../lib/reference-constants";
+import {
+  GL_ACCOUNT_DESCRIPTION, REFERENCE_KINDS, REFERENCE_LABELS, REFERENCE_NAME_MAX, REFERENCE_TEXT, referenceDuplicateSentence,
+  type ReferenceKind,
+} from "../lib/reference-constants";
 import { linksFrom, nameKey } from "../lib/reference-links";
 import { findBlockers } from "./reference-blockers";
 
 export type ReferenceRow = { id: string; name: string; active: boolean } & Record<string, unknown>;
 
-/** Fields each kind accepts beyond `name` and `active`. */
+/** Fields each kind accepts beyond `name` and `active`. The text limits are the ones the Pick lists
+ *  screen states (src/lib/reference-constants.ts; ruling 17 of the 2026-11-26 screen review), so a
+ *  sentence it refuses with is true of this schema. Neither text is trimmed before it is measured. */
 const EXTRA_SCHEMAS: Record<ReferenceKind, z.ZodObject<z.ZodRawShape>> = {
-  glAccount:       z.object({ description: z.string().max(200).optional() }),
+  glAccount:       z.object({ description: z.string().max(GL_ACCOUNT_DESCRIPTION.max).optional() }),
   // The <column>Name form (e.g. defaultScaleName, glAccountName) is deliberately absent here:
   // resolveLinkNames() below always deletes that key and replaces it with the resolved
   // <column>Id before this schema ever parses the input, so a `defaultScaleName` entry would be
   // unreachable dead code that just advertises API surface zod never actually sees.
   inspectionCode:  z.object({ defaultScaleId: z.string().nullable().optional() }),
   paymentType:     z.object({ glAccountId: z.string().nullable().optional() }),
-  commentSnippet:  z.object({ text: z.string().max(4000).optional() }),
-  specification:   z.object({ text: z.string().max(4000).optional() }),
+  commentSnippet:  z.object({ text: z.string().max(REFERENCE_TEXT.max).optional() }),
+  specification:   z.object({ text: z.string().max(REFERENCE_TEXT.max).optional() }),
   material: z.object({}), inspectionScale: z.object({}), carrier: z.object({}),
   // Weights design §9.4: the type's default tare each, in pounds. Precision and scale are the
   // column's own Decimal(12,2). Optional and nullable with NO zod default, for the reason given on
@@ -57,7 +62,7 @@ const EXTRA_SCHEMAS: Record<ReferenceKind, z.ZodObject<z.ZodRawShape>> = {
   // commentSnippet.text precedent, same 4000 cap); `isDefault` is service-normalized to at most
   // one live default.
   endingStatement: z.object({
-    text: z.string().max(4000).optional(),
+    text: z.string().max(REFERENCE_TEXT.max).optional(),
     isDefault: z.boolean().optional(),
   }),
 };
@@ -99,7 +104,7 @@ function requireDiscountPair<S extends z.ZodTypeAny>(schema: S) {
 // (e.g. "  Rockwell C  ") but resolveLinkNames() below trims before its lookup, so the grid could
 // display a name, submit it unchanged, and get a false "does not exist". Trimming on store makes
 // "X" and " X " collide under the partial-unique index, which is correct: they are the same name.
-const BASE = z.object({ name: z.string().trim().min(1).max(100), active: z.boolean().optional() });
+const BASE = z.object({ name: z.string().trim().min(1).max(REFERENCE_NAME_MAX), active: z.boolean().optional() });
 
 /** Exported so paste.ts guards on the same rule rather than re-deriving it. */
 export function assertKind(kind: string): asserts kind is ReferenceKind {
@@ -349,7 +354,7 @@ export async function createReference(
     select: { id: true },
   });
   if (existing) {
-    throw new HttpError(400, `A ${REFERENCE_LABELS[kind].singular.toLowerCase()} with that name already exists`);
+    throw new HttpError(400, referenceDuplicateSentence(kind));
   }
 
   // Serializable is scoped to writes that actually assign a registered FK (spec §5.2) — most
@@ -363,7 +368,7 @@ export async function createReference(
   // (assertRefExists's doc comment).
   const links = linksFrom(kind);
   const assignsFk = links.some((link) => data[link.column] != null);
-  const row = await withDbErrors({ entity: REFERENCE_LABELS[kind].singular, conflictField: "name" }, () =>
+  const row = await withDbErrors({ entity: REFERENCE_LABELS[kind].singular, duplicate: referenceDuplicateSentence(kind) }, () =>
     prisma.$transaction(async (tx) => {
       for (const link of links) {
         const value = data[link.column];
@@ -419,7 +424,7 @@ export async function updateReference(kind: string, id: string, input: Record<st
   // write, so there is no cross-row invariant to protect.
   const links = linksFrom(kind);
   const assignsFk = links.some((link) => data[link.column] != null);
-  await withDbErrors({ entity: REFERENCE_LABELS[kind].singular, conflictField: "name" }, () =>
+  await withDbErrors({ entity: REFERENCE_LABELS[kind].singular, duplicate: referenceDuplicateSentence(kind) }, () =>
     prisma.$transaction(async (tx) => {
       // #99, two layers. This ENTRY guard 404s a soft-deleted (or hard-missing) row before the
       // link asserts and both normalizers run — first statement of the transaction, ON this tx

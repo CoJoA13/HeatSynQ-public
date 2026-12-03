@@ -7,7 +7,7 @@
 // shapes), and the page asks RecordTabs to open it through `open` before it focuses the box. The
 // saved shipment: Orders & quantities (Add order, the order panels with their Lines, Containers and
 // Serials grids, whose registry labels badge this tab, and the totals), Header & freight (the
-// blur-saved header), Documents, History. Imports one leaf's ids; client-safe, and the E2E helpers
+// blur-saved header, whose six text boxes badge it while one is marked Not saved), Documents, History. Imports one leaf's ids; client-safe, and the E2E helpers
 // read it under plain node.
 import type { RecordTab } from "./record-tabs";
 import { SHIPMENT_BOX } from "./shipment-box-ids";
@@ -27,12 +27,18 @@ export function newShipmentTabs(): RecordTab[] {
   ];
 }
 
+/** The boxes of New shipment's Freight & review tab that a refused Save can name. */
+const FREIGHT_TAB_BOXES: readonly string[] = [
+  SHIPMENT_BOX.freightAmount, SHIPMENT_BOX.packageCount, SHIPMENT_BOX.freightClass, SHIPMENT_BOX.freightDescription,
+  SHIPMENT_BOX.proNumber, SHIPMENT_BOX.scacCode,
+];
+
 /** The New shipment tab a refusable box sits on: the freight boxes on Freight & review, the Add
  *  order list and every line or container row box (`shipment-<order>-line-…` /
  *  `shipment-<order>-container-…`) on Orders & containers, everything else (the customer, the
- *  credit-hold reason, the ship date) on Customer & route. */
+ *  credit-hold reason, the ship date, Route, Comments) on Customer & route. */
 export function newShipmentTabForBox(id: string): NewShipmentTabKey {
-  if (id === SHIPMENT_BOX.freightAmount || id === SHIPMENT_BOX.packageCount) return "freight";
+  if (FREIGHT_TAB_BOXES.includes(id)) return "freight";
   if (id === SHIPMENT_BOX.addOrder || /^shipment-.+-(line|container)-\d+-/.test(id)) return "orders";
   return "route";
 }
@@ -40,7 +46,12 @@ export function newShipmentTabForBox(id: string): NewShipmentTabKey {
 export function shipmentTabs(): RecordTab[] {
   return [
     { key: "orders", label: "Orders & quantities", sections: ["Lines", "Containers", "Serials"], ids: ["add-order", "orders", "totals"] },
-    { key: "header", label: "Header & freight", sections: [], ids: ["header"] },
+    // The six header texts' own labels (ruling 17, PR 7a; the owner's answer 11): each registers as
+    // unsaved work only while it holds a text that is too long, marked Not saved. Typed here, not
+    // imported, so this leaf stays as plain as the E2E helpers need it;
+    // tests/shipment-tabs.test.ts holds them to `SHIPMENT_HEADER_TEXTS` (shipment-boxes.ts).
+    { key: "header", label: "Header & freight",
+      sections: ["Route", "Comments", "Freight class", "Freight description", "Pro number", "SCAC"], ids: ["header"] },
     { key: "documents", label: "Documents", sections: [], ids: ["documents"] },
     { key: "history", label: "History", sections: [], ids: ["history"] },
   ];

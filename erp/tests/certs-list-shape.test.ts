@@ -55,6 +55,7 @@ describe("the certifications list's shape (PR 5)", () => {
     expect(src).not.toContain("loadOrShipment");
     expect(src).not.toMatch(/customerCode\} ·/);
     expect(src).toMatch(/\? "Yes" : "No"/);
-    expect(src).toContain("colSpan={5}");
+    // An empty list says its sentence in place of the table (ruling 7), so no row spans the columns.
+    expect(src).toContain("<FilteredList state={filteredListState({ landedFor, key: query");
   });
 });

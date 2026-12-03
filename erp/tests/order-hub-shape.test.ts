@@ -404,10 +404,10 @@ describe("the notice in the summary", () => {
     it("a failed read reports its message and leaves the list as it was, so the notice keeps its last answer", async () => {
       const { load, requests, landed, errors, loadedFor } = mounted();
       void load();
-      requests[0].answer.reject(new Error("Requires orders.view"));
+      requests[0].answer.reject(new Error("Requires the Orders view permission."));
       await settle();
       expect(landed).toEqual([]);
-      expect(errors).toEqual(["Requires orders.view"]);
+      expect(errors).toEqual(["Requires the Orders view permission."]);
       expect(loadedFor).toEqual([]);
     });
 

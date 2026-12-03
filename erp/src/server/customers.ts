@@ -13,6 +13,11 @@ import { readableMessage } from "./error-message";
 import { getSetting } from "./settings";
 import { checkCustomerFolder } from "./customer-folders";
 import { CUSTOMER_PASTE_COLUMNS } from "../lib/customer-constants";
+import {
+  CUSTOMER_CODE, CUSTOMER_DEFAULT_PO, CUSTOMER_INVOICE_FOLDER, CUSTOMER_NAME, CUSTOMER_PASTE_LABELS, CUSTOMER_PHONE,
+  PASTED_ORDER_NOTES, STANDING_INVOICE_NOTES, STANDING_SHIPPING_NOTES, pastedCustomerRefusal,
+} from "../lib/customer-boxes";
+import { rowLine } from "../lib/paste-entry";
 import { CERT_SCOPES, type CertScopeValue } from "../lib/cert-constants";
 import type { PasteResult } from "./paste";
 import type { Blocker } from "./reference-blockers";
@@ -66,22 +71,28 @@ const financeChargeRateField = decimalBoxField(FINANCE_CHARGE.box);
 const salesTaxRateField = decimalBoxField(SALES_TAX_RATE_FRACTION);
 
 const CREATE = z.object({
-  code: z.string().trim().min(1).max(30),
-  name: z.string().trim().min(1).max(200),
+  // Each limit is src/lib/customer-boxes.ts's, which the customers list's Add row reads before it
+  // sends (ruling 17, T-50 to T-53).
+  code: z.string().trim().min(1).max(CUSTOMER_CODE.max),
+  name: z.string().trim().min(1).max(CUSTOMER_NAME.max),
   // Free text, like a contact's phone (customer-contacts.ts caps that at 50 too). Traveler only.
-  phone: z.string().trim().max(50).optional(),
+  // The customer page's box reads the same limit and trim before it sends (ruling 17, T-66).
+  phone: z.string().trim().max(CUSTOMER_PHONE.max).optional(),
   parentId: z.string().nullable().optional(),
   termsId: z.string().nullable().optional(),
   creditLimit: creditLimitField,
   creditHold: z.boolean().optional(),
   cod: z.boolean().optional(),
   taxable: z.boolean().optional(),
-  defaultPo: z.string().max(200).optional(),
-  orderNotes: z.string().max(4000).optional(),
-  shippingNotes: z.string().max(4000).optional(),
-  invoiceNotes: z.string().max(4000).optional(),
+  // Read by the customers paste before it creates a row (ruling 17, T-58 and T-59), and by the
+  // customer page's Default PO and three Standing notes boxes before they send (T-67 to T-70).
+  defaultPo: z.string().max(CUSTOMER_DEFAULT_PO.max).optional(),
+  orderNotes: z.string().max(PASTED_ORDER_NOTES.max).optional(),
+  shippingNotes: z.string().max(STANDING_SHIPPING_NOTES.max).optional(),
+  invoiceNotes: z.string().max(STANDING_INVOICE_NOTES.max).optional(),
   // #588: checked through the office share before it is stored (createCustomer, updateCustomer).
-  invoiceFolder: z.string().max(1000).optional(),
+  // Measured as sent, before that check normalises it: the page sends it normalised (T-71).
+  invoiceFolder: z.string().max(CUSTOMER_INVOICE_FOLDER.max).optional(),
   surchargeOptOut: z.boolean().optional(),
   financeChargeRate: financeChargeRateField,
   salesTaxRate: salesTaxRateField,
@@ -338,7 +349,7 @@ export async function customerOrderBlockers(customerId: string): Promise<Blocker
  * quote row alone (`deletedAt`, never status — a CLOSED quote is still the record of an
  * agreement); the quote's lines are irrelevant here, free-text and part-linked alike. Named the
  * way a Quote names itself in every blocker list it appears in (the reference-links.ts registry
- * entries): "Quote · #1006", linked to `/quotes/[id]`.
+ * entries): "Quote · #2418", linked to `/quotes/[id]`.
  */
 export async function customerQuoteBlockers(customerId: string): Promise<Blocker[]> {
   const quotes = await prisma.quote.findMany({
@@ -499,6 +510,12 @@ export async function deleteCustomer(id: string, reason: string): Promise<void> 
  * single typo on line 40 must not discard the 39 rows above it. Row numbers are the 1-based
  * line in the pasted text, counting blank lines (the user's spreadsheet still counts them) and
  * reporting a record that spans several physical lines at the line it starts on.
+ *
+ * A row's `message` is its finished line, which the grid prints as it is (ruling 17, PR 5). A
+ * cell is checked by its box before the row is created, one line per row: the first refused cell
+ * in the order the columns are pasted (T-54 to T-59). A refusal that check does not cover (a
+ * duplicate code, anything else `createCustomer` refuses) keeps its own words after the row. The
+ * parser's two quoted-cell sentences already begin with their row and are passed on as they are.
  */
 export async function pasteCustomers(text: string): Promise<PasteResult> {
   const columns = [...CUSTOMER_PASTE_COLUMNS];
@@ -508,9 +525,12 @@ export async function pasteCustomers(text: string): Promise<PasteResult> {
 
   for (const record of records) {
     if (isBlankRecord(record.fields)) continue;
-    const overflow = overflowError(record.fields, columns);
-    if (overflow) { errors.push({ row: record.startLine, message: overflow }); continue; }
-    const row = Object.fromEntries(columns.map((c, i) => [c, record.fields[i] ?? ""]));
+    const overflow = overflowError(record.fields, CUSTOMER_PASTE_LABELS);
+    if (overflow) { errors.push({ row: record.startLine, message: rowLine(record.startLine, overflow) }); continue; }
+    const row = Object.fromEntries(columns.map((c, i) => [c, record.fields[i] ?? ""])) as
+      Record<(typeof CUSTOMER_PASTE_COLUMNS)[number], string>;
+    const refused = pastedCustomerRefusal(row);
+    if (refused) { errors.push({ row: record.startLine, message: rowLine(record.startLine, refused) }); continue; }
     // Drop empty optional cells so zod's .optional() applies instead of receiving "".
     const input = Object.fromEntries(
       Object.entries(row).filter(([k, v]) => k === "code" || k === "name" || v !== ""));
@@ -518,7 +538,7 @@ export async function pasteCustomers(text: string): Promise<PasteResult> {
       await createCustomer(input);
       created++;
     } catch (err) {
-      errors.push({ row: record.startLine, message: readableMessage(err) });
+      errors.push({ row: record.startLine, message: rowLine(record.startLine, readableMessage(err)) });
     }
   }
   if (error) errors.push({ row: error.line, message: error.message });

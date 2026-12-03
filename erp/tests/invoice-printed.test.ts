@@ -59,16 +59,16 @@ describe("printTickable", () => {
 });
 
 describe("selectedPrintRefusal", () => {
-  const prefixed = invoiceDocumentNumber("INVOICE", null, 1001, "7");
+  const prefixed = invoiceDocumentNumber("INVOICE", null, 1001, "3");
 
   it("refuses a draft invoice in the owner's sentence, the prefix in its number", () => {
-    expect(prefixed).toBe("7 - 1001");
+    expect(prefixed).toBe("3 - 1001");
     expect(selectedPrintRefusal({ kind: "INVOICE", documentNumber: prefixed, status: "DRAFT", printedAt: null }))
-      .toBe("Invoice 7 - 1001 is not finalized, so it was not printed.");
+      .toBe("Invoice 3 - 1001 is not finalized, so it was not printed.");
   });
 
   it("refuses a draft credit memo by its credit number", () => {
-    const number = invoiceDocumentNumber("CREDIT", 1000, 1001, "7");
+    const number = invoiceDocumentNumber("CREDIT", 1000, 1001, "3");
     expect(selectedPrintRefusal({ kind: "CREDIT", documentNumber: number, status: "DRAFT", printedAt: null }))
       .toBe("Credit 1000 is not finalized, so it was not printed.");
   });
@@ -80,7 +80,7 @@ describe("selectedPrintRefusal", () => {
 
   it("refuses an invoice that has already printed since it was finalized", () => {
     expect(selectedPrintRefusal({ kind: "INVOICE", documentNumber: prefixed, status: "FINALIZED", printedAt: after }))
-      .toBe("Invoice 7 - 1001 has already printed since it was finalized, so it was not printed again.");
+      .toBe("Invoice 3 - 1001 has already printed since it was finalized, so it was not printed again.");
   });
 
   it("refuses a credit memo that has already printed since it was finalized", () => {

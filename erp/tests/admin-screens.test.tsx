@@ -8,7 +8,7 @@ import { FileChooser } from "@/components/FileChooser";
 import { DismissChecklistView } from "@/app/setup/SetupChecklist";
 import { gate, type Gate } from "@/lib/permission-ui";
 import { moveGate } from "@/lib/reorder";
-import { addSuggestionRefusal } from "@/lib/suggestion-names";
+import { addSuggestionRowLine, addSuggestionRowRefusal } from "@/lib/step-code-boxes";
 
 /**
  * #239 MR D — the administration screens. Eight rules that nothing else in the gate set can see:
@@ -87,8 +87,8 @@ describe("FileChooser — the shared styled file input (C3b)", () => {
   });
 
   it("keeps the §5.16 disabled-with-a-reason tooltip and disables the input itself", () => {
-    const html = markup({ disabled: true, title: "Requires manage_users" });
-    expect(html).toContain('title="Requires manage_users"');
+    const html = markup({ disabled: true, title: "Requires the \"manage users\" special action." });
+    expect(html).toContain('title="Requires the &quot;manage users&quot; special action."');
     expect(html).toMatch(/<input[^>]*disabled/);
     // globals.css's muting rule is `button:disabled`, and this control is a label — so the
     // disabled appearance has to be stated here or it simply does not exist.
@@ -129,7 +129,7 @@ describe("the three upload sites all render the shared control (C3b)", () => {
 describe("the setup checklist's footer (C7b)", () => {
   type EditGate = { allowed: boolean; title: string | undefined };
   const ALLOWED: EditGate = { allowed: true, title: undefined };
-  const REFUSED: EditGate = { allowed: false, title: "Requires admin.edit" };
+  const REFUSED: EditGate = { allowed: false, title: "Requires the Admin edit permission." };
   const render = (dismissed: boolean, editGate = ALLOWED, busy = false) =>
     renderToStaticMarkup(
       <DismissChecklistView dismissed={dismissed} busy={busy} editGate={editGate}
@@ -158,7 +158,7 @@ describe("the setup checklist's footer (C7b)", () => {
   it("no longer renders a dismissed checklist the same way as a refused permission", () => {
     expect(render(true)).not.toContain("disabled");
     expect(render(false, REFUSED)).toContain("disabled");
-    expect(render(false, REFUSED)).toContain("Requires admin.edit");
+    expect(render(false, REFUSED)).toContain("Requires the Admin edit permission.");
   });
 
   it("still disables the action while a write is in flight", () => {
@@ -348,12 +348,19 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
   // the time the op runs (after the previous op's reload). Drafts and focus notes share the
   // rendered rows' key space (#288): the code and the suggestion's id.
   it("every suggestion control passes the row's id, never its render index, and label drafts are keyed by that id", () => {
-    expect(src).toContain('<tr key={f.id} className="border-t">');
+    expect(src).toContain('<tr key={f.id} data-row-first={f.id} className="border-t">');
     expect(src).toContain("draftValue(fieldLabelDraftKey(current.id, f.id), f.label)");
-    expect(src).toContain("noteFocus(focus.current, fieldLabelDraftKey(current.id, f.id), e.target.value)");
+    // Since the hold (ruling 17, PR 7c) the box's focus note and its commit go through the held
+    // box's wrappers, each still handed the code's id and the suggestion itself, and the draft's
+    // key and the at-focus record's are still the same id-keyed one.
+    expect(src).toContain("recordKey: fieldLabelDraftKey(codeId, f.id)");
+    expect(src).toContain("noteHeldFocus(labelBox(current.id, f), e.target.value)");
     expect(src).toContain("[fieldLabelDraftKey(current.id, f.id)]: e.target.value");
-    expect(src).toContain("leaveSave(fieldLabelDraftKey(current.id, f.id), e.target.value, (value) => commitLabel(current.id, f.id, value), trimmedText)");
-    expect(src).toContain("enterSave(e, fieldLabelDraftKey(current.id, f.id), (value) => commitLabel(current.id, f.id, value), trimmedText)");
+    expect(src).toContain("leaveSave(fieldLabelDraftKey(current.id, f.id), e.target.value, commitHeldLabel(current.id, f), trimmedText, beforeLabel(current.id, f))");
+    expect(src).toContain("enterSave(e, fieldLabelDraftKey(current.id, f.id), commitHeldLabel(current.id, f), trimmedText, beforeLabel(current.id, f))");
+    expect(src).toContain("save: () => commitLabel(codeId, f.id, value)");
+    // The hold's own key is the code and the suggestion's id too, never the row's place.
+    expect(src).toContain("suggestionNameKey(codeId, f.id)");
     expect(src).toContain("moveField(current.id, f.id, -1)");
     expect(src).toContain("moveField(current.id, f.id, 1)");
     expect(src).toContain("removeField(current.id, f.id)");
@@ -439,8 +446,8 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
 
     it("without admin.edit every ↑ and ↓ names the permission, the end rows included", () => {
       for (let i = 0; i < 3; i++) {
-        expect(up(viewer, i, 3)).toEqual({ disabled: true, title: "Requires admin.edit" });
-        expect(down(viewer, i, 3)).toEqual({ disabled: true, title: "Requires admin.edit" });
+        expect(up(viewer, i, 3)).toEqual({ disabled: true, title: "Requires the Admin edit permission." });
+        expect(down(viewer, i, 3)).toEqual({ disabled: true, title: "Requires the Admin edit permission." });
       }
     });
   });
@@ -498,11 +505,11 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
     const state = (canEdit: Gate, typed: Typed) => {
       expect(mounts).toHaveLength(1);
       const props = { disabled: evaluate(mounts[0].attributes, "disabled", { canEdit }), title: evaluate(mounts[0].attributes, "title", { canEdit }) };
-      const bindings = { ...props, label: typed.label, names: namesProp(typed), addSuggestionRefusal };
+      const bindings = { ...props, label: typed.label, unit: typed.unit ?? "", names: namesProp(typed), addSuggestionRowRefusal };
       return { disabled: evaluate(button(), "disabled", bindings), title: evaluate(button(), "title", bindings) };
     };
     function click(typed: Typed) {
-      const env = { label: typed.label, unit: typed.unit ?? "", type: typed.type ?? "NUMBER", names: namesProp(typed), addSuggestionRefusal,
+      const env = { label: typed.label, unit: typed.unit ?? "", type: typed.type ?? "NUMBER", names: namesProp(typed), addSuggestionRowRefusal,
         onAdd: vi.fn(), setLabel: vi.fn(), setUnit: vi.fn() };
       evaluate<() => void>(button(), "onClick", env)();
       return env;
@@ -526,7 +533,7 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
 
     it("without admin.edit it names the permission, whether or not a name is typed", () => {
       for (const label of ["", " ", "Soak"]) {
-        expect(state(viewer, { label }), JSON.stringify(label)).toEqual({ disabled: true, title: "Requires admin.edit" });
+        expect(state(viewer, { label }), JSON.stringify(label)).toEqual({ disabled: true, title: "Requires the Admin edit permission." });
       }
     });
 
@@ -557,7 +564,7 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
         expect(state(editor, { label, existing }), JSON.stringify(label)).toEqual({ disabled: false, title: undefined });
       }
       // The permission's reason still wins.
-      expect(state(viewer, { label: "Hold", existing })).toEqual({ disabled: true, title: "Requires admin.edit" });
+      expect(state(viewer, { label: "Hold", existing })).toEqual({ disabled: true, title: "Requires the Admin edit permission." });
     });
 
     // The tests above bind `names`, `disabled` and `title` by name. This is what ties those names
@@ -589,6 +596,120 @@ describe("step codes — suggested parameters (spec 2026-09-26 §3.2)", () => {
         expect(taken, prop).toContain(prop);
         expect(declared, prop).not.toContain(prop);
       }
+    });
+
+    // Owner ruling 17 of the 2026-11-26 screen review, rows T-147 and T-148: the server refuses a
+    // name over 60 characters and a unit over 20, and by then the row had been cleared. The row
+    // says so first, where it says its other reasons: the button is closed with the sentence.
+    it("is disabled with the box's sentence while the name or the unit is past its limit (ruling 17)", () => {
+      const p = (count: number) => "p".repeat(count);
+      expect(state(editor, { label: p(61) })).toEqual({ disabled: true, title: "Parameter name must be at most 60 characters." });
+      expect(state(editor, { label: "Soak", unit: p(21) })).toEqual({ disabled: true, title: "Unit must be at most 20 characters." });
+      // Parameter name is drawn first, so it is the one named when both are refused.
+      expect(state(editor, { label: p(61), unit: p(21) })).toEqual({ disabled: true, title: "Parameter name must be at most 60 characters." });
+      // Exactly at its limit each fits; the name is measured trimmed, as it is sent.
+      expect(state(editor, { label: p(60), unit: p(20) })).toEqual({ disabled: false, title: undefined });
+      expect(state(editor, { label: `  ${p(60)} `, unit: "min" })).toEqual({ disabled: false, title: undefined });
+      // The name's own reasons come first, and the permission's wins over all of them.
+      expect(state(editor, { label: " ", unit: p(21) })).toEqual({ disabled: true, title: "Enter a parameter name" });
+      expect(state(editor, { label: "hold", unit: p(21), existing: ["Hold"] }))
+        .toEqual({ disabled: true, title: 'A suggested parameter named "Hold" already exists' });
+      expect(state(viewer, { label: p(61), unit: p(21) })).toEqual({ disabled: true, title: "Requires the Admin edit permission." });
+    });
+
+    it("a click adds nothing for a name or a unit past its limit, and keeps what was typed (ruling 17)", () => {
+      const p = (count: number) => "p".repeat(count);
+      for (const typed of [{ label: p(61), unit: "min" }, { label: "Soak", unit: p(21) }, { label: p(61), unit: p(21) }]) {
+        const refused = click(typed);
+        expect(refused.onAdd, JSON.stringify(typed)).not.toHaveBeenCalled();
+        expect(refused.setLabel).not.toHaveBeenCalled(); expect(refused.setUnit).not.toHaveBeenCalled();
+      }
+      // Each exactly at its limit is added, the name trimmed and the unit as typed.
+      const added = click({ label: ` ${p(60)} `, unit: p(20) });
+      expect(added.onAdd.mock.calls).toEqual([[{ label: p(60), type: "NUMBER", unit: p(20), sort: 0 }]]);
+      expect(added.setLabel).toHaveBeenCalledWith(""); expect(added.setUnit).toHaveBeenCalledWith("");
+    });
+
+    // Owner ruling 2 of 2026-11-27: the row's reason is a line on the page too, since a title needs
+    // a hover and a keyboard cannot reach a closed button. The line is the shared PanelMessage,
+    // directly under the row inside AddField, and its `message` is executed here for a typed row.
+    describe("the row's reason is a red line under the row (owner ruling 2, 2026-11-27)", () => {
+      const component = () => {
+        const found: ts.FunctionDeclaration[] = [];
+        const find = (node: ts.Node): void => {
+          if (ts.isFunctionDeclaration(node) && node.name?.text === "AddField") found.push(node);
+          ts.forEachChild(node, find);
+        };
+        find(file);
+        expect(found).toHaveLength(1);
+        return found[0];
+      };
+      const lines = () => {
+        const found: ts.JsxSelfClosingElement[] = [];
+        const find = (node: ts.Node): void => {
+          if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === "PanelMessage") found.push(node);
+          ts.forEachChild(node, find);
+        };
+        find(file);
+        return found;
+      };
+      const line = (typed: Typed) => {
+        expect(lines()).toHaveLength(1);
+        return evaluate<string | null>(lines()[0].attributes, "message",
+          { label: typed.label, unit: typed.unit ?? "", names: namesProp(typed), addSuggestionRowLine });
+      };
+
+      it("is the page's one PanelMessage, the shared element, drawn after the row's boxes and button and outside their flex row", () => {
+        expect(src).toContain('import { PanelMessage } from "@/components/PanelMessage";');
+        const [element] = lines();
+        expect(lines()).toHaveLength(1);
+        const owner = component();
+        expect(element.pos >= owner.pos && element.end <= owner.end, "inside AddField").toBe(true);
+        // AddField returns a fragment of two elements: the row, then the line under it.
+        expect(ts.isJsxFragment(element.parent)).toBe(true);
+        const siblings = (element.parent as ts.JsxFragment).children.filter((c) => ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c));
+        expect(siblings).toHaveLength(2);
+        expect(siblings[1]).toBe(element);
+        const row = siblings[0] as ts.JsxElement;
+        expect(row.openingElement.getText(file)).toBe('<div className="flex gap-1">');
+        // The row holds the Add row's button, and both boxes.
+        const own = buttons.filter((b) => b.getStart(file) > addRow);
+        expect(own).toHaveLength(1);
+        expect(own[0].pos >= row.pos && own[0].end <= row.end).toBe(true);
+        expect(row.getText(file)).toContain('placeholder="Parameter name"');
+        expect(row.getText(file)).toContain('placeholder="Unit"');
+        // It is handed nothing but the rule's answer.
+        expect(element.attributes.properties.map((p) => p.getText(file))).toEqual(["message={addSuggestionRowLine(label, unit, names)}"]);
+      });
+
+      it("says each of the row's four reasons in its existing words, once the row holds anything", () => {
+        const p = (count: number) => "p".repeat(count);
+        expect(line({ label: "", unit: "min" })).toBe("Enter a parameter name");
+        expect(line({ label: "  " })).toBe("Enter a parameter name");
+        expect(line({ label: "hold", existing: ["Soak time", "Hold"] })).toBe('A suggested parameter named "Hold" already exists');
+        expect(line({ label: p(61) })).toBe("Parameter name must be at most 60 characters.");
+        expect(line({ label: "Soak", unit: p(21) })).toBe("Unit must be at most 20 characters.");
+        expect(line({ label: p(61), unit: p(21) })).toBe("Parameter name must be at most 60 characters.");
+      });
+
+      it("draws nothing under a row at rest, or one that can be added", () => {
+        expect(line({ label: "" })).toBeNull();
+        expect(line({ label: "", unit: "", existing: ["Hold"] })).toBeNull();
+        expect(line({ label: "Soak", unit: "min" })).toBeNull();
+        expect(line({ label: "x" })).toBeNull();
+      });
+
+      it("says what the closed button's title says, and the button is closed whenever a line shows", () => {
+        const p = (count: number) => "p".repeat(count);
+        for (const typed of [{ label: "", unit: "min" }, { label: " " }, { label: "hold", existing: ["Hold"] }, { label: p(61) }, { label: "Soak", unit: p(21) }]) {
+          const said = line(typed);
+          expect(said, JSON.stringify(typed)).not.toBeNull();
+          expect(state(editor, typed), JSON.stringify(typed)).toEqual({ disabled: true, title: said });
+        }
+        // At rest the title is the one place the reason shows.
+        expect(line({ label: "" })).toBeNull();
+        expect(state(editor, { label: "" })).toEqual({ disabled: true, title: "Enter a parameter name" });
+      });
     });
 
     it("a click adds nothing for a name the code already has, and keeps what was typed (#406)", () => {

@@ -39,7 +39,8 @@ search box is how you narrow it, and it matches a part number *or* a customer co
 name, so typing a customer's code is the practical way to see their catalogue.
 
 **Active parts** and **Include inactive**, above the search box, choose whether retired parts are
-listed. **Add part** takes the cursor to the row at the foot of the table, **Paste from
+listed. **Add part** takes the cursor to the row at the foot of the table, whose **Add** creates the part
+and opens its record, **Paste from
 spreadsheet** loads parts in bulk, and **Export to Excel**, under **More actions**, exports what you
 see. Prices are deliberately not pasteable — they are keyed on the part.
 
@@ -88,6 +89,13 @@ them right and order entry does the splitting for you.
 
 **Process name** is print-only: *"Prints on the traveler's Process: line (e.g. Austemper). Blank
 prints nothing."* It is a label for the floor, not the recipe.
+
+**Part number**, **Name**, **Description** and **Process name** each have a length limit. A text
+past it is not sent: it stays in the box, marked **Not saved**, with the reason in red under the
+box (*"Process name must be at most 200 characters."*) and a **Restore** button that puts the saved
+value back. Shorten it and leave the box and it saves. Until then the **Identity & defaults** tab
+shows **Unsaved changes** and the app asks before you leave the page. **Preview traveler** goes on
+showing the saved value.
 
 The two certification controls work like the customer's, one level down — their inherit option reads
 **"Inherit — currently Yes"**, because a part inherits from its *customer* first and the plant only
@@ -247,7 +255,7 @@ picks up changes saved elsewhere, and **Close** returns you to the table.
 
 **The SAMPLE header.** When no order can supply the header, the preview prints a SAMPLE header
 built from the part itself, and says why. That happens when you cannot view orders (*"A real order
-needs orders.view access…"*), or when no order for this part has a load yet (*"No order for this
+requires the Orders view permission…"*), or when no order for this part has a load yet (*"No order for this
 part has a load yet…"*): only an order that has this part as its lead part and at least one load
 can supply the header, and a voided order never counts. The customer name, the company, the part
 line, material, process name, Process ID and inspections are real; quantities and containers are
@@ -308,9 +316,9 @@ everything else. Note that includes **Per 100** and **Per 1,000**: a threshold o
 row means 500 *pieces*, not 500 hundreds.
 
 > **A LOT price cannot have breaks.** A lot price is one flat figure for the job, so tiers are
-> meaningless against it. The app refuses both directions with the same words: *"A LOT-priced
-> operation cannot carry price breaks."* You cannot add a break to a LOT operation, and you cannot
-> switch an operation to LOT while it still has breaks — delete the breaks first.
+> meaningless against it. The app refuses both directions with the same words: *"An operation
+> priced per Lot (flat) cannot carry price breaks."* You cannot add a break to a LOT operation, and
+> you cannot switch an operation to LOT while it still has breaks — delete the breaks first.
 
 > **Changing the unit does not convert the numbers.** Switch an operation from Each to Per 100 and
 > the app warns you plainly: the unit price and every break's threshold and price *"are all read
@@ -346,6 +354,11 @@ for the part, so the results the customer is certified on are the ones you said 
 
 **Sample qty is free text on purpose.** Real inspection plans say "8" on one row and "100%" on the
 next, and a numeric field would reject half of them. Type what the plan says.
+
+On a saved row, **Sample qty** (60 characters) and **Location** (200) keep a text that is too long
+the same way: it is not sent, the box is marked **Not saved** with the reason under it, named by
+the row's code (*"Hardness: Location must be at most 200 characters."*), and **Restore** puts the
+saved value back. Deleting the row drops the text with it.
 
 ## Custom fields
 

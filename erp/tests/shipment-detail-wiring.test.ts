@@ -34,14 +34,16 @@ function only(what: string, pick: (tag: JsxTag) => boolean): JsxTag {
  * expression, its title's expression]`. A header field is an input, select, textarea or Combobox
  * picker (the Ship-to address since #1056) whose `onChange` (a picker's `onSelect`) writes one
  * field of the shipment: straight to the server through `patchHeader`, or into local state ahead
- * of a save on blur.
+ * of a save on blur. The Ship date is one of the latter since the owner's answer 1 of 2026-11-29:
+ * it types into the shipment and is saved, or refused when empty, by `commitShipDate` when the box
+ * is left or on Enter (tests/date-boxes-save-on-leaving.test.ts, tests/cleared-dates.test.ts).
  */
 function headerFields(): (string | undefined)[][] {
+  const fieldOf = (handler: string) =>
+    /(?:patchHeader\(\{|patchDraft\(\{) (\w+):/.exec(handler)?.[1];
   return tags
     .filter((tag) => ["input", "select", "textarea", "Combobox"].includes(tag.name))
-    .map((tag) => ({
-      tag, field: /(?:patchHeader\(\{|patchDraft\(\{) (\w+):/.exec(tag.attr("onChange") ?? tag.attr("onSelect") ?? "")?.[1],
-    }))
+    .map((tag) => ({ tag, field: fieldOf(tag.attr("onChange") ?? tag.attr("onSelect") ?? "") }))
     .filter(({ field }) => field !== undefined)
     .map(({ tag, field }) => [
       field, tag.attr("disabled") !== undefined ? "disabled" : "readOnly",

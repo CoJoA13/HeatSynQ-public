@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/fetcher";
 import { formatDateTime } from "@/lib/format";
 import { useLatest } from "@/lib/use-latest";
 import { PageHeader } from "@/components/PageHeader";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState } from "@/lib/list-filters";
+import { auditEmptyWords } from "@/lib/filtered-list-words";
 import { BUTTON_PRIMARY, CARD, CARD_FLUSH, INPUT_COMPACT, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 
 type Entry = { id: string; at: string; actorName: string; entity: string; entityId: string; action: string; reason: string | null };
@@ -13,6 +16,15 @@ export default function AuditPage() {
   const [entity, setEntity] = useState("");
   const [actor, setActor] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Ruling 7: the two boxes as the Search that put the shown rows on screen sent them (null until a
+  // read lands), which the empty words name; whether the newest search failed, which says none; and
+  // which search was sent last and which landed (Codex on #1106), so an empty list says `Loading…`
+  // while a newer Search is out, never the last one's words. Typing in the boxes sends nothing.
+  const [shownFor, setShownFor] = useState<{ entity: string; actor: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const searches = useRef(0);
+  const [sentSearch, setSentSearch] = useState(0);
+  const [landedSearch, setLandedSearch] = useState<number | null>(null);
 
   // Ticket-gated (the customers/page.tsx load shape): two Searches with different filters used to
   // land in arrival order, permanently showing A's rows under B's filter text. The success-path
@@ -21,6 +33,9 @@ export default function AuditPage() {
   const latest = useLatest();
   async function load() {
     const ticket = latest.next();
+    const sent = { entity, actor };
+    const search = ++searches.current;
+    setSentSearch(search);
     try {
       const params = new URLSearchParams();
       if (entity) params.set("entity", entity);
@@ -28,11 +43,15 @@ export default function AuditPage() {
       const data = await api<Entry[]>(`/api/admin/audit?${params}`);
       if (!latest.isCurrent(ticket)) return; // a slower, now-superseded search lost the state race
       setEntries(data);
+      setShownFor(sent);
+      setLandedSearch(search);
+      setFailed(false);
       setError(null);
     } catch (e) {
       // F7 (customers/page.tsx): a superseded search's rejection must not clobber current state.
       if (!latest.isCurrent(ticket)) return;
       setError((e as Error).message);
+      setFailed(true);
     }
   }
   useEffect(() => { void load(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, []);
@@ -52,6 +71,8 @@ export default function AuditPage() {
         </div>
       </div>
       <div className={`${CARD_FLUSH} overflow-x-auto`}>
+        <FilteredList state={filteredListState({ landedFor: landedSearch === null ? null : String(landedSearch), key: String(sentSearch), failed, count: entries.length })}
+                      words={auditEmptyWords(shownFor ?? { entity: "", actor: "" })} className="p-4">
         <table className="w-full text-sm">
           <thead><tr className="border-b text-left">
             <th className={`${TABLE_HEAD} p-2`}>When</th><th className={`${TABLE_HEAD} p-2`}>Who</th><th className={`${TABLE_HEAD} p-2`}>Entity</th>
@@ -69,6 +90,7 @@ export default function AuditPage() {
             ))}
           </tbody>
         </table>
+        </FilteredList>
       </div>
     </div>
   );

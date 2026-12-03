@@ -43,6 +43,74 @@ describe("the modal queue", () => {
     expect(currentModal()).toBeNull();
   });
 
+  // Ruling 17 (T30): a caller may hand the reason form one check of the typed reason. A reason it
+  // refuses holds the dialog open on the caller's sentence, exactly as a blank one does on the
+  // blank sentence, and nothing resolves, so the caller sends nothing.
+  describe("a reason form with the caller's own check", () => {
+    const TOO_LONG = "Reason for reversing must be at most 1,000 characters.";
+    const ask = () => {
+      const seen: string[] = [];
+      let settled: string | null | undefined;
+      const promise = askReason({ question: "Reverse shipment?", verb: "reversing", blankRefusal: "A reason is required to reverse a shipment.",
+        refusal: (reason) => { seen.push(reason); return reason.length > 1000 ? TOO_LONG : null; } });
+      void promise.then((value) => { settled = value; });
+      return { promise, seen, settled: () => settled, id: currentModal()!.id };
+    };
+    const tick = () => new Promise((done) => setTimeout(done, 0));
+
+    it("opens with neither refusal showing", () => {
+      const a = ask();
+      expect(currentModal()).toMatchObject({ id: a.id, kind: "reason", blank: false, refused: null });
+      expect(a.seen).toEqual([]);
+    });
+
+    it("a reason the check refuses holds the dialog open on the check's sentence and resolves nothing", async () => {
+      const a = ask(); const before = currentModal();
+      answerModal(a.id, "r".repeat(1001));
+      await tick();
+      expect(currentModal()).toMatchObject({ id: a.id, blank: false, refused: TOO_LONG });
+      // A new request object, so the host's store read sees a change and draws the sentence.
+      expect(currentModal()).not.toBe(before);
+      expect(a.settled()).toBeUndefined();
+    });
+
+    it("hands the check the reason exactly as typed, and resolves it exactly as typed once it passes", async () => {
+      const a = ask(); const typed = `  ${"r".repeat(996)}  `;
+      answerModal(a.id, `${typed}x`);
+      expect(currentModal()).toMatchObject({ refused: TOO_LONG });
+      answerModal(a.id, typed);
+      expect(await a.promise).toBe(typed);
+      expect(a.seen).toEqual([`${typed}x`, typed]);
+      expect(currentModal()).toBeNull();
+    });
+
+    it("a blank reason is the blank sentence's, and is never handed to the check; each answer replaces the other's sentence", () => {
+      const a = ask();
+      answerModal(a.id, "   ");
+      expect(currentModal()).toMatchObject({ blank: true, refused: null });
+      answerModal(a.id, "r".repeat(1001));
+      expect(currentModal()).toMatchObject({ blank: false, refused: TOO_LONG });
+      answerModal(a.id, "");
+      expect(currentModal()).toMatchObject({ blank: true, refused: null });
+      expect(a.seen).toEqual(["r".repeat(1001)]);
+    });
+
+    it("Cancel still resolves null, from a refused reason too", async () => {
+      const a = ask();
+      answerModal(a.id, "r".repeat(1001));
+      answerModal(a.id, null);
+      expect(await a.promise).toBeNull();
+      expect(currentModal()).toBeNull();
+    });
+
+    it("a reason form with no check takes any reason that is not blank, as before", async () => {
+      const p = askReason({ question: "Void?", verb: "voiding", blankRefusal: "x" });
+      expect(currentModal()).toMatchObject({ blank: false, refused: null });
+      answerModal(currentModal()!.id, "r".repeat(5000));
+      expect(await p).toBe("r".repeat(5000));
+    });
+  });
+
   it("Cancel resolves null", async () => {
     const q = askReason({ question: "Void?", verb: "voiding", blankRefusal: "x" });
     answerModal(currentModal()!.id, null);

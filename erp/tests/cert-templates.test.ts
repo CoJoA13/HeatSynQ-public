@@ -47,8 +47,8 @@ function twoPartCert(overrides: Partial<CertPdfData> = {}): CertPdfData {
       { qty: 100, partNumber: "PART-B", partName: "Part B", partDescription: "DB", pounds: 200 },
     ],
     requirements: [
-      { lineIdentity: "line-A", linePosition: 1, partNumber: "PART-A", partName: "Part A", specification: "Were heat treated as per P.O. NONE", scale: "HRC", readings: [30, 31, 29] },
-      { lineIdentity: "line-B", linePosition: 2, partNumber: "PART-B", partName: "Part B", specification: "Were heat treated as per P.O. NONE", scale: "HRC", readings: [28, 27, 29] },
+      { lineIdentity: "line-A", linePosition: 1, partNumber: "PART-A", partName: "Part A", specification: "Hardened per customer drawing", scale: "HRC", readings: [42, 43, 41] },
+      { lineIdentity: "line-B", linePosition: 2, partNumber: "PART-B", partName: "Part B", specification: "Hardened per customer drawing", scale: "HRC", readings: [40, 39, 41] },
     ],
     ...overrides,
   });
@@ -108,7 +108,7 @@ describe("buildCertDefinition — config-driven", () => {
     const text = textOf(buildCertDefinition(sampleCert(), checked(c)));
     expect(text).toContain("HEAT CERTIFICATE");
     expect(text).not.toContain("Certification");
-    expect(text).toContain("PO Number: DEMO-PO-24115");
+    expect(text).toContain("PO Number: DEMO-PO-60418");
     expect(text).not.toContain("Purchase Order No.:");
   });
 
@@ -146,8 +146,8 @@ describe("buildCertDefinition — config-driven", () => {
     fieldOf(c, "parties", "packing_list_no").visible = false;
     const text = textOf(buildCertDefinition(sampleCert(), checked(c)));
     expect(text).not.toContain("Packing List No.:");
-    expect(text).not.toContain("092826");
-    expect(text).toContain("Material: steel"); // its sibling survives
+    expect(text).not.toContain("061744");
+    expect(text).toContain("Material: carbon steel"); // its sibling survives
   });
 
   it("stack order follows the config's section order", () => {
@@ -186,7 +186,7 @@ describe("buildCertDefinition — fonts and number formats", () => {
     expect(def.defaultStyle).toEqual({ font: "Liberation Serif", fontSize: 8 });
     // headingSize drives the "Certification" title; smallSize the footer strip's fine print.
     expect(findNodes(def, (n) => n.text === "Certification")[0].fontSize).toBe(22);
-    expect(findNodes(def, (n) => n.text === "100 Example Way  Anniston  AL  36207")[0].fontSize).toBe(5);
+    expect(findNodes(def, (n) => n.text === "100 Example Way  Exampleton  ZZ  00112")[0].fontSize).toBe(5);
     // …the default keeps today's literals.
     const dflt = buildCertDefinition(sampleCert());
     expect(dflt.defaultStyle).toEqual({ font: "Roboto", fontSize: 9 });
@@ -196,14 +196,14 @@ describe("buildCertDefinition — fonts and number formats", () => {
   it("thousandsSeparator: false ungroups the parts' quantity and pounds", () => {
     const c = cfg();
     c.formats.thousandsSeparator = false;
-    const big = sampleCert({ parts: [{ qty: 4128, partNumber: "X", partName: "Y", partDescription: "", pounds: 11415 }] });
+    const big = sampleCert({ parts: [{ qty: 4366, partNumber: "X", partName: "Y", partDescription: "", pounds: 12630 }] });
     const text = textOf(buildCertDefinition(big, checked(c)));
-    expect(text).toContain("4128");
-    expect(findNodes(buildCertDefinition(big, checked(c)), (n) => n.text === "11415 lb")).toHaveLength(1);
-    expect(text).not.toContain("4,128");
+    expect(text).toContain("4366");
+    expect(findNodes(buildCertDefinition(big, checked(c)), (n) => n.text === "12630 lb")).toHaveLength(1);
+    expect(text).not.toContain("4,366");
     const dflt = textOf(buildCertDefinition(big));
-    expect(dflt).toContain("4,128");
-    expect(findNodes(buildCertDefinition(big), (n) => n.text === "11,415 lb")).toHaveLength(1);
+    expect(dflt).toContain("4,366");
+    expect(findNodes(buildCertDefinition(big), (n) => n.text === "12,630 lb")).toHaveLength(1);
   });
 });
 
@@ -241,11 +241,11 @@ describe("buildCertDefinition: a part row's weight carries the unit (weights des
 
 describe("buildCertDefinition — the date knob maps to the two same-style header slots", () => {
   it.each([
-    ["M/D/YYYY", "8/3/2026", "7/29/2026"],
-    ["MM/DD/YYYY", "08/03/2026", "07/29/2026"],
-    ["YYYY-MM-DD", "2026-08-03", "2026-07-29"],
-    ["MMMM D, YYYY", "August 3, 2026", "July 29, 2026"],
-    ["MMM - DD - YYYY", "Aug - 03 - 2026", "Jul - 29 - 2026"],
+    ["M/D/YYYY", "8/7/2026", "7/23/2026"],
+    ["MM/DD/YYYY", "08/07/2026", "07/23/2026"],
+    ["YYYY-MM-DD", "2026-08-07", "2026-07-23"],
+    ["MMMM D, YYYY", "August 7, 2026", "July 23, 2026"],
+    ["MMM - DD - YYYY", "Aug - 07 - 2026", "Jul - 23 - 2026"],
   ])("renders both header dates as %s", (format, printDate, entryDate) => {
     const c = cfg();
     c.formats.dateFormat = format as TemplateConfig["formats"]["dateFormat"];
@@ -256,8 +256,8 @@ describe("buildCertDefinition — the date knob maps to the two same-style heade
 
   it("defaults to the sample's MM/DD/YYYY style", () => {
     const text = textOf(buildCertDefinition(sampleCert()));
-    expect(text).toContain("Date: 08/03/2026");
-    expect(text).toContain("Entry Date: 07/29/2026");
+    expect(text).toContain("Date: 08/07/2026");
+    expect(text).toContain("Entry Date: 07/23/2026");
   });
 });
 
@@ -274,7 +274,7 @@ describe("buildCertDefinition — the §5.6 belt", () => {
     sectionOf(c, "signature").visible = false;
     const validated = checked(c); // accepted — contrast with the traveler's locked refusals
     const text = textOf(buildCertDefinition(sampleCert(), validated));
-    expect(text).not.toContain("We certify that the listed Parts / Materials");
+    expect(text).not.toContain("We certify that the parts listed");
     expect(text).not.toContain("Alex Example");
   });
 
@@ -291,7 +291,7 @@ describe("buildCertDefinition — the §5.6 belt", () => {
     const parties = sectionOf(c, "parties");
     parties.fields = parties.fields.filter((f) => f.key !== "material");
     const text = textOf(buildCertDefinition(sampleCert(), c));
-    expect(text).toContain("Material: steel");
+    expect(text).toContain("Material: carbon steel");
   });
 });
 
@@ -305,7 +305,7 @@ describe("buildCertDefinition — §3.21 exclusion is structural, config cannot 
   it("no config surface can bind min, max, scale column, pass/fail or override", () => {
     const c = cfg();
     for (const s of c.sections) for (const f of s.fields) if (f.label !== null) continue;
-    // Re-label every field that carries one; the failing 25.6 reading is in the sample.
+    // Re-label every field that carries one; the fixture's readings print with no verdict either way.
     fieldOf(c, "requirements", "spec_line").label = "SPEC:";
     const text = textOf(buildCertDefinition(sampleCert(), checked(c)));
     expect(text).not.toMatch(/\bMin\b|\bMax\b|\bPass\b|\bFail\b|\bOverride\b/);
@@ -339,7 +339,7 @@ describe("buildCertDefinition — the signature block is untouched by the conver
 
   it("the default signature block's definition is byte-for-byte the pre-conversion shape", () => {
     const def = buildCertDefinition(sampleCert({
-      signer: { name: "Alex Example", title: "Production Manager", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: null },
+      signer: { name: "Alex Example", title: "Quality Manager", company: "Example Heat Treating - Midland, LLC", signatureDataUri: null },
     }));
     expect(signatureNode(def)).toEqual({
       columns: [
@@ -350,8 +350,8 @@ describe("buildCertDefinition — the signature block is untouched by the conver
             { text: "Alex Example", fontSize: 13, alignment: "center", margin: [0, 0, 0, 2] },
             { canvas: [{ type: "line", x1: 0, y1: 0, x2: 250, y2: 0, lineWidth: 1 }] },
             { text: "Alex Example", fontSize: 10, margin: [4, 3, 0, 0] },
-            { text: "Production Manager", fontSize: 10, margin: [4, 1, 0, 0] },
-            { text: "Example Heat Treating - Alabama, LLC", fontSize: 10, margin: [4, 1, 0, 0] },
+            { text: "Quality Manager", fontSize: 10, margin: [4, 1, 0, 0] },
+            { text: "Example Heat Treating - Midland, LLC", fontSize: 10, margin: [4, 1, 0, 0] },
           ],
         },
       ],
@@ -363,7 +363,7 @@ describe("buildCertDefinition — the signature block is untouched by the conver
     const withImage = await renderPdf(buildCertDefinition(sampleCert()));
     expect(paintedImageCounts(withImage)).toEqual([1]);
     const noImage = await renderPdf(buildCertDefinition(sampleCert({
-      signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: null },
+      signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Midland, LLC", signatureDataUri: null },
     })));
     expect(paintedImageCounts(noImage)).toEqual([0]);
     expect(drawnText(noImage)).toContain("Alex Example");
@@ -387,7 +387,7 @@ describe("buildCertDefinition — multi-part certs stay one document", () => {
 
   it("a single-part cert stays heading-free — the §3.21 sample shape (ruling 27)", () => {
     const text = textOf(buildCertDefinition(sampleCert()));
-    expect(text).not.toContain("DEMO01-HT — Track Shoe, Vehicular");
+    expect(text).not.toContain("DEMO01-HT — Link Plate, Conveyor");
   });
 
   it("hiding the part_heading field drops the headings but keeps the grouped grids", () => {
@@ -396,7 +396,7 @@ describe("buildCertDefinition — multi-part certs stay one document", () => {
     const text = textOf(buildCertDefinition(twoPartCert(), checked(c)));
     expect(text).not.toContain("PART-A — Part A");
     expect(text).not.toContain("PART-B — Part B");
-    expect(text).toContain("Were heat treated as per P.O. NONE to HRC:"); // the grids remain
+    expect(text).toContain("Hardened per customer drawing to HRC:"); // the grids remain
   });
 });
 
@@ -460,7 +460,7 @@ describe("buildCertDefinition — pageFooter knob and continuation band", () => 
   it("the knob OFF keeps the static company-strip footer; the margins are today's", () => {
     const dflt = buildCertDefinition(sampleCert());
     expect(dflt.pageFooterSpec).toBeUndefined();
-    expect(textOf(dflt.footer)).toContain("Phone: 256-555-0100");
+    expect(textOf(dflt.footer)).toContain("Phone: 202-555-0100");
     expect(dflt.pageMargins).toEqual([24, 24, 24, 44]);
   });
 
@@ -470,7 +470,7 @@ describe("buildCertDefinition — pageFooter knob and continuation band", () => 
     const def = buildCertDefinition(sampleCert(), checked(c));
     expect(def.footer).toBeUndefined();
     expect(def.pageFooterSpec!.kind).toBe("pageNofM");
-    expect(textOf(def.pageFooterSpec!.above)).toContain("Phone: 256-555-0100");
+    expect(textOf(def.pageFooterSpec!.above)).toContain("Phone: 202-555-0100");
     expect(def.pageMargins).toEqual([24, 24, 24, 44]);
   });
 
@@ -486,7 +486,7 @@ describe("buildCertDefinition — pageFooter knob and continuation band", () => 
   it("the definition carries the cert's identity band for continuation pages", () => {
     const def = buildCertDefinition(sampleCert());
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Order No.: 92036-3");
+    expect(band).toContain("Order No.: 58217-3");
     expect(band).toContain("(continued)");
     expect(def.continuationHeaderSpec!.overflowTopMargin).toBeGreaterThanOrEqual(36);
   });
@@ -497,15 +497,15 @@ describe("buildCertDefinition — pageFooter knob and continuation band", () => 
     fieldOf(c, "header", "order_no").visible = false;
     const def = buildCertDefinition(sampleCert(), checked(c));
     const band = allText(def.continuationHeaderSpec!.content).join("\n");
-    expect(band).toContain("Job No.: 92036-3");
+    expect(band).toContain("Job No.: 58217-3");
     // …while the sheet body honours the hide.
     expect(textOf(def.content)).not.toContain("Job No.:");
   });
 
   it("a reading-heavy cert overflows LETTER and repeats its identity on page 2 (the live overflow path)", async () => {
-    const readings = Array.from({ length: 150 }, (_, i) => 28 + (i % 5) * 0.1);
+    const readings = Array.from({ length: 150 }, (_, i) => 40 + (i % 5) * 0.1);
     const wide = sampleCert({
-      requirements: [{ lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", specification: "Were heat treated as per P.O. NONE", scale: "HRC", readings }],
+      requirements: [{ lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", specification: "Hardened per customer drawing", scale: "HRC", readings }],
     });
     const pdf = await renderPdf(buildCertDefinition(wide));
     expect(pageCount(pdf)).toBeGreaterThanOrEqual(2);
@@ -555,7 +555,7 @@ async function makeBillTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
@@ -563,21 +563,21 @@ async function makeBillTo(customerId: string) {
 let partSeq = 0;
 async function makeInspectedPart(customerId: string) {
   partSeq += 1;
-  const material = await prisma.material.create({ data: { name: `steel ${partSeq}` } });
+  const material = await prisma.material.create({ data: { name: `carbon steel ${partSeq}` } });
   const scale = await prisma.inspectionScale.create({ data: { name: `HRC${partSeq}` } });
   const code = await prisma.inspectionCode.create({
-    data: { name: `Were heat treated as per P.O. NONE (${partSeq})`, defaultScaleId: scale.id },
+    data: { name: `Hardened per customer drawing (${partSeq})`, defaultScaleId: scale.id },
   });
   const part = await prisma.part.create({
     data: {
-      customerId, partNumber: `DEMO01-HT-${partSeq}`, name: "Track Shoe, Vehicular",
-      description: "D-001", eachWeight: "21.5000", materialId: material.id,
+      customerId, partNumber: `DEMO01-HT-${partSeq}`, name: "Link Plate, Conveyor",
+      description: "D-001", eachWeight: "18.5000", materialId: material.id,
     },
   });
   await prisma.partInspection.create({
     data: {
       partId: part.id, inspectionCodeId: code.id, scaleId: scale.id,
-      min: "28.0000", max: "32.0000", sampleQty: "9", location: "flange OD", sort: 1,
+      min: "40.0000", max: "45.0000", sampleQty: "9", location: "flange OD", sort: 1,
     },
   });
   const stepCode = await prisma.processStepCode.create({ data: { code: `CP-${partSeq}`, name: "Austenitize" } });
@@ -599,12 +599,12 @@ async function makeSigner(): Promise<User> {
 async function certFor(customer: Customer): Promise<{ cert: CertDetail; user: User; order: OrderDetail }> {
   const part = await makeInspectedPart(customer.id);
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, poNumber: "DEMO-PO-24115",
-    lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+    customerId: customer.id, poNumber: "DEMO-PO-60418",
+    lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
   }));
   let cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
   cert = await asSystem(() => replaceReadings(cert.id, {
-    requirements: [{ id: cert.requirements[0].id, readings: [{ value: 30 }, { value: 31 }] }],
+    requirements: [{ id: cert.requirements[0].id, readings: [{ value: 42 }, { value: 43 }] }],
   }, { afterPrint: false }));
   const user = await makeSigner();
   return { cert, user, order };
@@ -667,7 +667,7 @@ describe("printCert — resolution stamps the version and binds cert_statement f
     const text = drawnText(pdf);
     expect(text).toContain("CONFIG-STATEMENT-MARKER");
     // The contract-default statement is not reached — the template's own block wins at the seam.
-    expect(text).not.toContain("We certify that the listed Parts");
+    expect(text).not.toContain("We certify that the parts listed");
   });
 
   it("the pageFooter knob prints per-page numbers; the default prints none", async () => {

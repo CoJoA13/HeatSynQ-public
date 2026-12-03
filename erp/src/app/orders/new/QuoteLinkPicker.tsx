@@ -6,6 +6,7 @@ import { quoteWindowLabel } from "@/lib/quote-window";
 import { useLatest } from "@/lib/use-latest";
 import type { Gate } from "@/lib/permission-ui";
 import { INPUT_COMPACT, LINK } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
 
 // Mirrors src/server/quote-links.ts's QuoteLinkCandidate (and /api/quotes/eligible's payload) —
 // not imported from src/server/**, the usual client/server-boundary reason (CLAUDE.md).
@@ -100,12 +101,12 @@ export function QuoteLinkPicker({
   if (!viewAllowed) {
     return (
       <p className="mt-2 text-xs text-ink-500">
-        Quote link: preview requires orders.view — saving still applies the server&apos;s auto-link.
+        Quote link: preview requires {permissionPhrase(["orders.view"])} — saving still applies the server&apos;s auto-link.
       </p>
     );
   }
   if (!state || state.status === "loading") {
-    return <p className="mt-2 text-xs text-ink-500">Checking quotes…</p>;
+    return <p className="mt-2 text-xs text-ink-500">Loading…</p>;
   }
   if (state.status === "error") {
     return (

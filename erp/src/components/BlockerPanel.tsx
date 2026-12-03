@@ -3,7 +3,7 @@
 // export link), which is the brief's stated ceiling for extracting rather than copying a second
 // time — see CLAUDE.md's "blocked deletes need discoverable blockers" note. A refused delete is
 // not a dead end: this says plainly what is using the row, links to each one, and offers an
-// export instead of leaving the admin to guess (the Visual Shop trap this app is escaping).
+// export instead of leaving the admin to guess (the legacy system's trap this app is escaping).
 // `model` mirrors src/server/reference-blockers.ts's own Blocker type (kept as a separate literal
 // here rather than imported, same as always — client components must not import src/server/**).
 // Optional: only rows produced by `findBlockers` carry it (the registry entry's own Prisma model
@@ -29,7 +29,7 @@ export function BlockerPanel({
   action?: string;
   /** Optional guidance for callers where the block may be permanent. Naming what is blocking is
    *  only most of the job: if no action the user can take will ever clear the block, saying so —
-   *  and saying what to do instead — is the difference between a guard and the Visual Shop dead
+   *  and saying what to do instead — is the difference between a guard and the legacy system's dead
    *  end this whole mechanism exists to avoid. */
   note?: string;
 }) {

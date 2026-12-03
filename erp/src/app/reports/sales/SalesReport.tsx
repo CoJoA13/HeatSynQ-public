@@ -24,6 +24,9 @@ import { exportState } from "@/lib/report-export-state";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { salesEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/reports/sales.ts's row types — NOT imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -56,7 +59,7 @@ const GROUP_HEADER: Record<"customer" | "part" | "month", string> = {
 const KIND_LABEL: Record<Kind, string> = { INVOICE: "Invoice", CREDIT: "Credit" };
 
 export function SalesReport() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   const customersGate = gate(perms, "customers.view");
 
@@ -67,9 +70,6 @@ export function SalesReport() {
 
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [result, setResult] = useState<SalesResult>({ groupBy: "none", rows: [], total: 0, invoiceCount: 0 });
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
-  // never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Codex fix 3: option-fetch failures live in their OWN state. The report load()'s setError(null)
   // on success must not erase a customer options failure — that would leave a silently truncated
@@ -102,14 +102,13 @@ export function SalesReport() {
     try {
       data = await api<SalesResult>(`/api/reports/sales${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setResult(data);
     setAppliedQuery(query);
     setError(null);
-    setLoaded(true);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -125,16 +124,14 @@ export function SalesReport() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Sales" subtitle="Basis: Finalized date" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
@@ -187,12 +184,19 @@ export function SalesReport() {
         </div>
       </section>
 
-      <p className="mb-2 text-sm text-ink-500">
-        {formatNumber(result.invoiceCount)} document{result.invoiceCount === 1 ? "" : "s"} · net revenue{" "}
-        <span className="font-medium">{formatMoney(result.total)}</span> (ex-tax)
-      </p>
+      {/* Only once a result is on screen (`exportable`, the leaf's "a successful load has produced a
+          displayable result"): before the first read lands, and when it fails, the totals of a
+          result that was never read are not zero. A failed reload keeps the line with its table. */}
+      {exportable && (
+        <p className="mb-2 text-sm text-ink-500">
+          {formatNumber(result.invoiceCount)} document{result.invoiceCount === 1 ? "" : "s"} · net revenue{" "}
+          <span className="font-medium">{formatMoney(result.total)}</span> (ex-tax)
+        </p>
+      )}
 
       <div className={`${CARD_FLUSH} overflow-x-auto ${showingStale ? "opacity-60" : ""}`}>
+        <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: error !== null, count: result.rows.length })}
+                      words={salesEmptyWords({ from, to, customer: pickedLabel(customerOptions(customers), customerId) })} className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -230,11 +234,6 @@ export function SalesReport() {
                 <td className={`${TABLE_CELL} text-right tabular-nums`}>{formatNumber(r.revenue, 2)}</td>
               </tr>
             ))}
-            {result.rows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={isDetail ? 5 : 3} className="p-4 text-center text-ink-500">No invoiced revenue in range</td>
-              </tr>
-            )}
           </tbody>
           {result.rows.length > 0 && (
             <tfoot>
@@ -255,6 +254,7 @@ export function SalesReport() {
             </tfoot>
           )}
         </table>
+        </FilteredList>
       </div>
     </div>
   );

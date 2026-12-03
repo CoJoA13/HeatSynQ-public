@@ -4,6 +4,8 @@ import { createCustomer } from "@/server/customers";
 import { listAddresses, addAddress, updateAddress, deleteAddress } from "@/server/customer-addresses";
 import { listContacts, addContact, updateContact, deleteContact } from "@/server/customer-contacts";
 import * as audit from "@/server/audit";
+import { readableMessage } from "@/server/error-message";
+import { refusedTooBig } from "./helpers/zod-too-big";
 const { readAudit } = audit;
 
 async function customer() {
@@ -19,6 +21,23 @@ describe("customer addresses", () => {
     await addAddress(id, { kind: "SHIP_TO", name: "Dock 2" });
     const rows = await listAddresses(id);
     expect(rows.map((a) => `${a.kind}:${a.name}`)).toEqual(["SHIP_TO:Dock 2", "BILL_TO:Accounts Payable"]);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-77 to T-81. The Add address row
+  // refuses a box past its limit before it sends (the customer page's `addAddress`), and each
+  // figure is the one this schema reads from src/lib/customer-boxes.ts. Spelled out here, never
+  // read from the leaf. The schema does not trim, so a text at the limit is stored as sent and one
+  // more space is refused.
+  it.each([
+    ["name", 200], ["street", 200], ["city", 100], ["state", 50], ["zip", 20],
+  ] as const)("%s is stored at %i characters as sent, and refused one over (ruling 17)", async (field, max) => {
+    const id = await customer();
+    const atLimit = ` ${"x".repeat(max - 1)}`;
+    await addAddress(id, { kind: "SHIP_TO", [field]: atLimit });
+    expect((await listAddresses(id)).map((a) => a[field])).toEqual([atLimit]);
+    await refusedTooBig(() => addAddress(id, { kind: "SHIP_TO", [field]: "x".repeat(max + 1) }), [field], max);
+    await refusedTooBig(() => addAddress(id, { kind: "SHIP_TO", [field]: `${"x".repeat(max)} ` }), [field], max);
+    expect(await prisma.customerAddress.count()).toBe(1);
   });
 
   it("makes the first address of a kind the default automatically", async () => {
@@ -201,6 +220,35 @@ describe("customer contacts", () => {
     const id = await customer();
     await expect(addContact(id, { email: "x@y.test" })).rejects.toThrow();
     await expect(addContact(id, { name: "X", email: "not-an-email" })).rejects.toThrow();
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-88 to T-91. The Add contact row
+  // refuses a box before it sends (the customer page's `addContact`), and each limit, and the
+  // email's whole rule, is what this schema reads from src/lib/customer-boxes.ts. Spelled out
+  // here, never read from the leaf. Name is trimmed before it is measured; Email and Phone are
+  // measured as sent.
+  it("Name, Email and Phone are stored at their limits and refused one over (ruling 17)", async () => {
+    const id = await customer();
+    const email = `${"a".repeat(195)}@b.co`;
+    const phone = ` ${"5".repeat(49)}`;
+    await addContact(id, { name: ` ${"n".repeat(200)} `, email, phone });
+    expect((await listContacts(id)).map((c) => [c.name, c.email, c.phone])).toEqual([["n".repeat(200), email, phone]]);
+    await refusedTooBig(() => addContact(id, { name: "n".repeat(201) }), ["name"], 200);
+    await refusedTooBig(() => addContact(id, { name: "X", email: `a${email}` }), ["email"], 200);
+    await refusedTooBig(() => addContact(id, { name: "X", phone: "5".repeat(51) }), ["phone"], 50);
+    await refusedTooBig(() => addContact(id, { name: "X", phone: `${"5".repeat(50)} ` }), ["phone"], 50);
+    expect(await prisma.customerContact.count()).toBe(1);
+  });
+
+  it("an email is an address or blank, measured as sent: the first thing said of a bad one is its shape (ruling 17)", async () => {
+    const id = await customer();
+    const said = (email: string) => addContact(id, { name: "X", email }).then(() => "stored", (e) => readableMessage(e));
+    for (const email of ["nope", "a@b", " ", " pat@example.com", "pat@example.com ", "x".repeat(250)]) {
+      expect(await said(email), JSON.stringify(email)).toBe("email: Invalid email address");
+    }
+    expect(await said("")).toBe("stored");
+    expect(await said("pat@example.com")).toBe("stored");
+    expect(await prisma.customerContact.count()).toBe(2);
   });
 
   it("accepts a blank email — phone-only contacts are normal", async () => {

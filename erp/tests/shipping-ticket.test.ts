@@ -67,8 +67,8 @@ async function makePart(customerId: string): Promise<Part> {
   partSeq += 1;
   return prisma.part.create({
     data: {
-      customerId, partNumber: `TP-${partSeq}`, name: `Track Shoe ${partSeq}`,
-      description: "D-001", eachWeight: "21.5000",
+      customerId, partNumber: `TP-${partSeq}`, name: `Link Plate ${partSeq}`,
+      description: "D-001", eachWeight: "18.5000",
     },
   });
 }
@@ -85,13 +85,13 @@ async function makeAddresses(customerId: string) {
   await prisma.customerAddress.create({
     data: {
       customerId, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   return prisma.customerAddress.create({
     data: {
       customerId, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
 }
@@ -101,9 +101,9 @@ async function orderFor(customer: Customer, opts: { poNumber?: string; qty?: num
   await giveSteps(part.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id,
-    poNumber: opts.poNumber ?? "DEMO-PO-24115",
+    poNumber: opts.poNumber ?? "DEMO-PO-60418",
     customerJobNo: "JOB-9",
-    lines: [{ partId: part.id, qty: opts.qty ?? 192, weight: opts.weight ?? "4128.00" }],
+    lines: [{ partId: part.id, qty: opts.qty ?? 236, weight: opts.weight ?? "4366.00" }],
   }));
   return order;
 }
@@ -125,7 +125,7 @@ async function oneOrderShipment(): Promise<{ shipper: ShipperDetail; order: Orde
   const shipTo = await makeAddresses(customer.id);
   const order = await orderFor(customer);
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id, route: "South",
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id, route: "South",
     orders: [shipOrderInput(order)],
   }, { canOverrideCreditHold: false }));
   return { shipper, order, customer };
@@ -139,7 +139,7 @@ async function twoOrderShipment(): Promise<{
   const orderA = await orderFor(customer, { poNumber: "PO-A" });
   const orderB = await orderFor(customer, { poNumber: "PO-B", qty: 8, weight: "96.00" });
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
     orders: [shipOrderInput(orderA), shipOrderInput(orderB, false)],
   }, { canOverrideCreditHold: false }));
   return { shipper, orderA, orderB, customer };
@@ -150,17 +150,17 @@ async function twoOrderShipment(): Promise<{
 function sampleTicket(overrides: Partial<TicketData> = {}): TicketData {
   return {
     company: {
-      name: "Example Heat Treating - Alabama,", address: "1201 Front St", phone: "(256) 555-0100",
+      name: "Example Heat Treating - Midland,", address: "1201 Front St", phone: "(202) 555-0100",
       liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH.",
     },
-    soldTo: { code: "9054", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    shipTo: { code: "", attn: "", name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" },
-    orderLabel: "92036-3", orderNumber: 92036, shipDate: "2026-07-29",
-    poNumber: "DEMO-PO-24115", packingListNo: 92826, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
-    lines: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
+    soldTo: { code: "5132", attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    shipTo: { code: "", attn: "", name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" },
+    orderLabel: "58217-3", orderNumber: 58217, shipDate: "2026-07-23",
+    poNumber: "DEMO-PO-60418", packingListNo: 61744, customerJobNo: "JOB-9", route: "South", carrierName: "Customer",
+    lines: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
     containers: [{ typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 42.5 }],
     serials: [{ serial: "SN-0001", description: "Heat A1" }],
-    shippedComplete: true, totalQty: 192,
+    shippedComplete: true, totalQty: 236,
     ...overrides,
   };
 }
@@ -178,16 +178,16 @@ describe("buildShippingTicketDefinition", () => {
   it("prints every block the sample carries", () => {
     const text = allText(buildShippingTicketDefinition([sampleTicket()])).join("\n");
     expect(text).toContain("Shipping Ticket");
-    expect(text).toContain("Order No.: 92036-3");
-    expect(text).toContain("Ship Date: 7/29/2026");
+    expect(text).toContain("Order No.: 58217-3");
+    expect(text).toContain("Ship Date: 7/23/2026");
     expect(text).toContain("Sold To:");
-    expect(text).toContain("9054");                       // customer code in the Sold To corner
+    expect(text).toContain("5132");                       // customer code in the Sold To corner
     expect(text).toContain("Ship To:");
-    expect(text).toContain("Example Coating");                // the ship-to address's own name
+    expect(text).toContain("Example Finishing");                // the ship-to address's own name
     expect(text).toContain("Purchase Order Number");
-    expect(text).toContain("DEMO-PO-24115");
+    expect(text).toContain("DEMO-PO-60418");
     expect(text).toContain("Packing List No");
-    expect(text).toContain("092826");                     // zero-padded exactly as the sample prints it
+    expect(text).toContain("061744");                     // zero-padded to six digits, as the paper prints it
     expect(text).toContain("Customer Job No");
     expect(text).toContain("JOB-9");
     expect(text).toContain("Route");
@@ -195,7 +195,7 @@ describe("buildShippingTicketDefinition", () => {
     expect(text).toContain("Carrier");
     expect(text).toContain("Customer");
     expect(text).toContain("DEMO01-HT");
-    expect(text).toContain("Track Shoe, Vehicular");
+    expect(text).toContain("Link Plate, Conveyor");
     expect(text).toContain("D-001");
     expect(text).toContain("Container Type");
     // Whole cells, old wording or new: the count column's heading in both halves of the table.
@@ -214,11 +214,11 @@ describe("buildShippingTicketDefinition", () => {
     expect(allText(buildShippingTicketDefinition([sampleTicket()])).filter((t) => t === "Net weight:" || t === "Pounds Shipped:"))
       .toEqual(["Net weight:", "Net weight:"]);
     const sheet = buildShippingTicketDefinition([sampleTicket()]);
-    expect(totalsRows(sheet)).toContainEqual(["Net weight:", "4,128.00 lb"]);
-    expect(stripRows(sheet)).toEqual([["Quantity Shipped:", "192.00"], ["Net weight:", "4,128.00 lb"]]);
+    expect(totalsRows(sheet)).toContainEqual(["Net weight:", "4,366.00 lb"]);
+    expect(stripRows(sheet)).toEqual([["Quantity Shipped:", "236.00"], ["Net weight:", "4,366.00 lb"]]);
     expect(text).toContain("Received By:");
-    expect(text).toContain("Order No.: 92036");           // the tear-off's bare order number
-    expect(text).toContain("Shipped ON: 07/29/2026");
+    expect(text).toContain("Order No.: 58217");           // the tear-off's bare order number
+    expect(text).toContain("Shipped ON: 07/23/2026");
     expect(text).toContain("Sold To: Demo Components Corporation");
   });
 
@@ -564,7 +564,7 @@ describe("readShippingTicketData", () => {
   beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
 
   it("assembles the sample's blocks: parties, field strip, lines, containers, printable serials", async () => {
-    await asSystem(() => setSetting("company_name", "Example Heat Treating - Alabama,"));
+    await asSystem(() => setSetting("company_name", "Example Heat Treating - Midland,"));
     const customer = await makeCustomer();
     const shipTo = await makeAddresses(customer.id);
     const order = await orderFor(customer);
@@ -581,7 +581,7 @@ describe("readShippingTicketData", () => {
     });
 
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       route: "South", carrierId: null,
       orders: [{
         ...shipOrderInput(order),
@@ -598,28 +598,28 @@ describe("readShippingTicketData", () => {
     const settings = { ...(await ticketSettings()), liabilityText: "LIABILITY TEXT UNDER TEST" };
     const [ticket] = await readShippingTicketData(prisma, shipper.id, settings);
 
-    expect(ticket.company.name).toBe("Example Heat Treating - Alabama,");
+    expect(ticket.company.name).toBe("Example Heat Treating - Midland,");
     expect(ticket.company.liabilityText).toBe("LIABILITY TEXT UNDER TEST");
     expect(ticket.soldTo.code).toBe(customer.code);
     expect(ticket.soldTo.name).toBe(customer.name);
     expect(ticket.soldTo.attn).toBe("Accounts payable"); // R14 (#671): the bill-to row's name, stacked above the customer's
     expect(ticket.soldTo.street).toBe("300 Example Way");   // the default BILL_TO address
     expect(ticket.shipTo.name).toBe("Demo Components Corporation");
-    expect(ticket.shipTo.zip).toBe("36201");
+    expect(ticket.shipTo.zip).toBe("00122");
     expect(ticket.orderLabel).toBe(`${order.orderNumber}-1`);
-    expect(ticket.shipDate).toBe("2026-07-29");
-    expect(ticket.poNumber).toBe("DEMO-PO-24115");
+    expect(ticket.shipDate).toBe("2026-07-23");
+    expect(ticket.poNumber).toBe("DEMO-PO-60418");
     expect(ticket.packingListNo).toBe(shipper.shipperNumber);
     expect(ticket.customerJobNo).toBe("JOB-9");
     expect(ticket.route).toBe("South");
     expect(ticket.lines).toEqual([{
-      qty: 192, partNumber: order.lines[0].part.partNumber, partName: order.lines[0].part.name,
-      partDescription: "D-001", pounds: 4128,
+      qty: 236, partNumber: order.lines[0].part.partNumber, partName: order.lines[0].part.name,
+      partDescription: "D-001", pounds: 4366,
     }]);
     expect(ticket.containers).toEqual([{ typeName: "Bin", count: 3, customerContainerId: "DEMO-COMP-77", tareEach: 12.25 }]);
     expect(ticket.serials).toEqual([{ serial: "SN-1", description: "Heat A1" }]);  // printOnShipper only
     expect(ticket.shippedComplete).toBe(true);
-    expect(ticket.totalQty).toBe(192);
+    expect(ticket.totalQty).toBe(236);
   });
 
   it("marks the ticket incomplete when any line is still open", async () => {
@@ -632,7 +632,7 @@ describe("readShippingTicketData", () => {
     const partialB = shipOrderInput(orderB, false);
     partialB.lines[0].qty = 4;
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [shipOrderInput(orderA), partialB],
     }, { canOverrideCreditHold: false }));
     const settings = await ticketSettings();
@@ -647,7 +647,7 @@ describe("readShippingTicketData", () => {
     const shipTo = await makeAddresses(customer.id);
     const order = await orderFor(customer);
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [shipOrderInput(order, false)], // ships the line's full quantity, no tick
     }, { canOverrideCreditHold: false }));
     const data = await readShippingTicketData(prisma, shipper.id, await ticketSettings());
@@ -708,15 +708,15 @@ describe("readShippingTicketData", () => {
     // number of pounds (3 at 3.05 on a kept row, 2 at 7.75), a gross that is not the net, and a
     // second order with no gross. The paper's rows are built from those cells.
     expect({ page: page.map((t) => [t.net, t.tare, t.gross]), paper: sheets.map(totalsRows) }).toEqual({
-      page: [["4,128.00", "24.65", "4,152.65"], ["96.00", NOT_ENTERED, NOT_AVAILABLE]],
+      page: [["4,366.00", "24.65", "4,390.65"], ["96.00", NOT_ENTERED, NOT_AVAILABLE]],
       paper: [
-        [["Quantity Shipped:", "192"], ["Net weight:", `${page[0].net} lb`],
+        [["Quantity Shipped:", "236"], ["Net weight:", `${page[0].net} lb`],
           ["Tare:", `${page[0].tare} lb`], ["Gross weight:", `${page[0].gross} lb`]],
         [["Quantity Shipped:", "8"], ["Net weight:", `${page[1].net} lb`]],
       ],
     });
     expect(sheets.map(stripRows)).toEqual([
-      [["Quantity Shipped:", "192.00"], ["Net weight:", `${page[0].net} lb`]],
+      [["Quantity Shipped:", "236.00"], ["Net weight:", `${page[0].net} lb`]],
       [["Quantity Shipped:", "8.00"], ["Net weight:", `${page[1].net} lb`]],
     ]);
   });

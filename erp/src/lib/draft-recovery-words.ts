@@ -12,7 +12,8 @@ import type { EditorView } from "./draft-store";
 export type EditorMode = EditorView<unknown, unknown, unknown>["mode"];
 
 /** `loading`'s sentence, its only one. */
-export const CHECKING_ACCESS = "Checking access to this editor…";
+// Ruling 13 (WORDING.md 2.3): one word while a read is out, `Loading…`, in place of seven.
+export const CHECKING_ACCESS = "Loading…";
 /** `unavailable`'s first sentence. */
 export const EDITOR_UNAVAILABLE = "This editor is unavailable.";
 /** `error`'s first sentence. */

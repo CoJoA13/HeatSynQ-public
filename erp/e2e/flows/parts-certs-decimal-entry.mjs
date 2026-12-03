@@ -7,12 +7,20 @@
 //   - The same part's Inspections: the Hardness row's Min `-1` on blur is named with its code in
 //     the Inspections section's own message (P6 step 5c), the box goes back and no PATCH of the
 //     row is sent.
+//   - The hold on the same part page (ruling 17, PR 7b). An Identity box: a Process name of 201
+//     characters is kept in its box, marked Not saved, under `Process name must be at most 200
+//     characters.`, the Identity & defaults tab is badged, no PATCH of the part is sent, and
+//     Restore clears it (T-114). A saved inspection row's cell: the Hardness row's Location of 201
+//     characters is kept under `<code name>: Location must be at most 200 characters.`, the
+//     Specifications & inspections tab is badged, no PATCH of the row is sent, and Restore clears
+//     it (T-119).
 //   - A certification: an order keyed on the cert part mints its order-scope cert, and in the
 //     Hardness block readings `-1` and `1.23456` with Save readings list both refusals, one line
 //     each, in that block's own red line, and no PUT of readings is sent. The block's Discard
 //     (ruling 28) then puts back its saved readings, none, and takes the red line with it.
 //
-// The part's stored Each weight and inspection rows are read before and after and must not move;
+// The part's stored Each weight, Process name and inspection rows are read before and after and
+// must not move (a held text is never sent, and each is restored before its step returns);
 // cert-results-print reads that part's inspections when its own cert is created, so nothing here
 // writes them. The one write is the order this flow keys against the shipping fixture customer,
 // which fixture cleanup removes with that customer's other orders; its cert is this flow's own and
@@ -21,7 +29,7 @@
 import assert from "node:assert/strict";
 import { createOrderViaUi, openOrderTab } from "../lib/orders.mjs";
 import { readJson } from "../lib/order-entry-workspace.mjs";
-import { assertNeverVisible, waitForValue } from "../lib/ui.mjs";
+import { assertNeverVisible, waitForState, waitForValue } from "../lib/ui.mjs";
 import { panelMessage, redLine, waitForRedLines, watchRequests } from "../lib/refusal-lines.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
 import { glanceValue } from "../lib/invoicing.mjs";
@@ -31,7 +39,8 @@ export async function run(page, shot, ctx) {
   await certReadings(page, shot, ctx);
 }
 
-/** The part page: Each weight, then a saved inspection row's Min. Refusals only. */
+/** The part page: Each weight, a held Process name, a saved inspection row's Min, then that row's
+ *  held Location. Refusals and holds only: nothing is written. */
 async function partPage(page, shot, ctx) {
   const { fixtures } = ctx;
   const partId = fixtures.certPartId;
@@ -61,6 +70,8 @@ async function partPage(page, shot, ctx) {
   partPatches.stop();
   assert.equal(await storedEachWeight(), startingEachWeight, "a refused Each weight must not change what is stored");
 
+  await heldProcessName(page, shot, ctx, partPath);
+
   // Inspections: the fixture's first row is Hardness (sort 1). The code cell is a select listing
   // every code, so the row is taken by position and its select's value proves which row it is.
   await openRecordTab(page, "Specifications & inspections");
@@ -87,6 +98,98 @@ async function partPage(page, shot, ctx) {
   assert.equal(rowPatches.count(), 0, "a refused inspection Min must send nothing");
   rowPatches.stop();
   assert.deepEqual(await storedInspections(), startingInspections, "a refused inspection Min must not change what is stored");
+
+  await heldInspectionLocation(page, shot, ctx, { row, inspectionsPath, startingInspections });
+}
+
+/** The hold on the part's Identity card (ruling 17, PR 7b, T-114), with Identity & defaults open:
+ *  a Process name past its 200 characters is not sent and not put back. It stays in its box,
+ *  marked Not saved, with its sentence under it, and its tab is badged, until Restore. The count
+ *  is read after a read of the part through the API, issued once the screen has settled. */
+async function heldProcessName(page, shot, ctx, partPath) {
+  const storedName = async () => (await readJson(page, ctx, partPath)).processName;
+  const before = await storedName();
+  assert.equal(typeof before, "string", "the part's stored Process name must be a text, blank or not");
+
+  const box = page.getByRole("textbox", { name: "Process name", exact: true });
+  const notSaved = page.getByRole("alert", { name: "Process name not saved", exact: true });
+  const sentence = page.locator('[id="held-processName"]');
+  const badge = page.getByRole("tab", { name: /^Identity & defaults/ }).getByText("Unsaved changes", { exact: true });
+  const longName = "N".repeat(201);
+  await box.waitFor({ state: "visible", timeout: 15000 });
+  await waitForValue(box, before);
+  await assertNeverVisible(badge, "the Identity & defaults tab must not be badged before anything is held", 500);
+
+  const patches = watchRequests(page, "PATCH", partPath, { exact: true });
+  await box.fill(longName);
+  await box.press("Tab");
+  await notSaved.waitFor({ state: "visible" });
+  assert.equal((await sentence.innerText()).trim(), "Process name must be at most 200 characters.");
+  assert.equal(await box.getAttribute("aria-invalid"), "true", "a held box must be marked invalid");
+  assert.equal(await box.getAttribute("aria-describedby"), "held-processName", "a held box must name its sentence");
+  await waitForValue(box, longName);
+  await waitForState(badge, "visible", "the Identity & defaults tab must badge a Process name marked Not saved");
+  await assertNeverVisible(page.getByRole("status", { name: "Process name saved" }), "a held box must not read Saved", 500);
+  assert.equal(await storedName(), before, "a held Process name must not change what is stored");
+  assert.equal(patches.count(), 0, "a Process name that is too long must send nothing");
+  await shot("part-process-name-held-not-saved");
+
+  await page.getByRole("button", { name: "Restore Process name", exact: true }).click();
+  await waitForValue(box, before);
+  await assertNeverVisible(notSaved, "Restore must clear the Not saved mark", 500);
+  await assertNeverVisible(sentence, "Restore must clear the sentence under the box", 500);
+  assert.equal(await box.getAttribute("aria-invalid"), null, "a restored box is no longer marked invalid");
+  await assertNeverVisible(badge, "Restore must take the Identity & defaults tab's badge away", 500);
+  assert.equal(await storedName(), before, "Restore must not change what is stored");
+  assert.equal(patches.count(), 0, "Restore must send nothing");
+  patches.stop();
+}
+
+/** The hold on a saved inspection row (ruling 17, PR 7b, T-119), with Specifications & inspections
+ *  open: the Hardness row's Location past its 200 characters stays in its cell under the row's
+ *  sentence, which leads with the row's inspection code, and the tab is badged, until Restore.
+ *  `row` is the Hardness row the caller already proved by its Code. Location is the row's sixth
+ *  cell (every saved row's box carries the same name, Location), so it is proved by the stored text it shows, and its
+ *  sentence is found through the id the box itself names. Nothing is written. */
+async function heldInspectionLocation(page, shot, ctx, { row, inspectionsPath, startingInspections }) {
+  const { fixtures } = ctx;
+  const codeName = fixtures.inspectionCodeAName;
+  const stored = startingInspections.find((r) => r.inspectionCodeId === fixtures.inspectionCodeAId);
+  assert.ok(stored, "the cert part must carry the Hardness inspection row");
+  assert.notEqual(stored.location, "", "the Hardness row must store a Location, or the cell's column is not proved");
+
+  const location = row.locator("td").nth(5).locator("input");
+  const notSaved = page.getByRole("alert", { name: `${codeName} Location not saved`, exact: true });
+  const badge = page.getByRole("tab", { name: /^Specifications & inspections/ }).getByText("Unsaved changes", { exact: true });
+  const longLocation = "L".repeat(201);
+  await waitForValue(location, stored.location);
+  await assertNeverVisible(badge, "the Specifications & inspections tab must not be badged before anything is held", 500);
+
+  const patches = watchRequests(page, "PATCH", `${inspectionsPath}/`);
+  await location.fill(longLocation);
+  await location.press("Tab");
+  await notSaved.waitFor({ state: "visible" });
+  const sentenceId = await location.getAttribute("aria-describedby");
+  assert.match(String(sentenceId), /^held-/, "a held cell must name its sentence");
+  const sentence = page.locator(`[id="${sentenceId}"]`);
+  assert.equal((await sentence.innerText()).trim(), `${codeName}: Location must be at most 200 characters.`);
+  assert.equal(await location.getAttribute("aria-invalid"), "true", "a held cell must be marked invalid");
+  await waitForValue(location, longLocation);
+  await waitForState(badge, "visible", "the Specifications & inspections tab must badge a Location marked Not saved");
+  await assertNeverVisible(row.getByRole("status", { name: "Location saved" }), "a held cell must not read Saved", 500);
+  assert.deepEqual(await readJson(page, ctx, inspectionsPath), startingInspections, "a held Location must not change what is stored");
+  assert.equal(patches.count(), 0, "a Location that is too long must send nothing");
+  await shot("inspection-location-held-not-saved");
+
+  await page.getByRole("button", { name: `Restore ${codeName} Location`, exact: true }).click();
+  await waitForValue(location, stored.location);
+  await assertNeverVisible(notSaved, "Restore must clear the Not saved mark", 500);
+  await assertNeverVisible(sentence, "Restore must clear the sentence under the cell", 500);
+  assert.equal(await location.getAttribute("aria-invalid"), null, "a restored cell is no longer marked invalid");
+  await assertNeverVisible(badge, "Restore must take the Specifications & inspections tab's badge away", 500);
+  assert.deepEqual(await readJson(page, ctx, inspectionsPath), startingInspections, "Restore must not change what is stored");
+  assert.equal(patches.count(), 0, "Restore must send nothing");
+  patches.stop();
 }
 
 /** A certification this flow owns: two refused readings listed in the block, nothing sent. */

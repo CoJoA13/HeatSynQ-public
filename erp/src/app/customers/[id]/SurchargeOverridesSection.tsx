@@ -22,6 +22,7 @@ import {
   type CustomerSurchargeSaveFields as SaveFields,
 } from "@/lib/customer-surcharge-body";
 import { CARD, INPUT_COMPACT } from "@/lib/ui-classes";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 /** Formats a Decimal(12,2) money value the way the field itself is scaled — the admin
  *  surcharges page `moneyText` precedent (src/app/admin/surcharges/page.tsx). */
@@ -33,7 +34,7 @@ export function SurchargeOverridesSection({
   customerId, perms, onOptionsError,
 }: {
   customerId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
   /** Fix wave 1, Fix 1 (review): the mount fetch's own failure channel, mirroring
    *  parts/[id]/PricingSection.tsx's `onOptionsError` prop. When `onError` was the page's shared
    *  banner (before P6 step 5c), the page's own `load()`, running concurrently on mount, cleared it
@@ -56,7 +57,7 @@ export function SurchargeOverridesSection({
   // pricing specifically — a per-customer surcharge override is a price change, the route's own
   // mustCan+mustDo). The title favors whichever is actually the blocker (PricingSection.tsx's own
   // comment): a user who holds change_prices but not customers.edit sees the edit gate's reason,
-  // not "Requires change_prices" for a control they were never going to be allowed to touch
+  // not `Requires the "change prices" special action.` for a control they were never going to be allowed to touch
   // regardless.
   const disabled = canEdit.disabled || priceGate.disabled;
   const title = canEdit.disabled ? canEdit.title : priceGate.title;
@@ -68,6 +69,8 @@ export function SurchargeOverridesSection({
   // surcharges apart from a mount fetch that is still in flight OR has already failed — and a
   // failed load is the steady state on an error, not a momentary race (Fix 1, fix wave 1 review).
   const [rowsReady, setRowsReady] = useState(false);
+  // A failed first read shows no Loading…: its sentence is the page's options line (ruling 7).
+  const [rowsFailed, setRowsFailed] = useState(false);
 
   // rowsRef mirrors `rows` for save-time reads (surcharges/page.tsx's `rowsRef` precedent): a
   // queued save must compose its payload from the FRESHEST known row, not whatever was on screen
@@ -79,11 +82,19 @@ export function SurchargeOverridesSection({
   const latest = useLatest();
   const load = useCallback(async () => {
     const ticket = latest.next();
-    const r = await api<SurchargeRow[]>(`/api/customers/${customerId}/surcharges`);
+    let r: SurchargeRow[];
+    try {
+      r = await api<SurchargeRow[]>(`/api/customers/${customerId}/surcharges`);
+    } catch (e) {
+      // A current read failed, whichever read it was: the section stops saying Loading….
+      if (latest.isCurrent(ticket)) setRowsFailed(true);
+      throw e;
+    }
     rowsRef.current = r;
     if (!latest.isCurrent(ticket)) return;
     setRows(r);
     setRowsReady(true);
+    setRowsFailed(false);
   }, [customerId, latest]);
   // Routed to `onOptionsError`, not `onError` — see the prop's own doc comment above (Fix 1, fix
   // wave 1 review). Prefixed with its own source (Fix 2, fix wave 2 review), matching page.tsx's
@@ -248,6 +259,7 @@ export function SurchargeOverridesSection({
           active surcharges" while the mount fetch was still in flight or had already failed —
           the empty array `rows` starts at is indistinguishable from a genuinely empty, loaded
           list. */}
+      {!rowsReady && !rowsFailed && <p className="text-sm text-ink-500">Loading…</p>}
       {rowsReady && rows.length === 0 && (
         <p className="text-sm text-ink-500">No active surcharges are configured.</p>
       )}

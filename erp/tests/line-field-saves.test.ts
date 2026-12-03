@@ -33,7 +33,7 @@ const LEAD: Line = { id: "L1", qty: 32, weight: 60 };
 const QTY = fieldKey("L1", "qty");
 const WEIGHT = fieldKey("L1", "weight");
 const BELOW_SHIPPED = "Lead (ACME · P-100): cannot reduce qty below 30 already shipped";
-const NOT_WHOLE = "Lead: quantity must be a whole number of at least 1.";
+const NOT_WHOLE = "Lead: quantity must be a whole number from 1 to 10,000,000.";
 /** What the browser's fetch rejects with when no response arrives. */
 const NO_ANSWER = "Failed to fetch";
 
@@ -928,7 +928,7 @@ describe("scenarios: a save the server did not answer", () => {
 
     it("any refusal the server answers to the restore-save leaves it, however many times", () => {
       const s = lost();
-      for (const [attempt, message] of [[2, BELOW_SHIPPED], [3, NOT_FOUND], [4, "Requires orders.edit"]] as const) {
+      for (const [attempt, message] of [[2, BELOW_SHIPPED], [3, NOT_FOUND], [4, "Requires the Orders edit permission."]] as const) {
         expect(s.restore(QTY)).toBe("send");
         s.fails(attempt, message);
         expect(s.view(QTY)).toEqual(notSaved("32", message));
@@ -1612,11 +1612,22 @@ describe("decimal entry (#517, O4)", () => {
 });
 
 describe("checkLineField", () => {
-  it.each(["0", "-1", "2.5", "4o", "abc", "", "  "])("refuses the quantity %j in the existing words", (text) => {
-    expect(checkLineField("qty", text, "Lead")).toBe("Lead: quantity must be a whole number of at least 1.");
+  it.each(["0", "-1", "2.5", "4o", "abc", "", "  "])("refuses the quantity %j in the existing words, with the ceiling", (text) => {
+    expect(checkLineField("qty", text, "Lead")).toBe("Lead: quantity must be a whole number from 1 to 10,000,000.");
   });
 
   it.each(["1", "40", " 40 ", "40.0"])("accepts the quantity %j", (text) => {
+    expect(checkLineField("qty", text, "Lead")).toBeNull();
+  });
+
+  // Ruling 17, T7: the box's ceiling is the server's `LINE_QTY` (10,000,000), read from
+  // `LINE_QUANTITY` (order-boxes.ts). The page refuses a figure above it in the box's own sentence;
+  // before, it went to the server and came back as the schema path.
+  it.each(["10000001", " 10000001 ", "20000000", "1e8", "2147483648"])("refuses the quantity %j, above the ceiling, in the same sentence", (text) => {
+    expect(checkLineField("qty", text, "Lead")).toBe("Lead: quantity must be a whole number from 1 to 10,000,000.");
+  });
+
+  it.each(["10000000", " 10000000 ", "1e7", "9999999"])("accepts the quantity %j, at the ceiling or under it", (text) => {
     expect(checkLineField("qty", text, "Lead")).toBeNull();
   });
 
@@ -1638,7 +1649,8 @@ describe("checkLineField", () => {
   });
 
   it("names the line it was given", () => {
-    expect(checkLineField("qty", "0", "Line 3")).toBe("Line 3: quantity must be a whole number of at least 1.");
+    expect(checkLineField("qty", "0", "Line 3")).toBe("Line 3: quantity must be a whole number from 1 to 10,000,000.");
+    expect(checkLineField("qty", "10000001", "Line 3")).toBe("Line 3: quantity must be a whole number from 1 to 10,000,000.");
     expect(checkLineField("weight", "0", "Line 2")).toBe("Line 2, Net weight (lb): must be greater than zero.");
   });
 });

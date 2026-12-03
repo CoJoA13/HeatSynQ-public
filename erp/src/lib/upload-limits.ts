@@ -38,13 +38,33 @@ export function attachmentTypeError(mimeType: string): string | null {
 
 /** The signature and logo image types: png and jpeg, the ones pdfkit embeds (users.ts's history). */
 export const IMAGE_UPLOAD_MIME = ["image/png", "image/jpeg"] as const;
+export type ImageUploadMime = (typeof IMAGE_UPLOAD_MIME)[number];
+
+/** Each image type as a sentence names it. The two type refusals and the not-what-it-claims
+ *  refusal below read this map and nothing else (owner ruling 17 of the 2026-11-26 screen review,
+ *  rows T-170 to T-173): a refusal never shows a MIME type. */
+export const IMAGE_UPLOAD_FORMATS: Record<ImageUploadMime, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
+const IMAGE_FORMAT_WORDS = IMAGE_UPLOAD_MIME.map((mimeType) => IMAGE_UPLOAD_FORMATS[mimeType]).join(" or ");
+
+/** The server's refusal for a signature that is not one of those types (T-170). */
+export const SIGNATURE_TYPE_REFUSAL = `Signature images must be ${IMAGE_FORMAT_WORDS}.`;
+/** The same for a template logo (T-172). */
+export const LOGO_TYPE_REFUSAL = `Logo images must be ${IMAGE_FORMAT_WORDS}.`;
+
+/** The server's refusal for a file whose bytes are not the type it was sent as (T-171, T-173). */
+export function imageContentRefusal(mimeType: ImageUploadMime): string {
+  return `The uploaded file is not a valid ${IMAGE_UPLOAD_FORMATS[mimeType]} image.`;
+}
 
 /** 2 MB: small enough that an audit snapshot never carries it, large enough for a scanned signature. */
 export const SIGNATURE_MAX_BYTES = 2 * 1024 * 1024;
 /** 512 KB (spec §4.1): a header logo, not an archive. */
 export const LOGO_MAX_BYTES = 512 * 1024;
 
-const isImageUpload = (mimeType: string) => (IMAGE_UPLOAD_MIME as readonly string[]).includes(mimeType);
+/** Whether `mimeType` is one of the two image types: the server's own type check. */
+export function isImageUpload(mimeType: string): mimeType is ImageUploadMime {
+  return (IMAGE_UPLOAD_MIME as readonly string[]).includes(mimeType);
+}
 
 /** The server's size refusal for a signature image, verbatim, or null when the size fits or the
  *  type is not png or jpeg: the server checks the type first, so a screen's pre-check leaves that

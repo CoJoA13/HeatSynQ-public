@@ -56,14 +56,14 @@ async function savedOrder() {
   const customer = await prisma.customer.create({ data: { code: "ACME", name: "Acme Gear" } });
   const code = await prisma.processStepCode.create({ data: { code: "HT-01", name: "Austenitize" } });
   const lead = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "13.5000", loadQty: 336 },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear", eachWeight: "12.5000", loadQty: 320 },
   });
   const revision = await prisma.partProcessRevision.create({ data: { partId: lead.id, revisionNumber: 1 } });
   await prisma.partProcessStep.create({
     data: { revisionId: revision.id, position: 1, codeId: code.id, instruction: "Austenitize at 1650F." },
   });
   const { order } = await asSystem(() => createOrder({
-    customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+    customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
   }));
   return { order, customer };
 }

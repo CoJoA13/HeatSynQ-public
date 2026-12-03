@@ -99,12 +99,12 @@ describe("users service", () => {
   it("updates the signature title, lists it, and the audit diff shows the change (Phase 6 ruling 14)", async () => {
     const { id } = await createUser({ username: "titled", displayName: "T", password: "pw123456" });
     expect((await listUsers())[0].title).toBe("");             // schema default — blank prints nothing
-    await updateUser(id, { title: "V.P. Sales" });
-    expect((await listUsers())[0].title).toBe("V.P. Sales");
+    await updateUser(id, { title: "Sales Manager" });
+    expect((await listUsers())[0].title).toBe("Sales Manager");
     const [entry] = await readAudit("user", id);
     expect(entry.action).toBe("update");
     expect((entry.before as { title?: string }).title).toBe("");
-    expect((entry.after as { title?: string }).title).toBe("V.P. Sales");
+    expect((entry.after as { title?: string }).title).toBe("Sales Manager");
   });
 
   it("setUserOverrides produces an audit entry whose before/after overrides differ", async () => {

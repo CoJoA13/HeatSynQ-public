@@ -23,7 +23,7 @@ import { shipmentFixture } from "./helpers/remaining-bulk-fixtures";
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
 const closed = (title: string): Gate => ({ allowed: false, disabled: true, title });
 const VOIDED = closed("Shipment is voided");
-const HOLD = closed("ACME · Acme Heat is on credit hold — adding orders or changing lines requires the override_credit_hold action");
+const HOLD = closed("ACME · Acme Heat is on credit hold — adding orders or changing lines requires the \"override credit hold\" special action.");
 const NO_EDIT = gate([], "shipping.edit");
 const ORDERS = gate(["orders.view"], "orders.view");
 const NO_ORDERS = gate([], "orders.view");
@@ -73,7 +73,7 @@ describe("gridGate: which title a grid's controls show", () => {
   });
 
   it("the three modes with no draft to show take the notice's own first sentence, in its words", () => {
-    expect(gridGate(OPEN, "loading").title).toBe("Checking access to this editor…");
+    expect(gridGate(OPEN, "loading").title).toBe("Loading…");
     expect(gridGate(OPEN, "unavailable").title).toBe("This editor is unavailable.");
     expect(gridGate(OPEN, "error").title).toBe("This editor could not be loaded.");
     expect(DRAFT_RECOVERY_TITLE).toBe("Resolve draft recovery before editing.");
@@ -131,7 +131,7 @@ describe("addOrderSelect: what the Add order select says", () => {
     // good. The permission is asked first, or the select would say "Loading orders…" for ever.
     for (const state of ["loading", "ready", "failed"] as const) {
       expect(select({ ordersGate: NO_ORDERS, state, count: 0 }), state)
-        .toEqual({ disabled: true, title: "Requires orders.view", placeholder: "Requires orders.view" });
+        .toEqual({ disabled: true, title: "Requires the Orders view permission.", placeholder: "Requires the Orders view permission." });
     }
   });
 
@@ -140,7 +140,7 @@ describe("addOrderSelect: what the Add order select says", () => {
     expect(select({ gate: VOIDED, state: "failed", count: 0 }))
       .toEqual({ disabled: true, title: "Shipment is voided", placeholder: "Orders could not be loaded" });
     expect(select({ gate: VOIDED, ordersGate: NO_ORDERS, state: "loading", count: 0 }))
-      .toEqual({ disabled: true, title: "Shipment is voided", placeholder: "Requires orders.view" });
+      .toEqual({ disabled: true, title: "Shipment is voided", placeholder: "Requires the Orders view permission." });
   });
 });
 
@@ -149,7 +149,7 @@ describe("pickerEmptyReason: why an Add picker has nothing in it", () => {
   const projections = [shipmentLinesBaseline, shipmentContainersBaseline, shipmentSerialsBaseline];
 
   it("names the permission, in gate()'s own words, when the order's catalog was not read", () => {
-    expect(pickerEmptyReason({ order, catalogAuthorized: false }, "editing")).toBe("Requires orders.view");
+    expect(pickerEmptyReason({ order, catalogAuthorized: false }, "editing")).toBe("Requires the Orders view permission.");
     expect(pickerEmptyReason({ order, catalogAuthorized: false }, "editing")).toBe(gate([], "orders.view").title);
   });
 
@@ -159,7 +159,7 @@ describe("pickerEmptyReason: why an Add picker has nothing in it", () => {
 
   it("with a baseline, the mode changes nothing", () => {
     for (const mode of MODES) {
-      expect(pickerEmptyReason({ order, catalogAuthorized: false }, mode), mode).toBe("Requires orders.view");
+      expect(pickerEmptyReason({ order, catalogAuthorized: false }, mode), mode).toBe("Requires the Orders view permission.");
       expect(pickerEmptyReason({ order, catalogAuthorized: true }, mode), mode).toBeUndefined();
     }
   });
@@ -185,7 +185,7 @@ describe("pickerEmptyReason: why an Add picker has nothing in it", () => {
     const full = shipmentFixture();
     for (const project of projections) expect(pickerEmptyReason(project(full, "so-1").context, "editing")).toBeUndefined();
     const shippingOnly = shipmentFixture(); shippingOnly.permissions = ["shipping.view", "shipping.edit"];
-    for (const project of projections) expect(pickerEmptyReason(project(shippingOnly, "so-1").context, "editing")).toBe("Requires orders.view");
+    for (const project of projections) expect(pickerEmptyReason(project(shippingOnly, "so-1").context, "editing")).toBe("Requires the Orders view permission.");
     for (const project of projections) expect(pickerEmptyReason(project(shippingOnly, "so-gone").context, "editing")).toBeUndefined();
   });
 });
@@ -320,7 +320,7 @@ describe("ShipmentDetail: the Add order select's first option", () => {
     for (const sentence of [
       "No unshipped orders for this customer", "Loading orders…", "Orders could not be loaded", "Choose an order…",
     ]) expect(detailText, sentence).not.toContain(sentence);
-    // "Requires orders.view" is gate()'s, built from the key; the page holds the key and not the sentence.
-    expect(detailText).not.toContain("Requires orders.view");
+    // "Requires the Orders view permission." is gate()'s, built from the key; the page holds the key and not the sentence.
+    expect(detailText).not.toContain("Requires the Orders view permission.");
   });
 });

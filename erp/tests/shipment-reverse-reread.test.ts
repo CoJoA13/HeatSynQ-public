@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/fetcher";
+import { answerModal, askReason, currentModal, _resetModalsForTests } from "@/lib/modal";
+import { REVERSE_REASON } from "@/lib/shipment-boxes";
+import { textRefusal } from "@/lib/text-entry";
 import { createNavigationAttempts } from "@/lib/navigation-attempts";
 import type { DiscardIntent } from "@/lib/draft-navigation";
 import { callback } from "./helpers/lift-callback";
@@ -39,7 +42,7 @@ function deferred(): Deferred {
 }
 
 /** The page's Reverse for shipment s1, with one draft open. `answers[n]` settles the n-th POST. */
-function page() {
+function page(environment: Record<string, unknown> = {}) {
   const h = openScalarDraft(); h.binding.change(() => ({ value: "original raw" }));
   const owner = h.store.getSnapshot().owner!; const stamps = h.store.stampsForPath("/shipping/s1");
   const intents = { prepare: vi.fn((_intent: DiscardIntent) => { void _intent; }), attach: vi.fn((_id: string, _href: string) => { void _id; void _href; }), consume: vi.fn(() => []), invalidate: vi.fn() };
@@ -63,8 +66,9 @@ function page() {
   const run = callback<() => Promise<void>>(PAGE, "ShipmentDetail", "reverseAction", {
     api, router, askDiscard, askReason, setError, setReversing, load, invalidateHistory, id: "s1", shipper: { shipperNumber: 42 },
     peekBrowserDraftSession: () => ({ store: h.store }), captureDiscardNavigation, navigationLifetime,
+    ...environment,
   });
-  return { ...h, owner, stamps, intents, holder, log, navigationLifetime, answers, router, setError, load, invalidateHistory, run };
+  return { ...h, owner, stamps, intents, holder, log, navigationLifetime, answers, api, router, setError, load, invalidateHistory, run };
 }
 
 /** The page with its re-read held: `load` logs, then waits for `release` or `fail`. */
@@ -237,3 +241,45 @@ describe.each([["success", succeed], ["an ApiError 400", refuse]] as const)(
     });
   },
 );
+
+// Owner ruling 17 of the 2026-11-26 screen review (row T30; sentence approved 2026-11-27). The
+// reversal's reason has a limit on the server (`REVERSE_SHIPPER.reason`, 1,000 characters, measured
+// as sent), and a reason over it used to close the dialog, go to the server and come back as the
+// raw path in the page banner. The page's own `reverseAction` is run here over the REAL modal leaf
+// (`askReason`, answered through `answerModal` as the host answers it), so what is proved is the
+// call the page makes: the dialog stays open on the approved sentence, nothing is sent, and the
+// banner is never written.
+describe("shipment Reverse: a reason over the server's limit is refused in the dialog (ruling 17, T30)", () => {
+  const TOO_LONG = "Reason for reversing must be at most 1,000 characters.";
+  const real = () => page({ askReason, textRefusal, REVERSE_REASON });
+  beforeEach(() => _resetModalsForTests());
+
+  it.each([["1,001 characters", "r".repeat(1001)], ["1,000 characters and a space", `${"r".repeat(1000)} `]])(
+    "a reason of %s: the dialog stays open on the sentence, nothing is sent, the banner is not written", async (_what, reason) => {
+      const s = real(); const pending = s.run(); await flush();
+      const asked = currentModal()!;
+      expect(asked).toMatchObject({ kind: "reason", title: "Reverse shipment (Packing list #42)?", blank: false, refused: null });
+      answerModal(asked.id, reason); await flush();
+      expect(currentModal()).toMatchObject({ id: asked.id, kind: "reason", blank: false, refused: TOO_LONG });
+      expect(s.log).toEqual(["capture", "confirm"]);
+      expect(s.setError).not.toHaveBeenCalled();
+      // Cancel from there: the page's null branch, nothing sent.
+      answerModal(asked.id, null); await pending;
+      expect(s.log).toEqual(["capture", "confirm"]);
+      expect(currentModal()).toBeNull();
+    });
+
+  it("a reason of exactly 1,000 characters is sent as typed; a blank one keeps its own sentence first", async () => {
+    const s = real(); const pending = s.run(); await flush();
+    const asked = currentModal()!;
+    answerModal(asked.id, "  "); await flush();
+    expect(currentModal()).toMatchObject({ blank: true, blankRefusal: "A reason is required to reverse a shipment.", refused: null });
+    const reason = ` ${"r".repeat(999)}`;
+    answerModal(asked.id, reason); await flush();
+    expect(currentModal()).toBeNull();
+    expect(s.log).toEqual(["capture", "confirm", "reversing true", "POST"]);
+    expect((s.api.mock.calls[0] as unknown as [string, { method: string; body: string }])).toEqual(
+      ["/api/shippers/s1/reverse", { method: "POST", body: JSON.stringify({ reason }) }]);
+    succeed(s.answers[0]); await pending;
+  });
+});

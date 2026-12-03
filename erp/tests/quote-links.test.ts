@@ -79,12 +79,12 @@ describe("quote-links: the §5.2 eligibility predicate, clause by clause", () =>
   it("an OPEN, live, in-window quote line for the right customer + part is eligible — full candidate shape", async () => {
     const f = await fixture();
     const { quote, line } = await makeQuote(f, {
-      number: 1006, effective: "2026-08-01", expiry: "2026-08-31",
+      number: 2418, effective: "2026-08-01", expiry: "2026-08-31",
     });
 
     const args = { customerId: f.customer.id, partId: f.part.id, receivedDate: d("2026-08-15") };
     const expected = {
-      quoteLineId: line.id, quoteId: quote.id, quoteNumber: 1006,
+      quoteLineId: line.id, quoteId: quote.id, quoteNumber: 2418,
       effectiveDate: "2026-08-01", expiryDate: "2026-08-31",
     };
     expect(await eligibleQuoteLines(prisma, args)).toEqual([expected]);

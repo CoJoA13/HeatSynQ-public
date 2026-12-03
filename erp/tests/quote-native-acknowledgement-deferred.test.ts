@@ -97,7 +97,7 @@ for (const failed of [false, true]) it(`known persistence reports history and ca
   expect(h.binding.getSnapshot().mode).toBe("unavailable");
   expect((error as Error | undefined)?.message).toMatch(/Quote action completed/i);
   expect((error as Error | undefined)?.message).toContain("history listener failed");
-  expect((error as Error | undefined)?.message).toContain(failed ? "catalog unavailable" : "Requires quotes.view");
+  expect((error as Error | undefined)?.message).toContain(failed ? "catalog unavailable" : "Requires the Quotes view permission.");
   expect(h.rollback).not.toHaveBeenCalled(); expect(h.write).toHaveBeenCalledTimes(1);
 });
 function actualNativeAction(environment: Record<string, unknown>) {

@@ -19,7 +19,7 @@ const row = (over: Partial<ContainerRow> = {}): ContainerRow =>
 describe("shipmentContainerFields: a stored row as the grid's three fields", () => {
   it.each([
     [{ orderContainerId: "oc-1", count: 3, tareEach: 42.5 }, { orderContainerId: "oc-1", count: "3", tareEach: "42.5" }],
-    [{ orderContainerId: "oc-2", count: 14, tareEach: 310 }, { orderContainerId: "oc-2", count: "14", tareEach: "310" }],
+    [{ orderContainerId: "oc-2", count: 14, tareEach: 295 }, { orderContainerId: "oc-2", count: "14", tareEach: "295" }],
     [{ orderContainerId: "oc-3", count: 1, tareEach: 0 }, { orderContainerId: "oc-3", count: "1", tareEach: "0" }],
     [{ orderContainerId: null, count: 2, tareEach: null }, { orderContainerId: "", count: "2", tareEach: "" }],
   ])("%j reads %j", (stored, fields) => {
@@ -34,7 +34,7 @@ describe("shipmentContainerFields: a stored row as the grid's three fields", () 
 });
 
 describe("prefillContainerRow: what a row takes when it is added", () => {
-  it.each([[42.5, "42.5"], [310, "310"], [0, "0"], [null, ""], [undefined, ""]] as const)(
+  it.each([[42.5, "42.5"], [295, "295"], [0, "0"], [null, ""], [undefined, ""]] as const)(
     "an order row's tare each of %j fills the box with %j", (tareEach, text) => {
       expect(prefillContainerRow({ id: "oc-1", count: 3, ...(tareEach === undefined ? {} : { tareEach }) }))
         .toEqual({ orderContainerId: "oc-1", count: "3", tareEach: text });
@@ -71,7 +71,21 @@ describe("shipmentContainersPayload: the body of Save containers", () => {
 
   it.each(["", "0", "2.5", "-1", "many"])("refuses a number of containers of %j, naming the row by its label", (count) => {
     expect(shipmentContainersPayload([row(), row({ key: "sc-2", count })]))
-      .toEqual({ ok: false, error: "Container 2: containers must be a whole number of at least 1." });
+      .toEqual({ ok: false, error: "Container 2: containers must be a whole number from 1 to 2,147,483,647." });
+  });
+
+  // Ruling 17 (T28): the existing floor sentence gained the column's ceiling. The page keeps its
+  // own reading (`Number`), so `1e10` is a whole number here, and one above the ceiling.
+  it.each(["2147483648", " 2147483648 ", "1e10"])("refuses a number of containers of %j, above the column's ceiling, in the same sentence", (count) => {
+    expect(shipmentContainersPayload([row(), row({ key: "sc-2", count })]))
+      .toEqual({ ok: false, error: "Container 2: containers must be a whole number from 1 to 2,147,483,647." });
+  });
+
+  it("takes a number of containers at the column's ceiling, and at the floor, and sends it", () => {
+    expect(shipmentContainersPayload([row({ count: "2147483647" }), row({ key: "sc-2", orderContainerId: "oc-2", count: "1" })])).toEqual({ ok: true, payload: {
+      containers: [{ orderContainerId: "oc-1", count: 2147483647, tareEach: "42.5" }, { orderContainerId: "oc-2", count: 1, tareEach: "42.5" }],
+      kept: [],
+    } });
   });
 
   it.each([
@@ -86,12 +100,12 @@ describe("shipmentContainersPayload: the body of Save containers", () => {
 
   it("lists every refusal, one per line: rows in the order given, and within a row the number of containers before the tare each", () => {
     expect(shipmentContainersPayload([row({ count: "0", tareEach: "-1" })])).toEqual({ ok: false, error: [
-      "Container 1: containers must be a whole number of at least 1.",
+      "Container 1: containers must be a whole number from 1 to 2,147,483,647.",
       "Container 1, Tare each (lb): cannot be negative.",
     ].join("\n") });
     expect(shipmentContainersPayload([row({ tareEach: "-1" }), row({ key: "sc-2", count: "0" })])).toEqual({ ok: false, error: [
       "Container 1, Tare each (lb): cannot be negative.",
-      "Container 2: containers must be a whole number of at least 1.",
+      "Container 2: containers must be a whole number from 1 to 2,147,483,647.",
     ].join("\n") });
   });
 });
@@ -155,13 +169,13 @@ describe("kept container rows in the row rules", () => {
   it.each([
     ["a kept row's tare each below zero, before a later row's number of containers",
       [kept("sc-9", "-1"), linked("sc-1", "oc-1", "0", "30")],
-      "Kept container 1, Tare each (lb): cannot be negative.\nContainer 1: containers must be a whole number of at least 1."],
+      "Kept container 1, Tare each (lb): cannot be negative.\nContainer 1: containers must be a whole number from 1 to 2,147,483,647."],
     ["a second kept row's tare each that is not a number",
       [kept("sc-9", "42.5"), kept("sc-8", "x")], "Kept container 2, Tare each (lb): enter a number without $ or commas, such as 0.36."],
     ["a kept row's tare each with three decimals",
       [kept("sc-9", "42.555")], "Kept container 1, Tare each (lb): use at most 2 digits after the point."],
     ["the first row that is not kept, drawn under a kept row: its number of containers",
-      [kept("sc-9", "42.5"), linked("sc-1", "oc-1", "0", "30")], "Container 1: containers must be a whole number of at least 1."],
+      [kept("sc-9", "42.5"), linked("sc-1", "oc-1", "0", "30")], "Container 1: containers must be a whole number from 1 to 2,147,483,647."],
     ["the same row: its tare each",
       [kept("sc-9", "42.5"), linked("sc-1", "oc-1", "2", "-3")], "Container 1, Tare each (lb): cannot be negative."],
   ])("refuses %s", (_what, rows, error) => {
@@ -173,7 +187,7 @@ describe("kept container rows in the row rules", () => {
       kept("sc-9", "1e2", "0"), kept("sc-8", "42.5"), linked("sc-1", "oc-1", "2.5", "30.125"), linked("sc-2", "oc-2", "1", "-0.01"),
     ])).toEqual({ ok: false, error: [
       "Kept container 1, Tare each (lb): enter a number without $ or commas, such as 0.36.",
-      "Container 1: containers must be a whole number of at least 1.",
+      "Container 1: containers must be a whole number from 1 to 2,147,483,647.",
       "Container 1, Tare each (lb): use at most 2 digits after the point.",
       "Container 2, Tare each (lb): cannot be negative.",
     ].join("\n") });

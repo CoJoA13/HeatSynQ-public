@@ -19,7 +19,7 @@ async function fixture() {
 
   const order = await prisma.order.create({
     data: {
-      orderNumber: 92036,
+      orderNumber: 58217,
       customerId: customer.id,
       receivedDate: new Date("2026-08-01"),
       requestDate: new Date("2026-08-05"),
@@ -84,7 +84,7 @@ describe("certs and shipping schema", () => {
       },
     });
     expect(back?.scope).toBe("ORDER");
-    expect(back?.order.orderNumber).toBe(92036);
+    expect(back?.order.orderNumber).toBe(58217);
     expect(back?.printedAt).toBeNull();
     expect(back?.requirements[0]?.inspectionCode.name).toBe("Hardness");
     expect(back?.requirements[0]?.scale?.name).toBe("HRC");
@@ -111,7 +111,7 @@ describe("certs and shipping schema", () => {
     expect(byLoad.shipperId).toBeNull();
 
     const shipper = await prisma.shipper.create({
-      data: { shipperNumber: 92826, customerId: customer.id, shipDate: new Date("2026-08-04") },
+      data: { shipperNumber: 61744, customerId: customer.id, shipDate: new Date("2026-08-04") },
     });
     const byShipment = await prisma.cert.create({
       data: { orderId: order.id, scope: "SHIPMENT", shipperId: shipper.id },
@@ -125,7 +125,7 @@ describe("certs and shipping schema", () => {
 
     const shipper = await prisma.shipper.create({
       data: {
-        shipperNumber: 92826,
+        shipperNumber: 61744,
         customerId: customer.id,
         shipToAddressId: address.id,
         shipDate: new Date("2026-08-04"),
@@ -136,7 +136,7 @@ describe("certs and shipping schema", () => {
         freightAmount: "125.00",
         freightTerms: "COLLECT",
         freightClass: "92.5",
-        freightDescription: "Manufactured Castings I/S",
+        freightDescription: "Machined Steel Parts",
         packageCount: 2,
         proNumber: "PRO-1",
         scacCode: "YFSY",
@@ -182,8 +182,8 @@ describe("certs and shipping schema", () => {
     expect(back?.bolNumber).toBeNull(); // allocated lazily at first BOL print (§3.19)
     expect(back?.carrier?.name).toBe("Yellow Freight");
     expect(back?.shipToAddress?.name).toBe("Acme Plant 2");
-    // "92036-3" — the printed Order No. on this shipment's ticket.
-    expect(`${back?.orders[0]?.order.orderNumber}-${back?.orders[0]?.sequence}`).toBe("92036-3");
+    // "58217-3" — the printed Order No. on this shipment's ticket.
+    expect(`${back?.orders[0]?.order.orderNumber}-${back?.orders[0]?.sequence}`).toBe("58217-3");
     expect(back?.freightTerms).toBe("COLLECT");
     expect(back?.freightClass).toBe("92.5"); // text, never math — NMFC classes include 92.5
     expect(Number(back?.freightAmount)).toBe(125);
@@ -202,7 +202,7 @@ describe("certs and shipping schema", () => {
     expect(orderBack?.certScope).toBe("SHIPMENT");
   });
 
-  // §4.2's no-reuse contract: the "-3" in "92036-3" is already on paper in a customer's hands, so
+  // §4.2's no-reuse contract: the "-3" in "58217-3" is already on paper in a customer's hands, so
   // voiding shipment 3 must never let a later shipment claim that sequence back. This is the
   // opposite of every partial-unique column elsewhere in the schema, and exactly why
   // @@unique([orderId, sequence]) is a bare block-level unique.

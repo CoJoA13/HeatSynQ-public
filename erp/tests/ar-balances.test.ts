@@ -32,6 +32,6 @@ describe("paymentOnAccount", () => {
 
 describe("creditRemaining", () => {
   it("uses the credit's absolute total", () => {
-    expect(creditRemaining(-937.44, [live(100, "CREDIT")])).toBe(837.44);
+    expect(creditRemaining(-955.92, [live(100, "CREDIT")])).toBe(855.92);
   });
 });

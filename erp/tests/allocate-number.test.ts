@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { truncateAll, prisma } from "./helpers/db";
-import { allocateNumber, type NumberSettingKey } from "@/server/settings";
+import { allocateNumber, allSettings, type NumberSettingKey } from "@/server/settings";
+import { HIDDEN_SETTING_KEYS } from "@/lib/admin-tabs";
 import { HttpError } from "@/server/http";
 
 describe("allocateNumber", () => {
@@ -128,7 +129,8 @@ describe("allocateNumber", () => {
       const err = await prisma.$transaction((tx) => allocateNumber("order_number_next", tx)).catch((e) => e);
       expect(err).toBeInstanceOf(HttpError);
       expect((err as HttpError).status).toBe(400);
-      expect((err as HttpError).message).toContain("order_number_next");
+      expect((err as HttpError).message)
+        .toBe("Next order has reached its maximum value (2,147,483,647). An administrator must reset it in Settings.");
 
       // Refused BEFORE the increment write — the stored value is untouched, not quietly bumped
       // to 2147483649 or reset back to the seed default (either of which would risk reissuing an
@@ -136,6 +138,47 @@ describe("allocateNumber", () => {
       const row = await prisma.setting.findUnique({ where: { key: "order_number_next" } });
       expect(row?.value).toBe(2_147_483_648);
       expect(await prisma.auditLog.count()).toBe(0);
+    });
+
+    // Ruling 17 of the 2026-11-26 screen review, row T-43: the sentence names the setting by the
+    // label Settings shows for it, never by its key, and writes the figure with commas. The seven
+    // settings that issue a number, each driven to its limit as an install would reach it: the
+    // counter set to the last number, that number issued, and the next one asked for.
+    it.each<[NumberSettingKey, string]>([
+      ["order_number_next", "Next order"],
+      ["shipper_number_next", "Next packing list"],
+      ["credit_number_next", "Next credit"],
+      ["quote_number_next", "Next quote"],
+      ["bol_number_next", "Next BOL"],
+      ["receipt_batch_number_next", "Next receipt batch"],
+      ["gl_export_batch_number_next", "Next GL export batch"],
+    ])("%s at its limit is refused as `%s has reached its maximum value`", async (key, label) => {
+      await prisma.setting.create({ data: { key, value: 2_147_483_647 } });
+      expect(await prisma.$transaction((tx) => allocateNumber(key, tx))).toBe(2_147_483_647);
+      const err = await prisma.$transaction((tx) => allocateNumber(key, tx)).catch((e) => e);
+      expect(err).toBeInstanceOf(HttpError);
+      expect({ status: (err as HttpError).status, message: (err as HttpError).message }).toEqual({
+        status: 400, message: `${label} has reached its maximum value (2,147,483,647). An administrator must reset it in Settings.`,
+      });
+      // Asked again, it says the same and still writes nothing.
+      await expect(prisma.$transaction((tx) => allocateNumber(key, tx))).rejects.toMatchObject({ message: (err as HttpError).message });
+      expect((await prisma.setting.findUnique({ where: { key } }))?.value).toBe(2_147_483_648);
+    });
+
+    it("the label is the registry's, the one Settings shows: seven numbering settings issue a number", async () => {
+      // The registry holds two more numbering keys, kept off the Settings form and wired to
+      // nothing (`HIDDEN_SETTING_KEYS`; settings.ts says why they stay). The seven above are the rest.
+      const numbering = (await allSettings()).filter((row) => row.key.endsWith("_number_next"));
+      expect(numbering.filter((row) => !HIDDEN_SETTING_KEYS.has(row.key)).map((row) => [row.key, row.label])).toEqual([
+        ["order_number_next", "Next order"],
+        ["shipper_number_next", "Next packing list"],
+        ["credit_number_next", "Next credit"],
+        ["quote_number_next", "Next quote"],
+        ["bol_number_next", "Next BOL"],
+        ["receipt_batch_number_next", "Next receipt batch"],
+        ["gl_export_batch_number_next", "Next GL export batch"],
+      ]);
+      expect(numbering.filter((row) => HIDDEN_SETTING_KEYS.has(row.key)).map((row) => row.key)).toEqual(["invoice_number_next", "cert_number_next"]);
     });
   });
 });

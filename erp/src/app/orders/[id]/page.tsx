@@ -18,8 +18,14 @@
 // refused save rolls nothing back, so the refused value stays in its box, marked Not saved, until
 // it is restored, saved, or shown by the order (after a save the server did not answer, until a
 // later save of that box lands). While it stands the section is registered as unsaved work under
-// the label "Lines"; no other blur-saved field on this page registers, because (a) rolls a
-// refused value back. The refused value is never written into `order`. A line Remove that got no
+// the label "Lines". Of the other blur-saved fields, (a) rolls a refused value back and registers
+// nothing, with one exception (ruling 17, PR 7a): a PO number, VS reference, Customer job or Order
+// notes that is too long is refused by the page before anything is sent, and is KEPT in its box,
+// marked Not saved and registered under the box's own label, until it is shortened and saved, typed
+// back to the stored value, or restored (src/lib/held-texts.ts; `holds` and `headerHold` below).
+// That text lives in an overlay over `order`, which goes on holding the stored value; a text that
+// fits is saved under (a) as before, and typing or a save in flight still registers nothing.
+// A Lines box's refused value is never written into `order` either. A line Remove that got no
 // answer is never applied to `order` either: the line stays, marked Removal not confirmed and
 // registered under "Lines" too, until a payload no longer lists it (src/lib/line-removals.ts). A
 // Remove answered 404 "Order line not found" is the one Lines failure after which the page reads
@@ -33,11 +39,15 @@ import Link from "next/link";
 import { api, ApiError, UnreadableAnswerError } from "@/lib/fetcher";
 import { getBrowserDraftSession } from "@/lib/draft-session";
 import { createOrderBulkSource } from "@/lib/order-bulk-recovery";
+import { ORDER_HEADER_TEXTS, orderDateRefusal, type OrderDateField, type OrderHeaderText } from "@/lib/order-boxes";
 import { orderInvoiceGates } from "@/lib/order-invoice-gates";
 import { gate, gateDo, type Gate } from "@/lib/permission-ui";
 import { ENTER_ORDER_NUMBER_FIRST, waitingTitle } from "@/lib/waiting-titles";
 import { usePermissions } from "@/lib/use-permissions";
 import { useEditGuard } from "@/lib/use-edit-guard";
+import { heldBoxAttributes, heldBoxes, heldFocus, heldSentenceId, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
 import { useLatest, useMutationGate } from "@/lib/use-latest";
 import { drainOtherKeys, makeWriteSignals, reReadAfter } from "@/lib/drain-queue";
 import { keepTravelerPrinted } from "@/lib/traveler-printed";
@@ -66,8 +76,13 @@ import { PageStatus } from "@/components/PageStatus";
 import { PanelMessage } from "@/components/PanelMessage";
 import { askConfirm, askReason } from "@/lib/modal";
 import { SavedMark } from "@/components/SavedMark";
+import { dateBoxes, dateFocus, dateSavedShows, useDateEdits } from "@/lib/date-boxes";
+import { HeldLine } from "@/components/HeldMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusWhenShown } from "@/lib/focus-when-shown";
+import { denialSentence } from "@/lib/permission-words";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/orders.ts's exported row shapes — not imported from
@@ -178,6 +193,9 @@ type Customer = { id: string; code: string; name: string; orderNotes: string };
 // `entity` since #153: the single-record audit read is a UNION over the parent's child sections,
 // so a row in it is not necessarily the order's own.
 type AuditEntry = { id: string; entity: string; action: string; reason: string | null };
+/** The hub's three date boxes: the two that may not be blank (`OrderDateField`, order-boxes.ts) and
+ *  the Target date, which may. */
+type OrderDateBox = OrderDateField | "targetDate";
 
 /** A voided order is read-only everywhere (spec §5c) regardless of what the permission grid would
  *  otherwise allow — this is the one place that override is applied, so every section downstream
@@ -282,7 +300,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       ]);
       const identity = getBrowserDraftSession()?.store.getSnapshot();
       if (!identity?.identityReady || identity.owner?.userId !== me.id) throw new Error("Confirm your identity to access this editor.");
-      if (!gate(me.permissions, "orders.view").allowed) throw new Error("Requires orders.view");
+      if (!gate(me.permissions, "orders.view").allowed) throw new Error(denialSentence("orders.view"));
       return { editable: gate(me.permissions, "orders.edit").allowed, containerTypes };
     },
   ), [id]);
@@ -292,10 +310,25 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
   // updater that also keeps `travelerPrinted` (`keepTravelerPrinted`, #550), so a response landing
   // mid-typing never resets the Overview/Notes field the user is actively editing
   // (use-edit-guard.ts — the #149 adoption; the parts/[id]/page.tsx shape). The classic trigger
-  // here is an onChange-saving date input's PATCH resolving while the user has already moved on
-  // to typing in PO/VS/job # or Notes — the whole-detail swap used to eat those keystrokes.
+  // here is one box's PATCH resolving while the user has already moved on to typing in another
+  // (PO/VS/job #, Notes, or a date) — the whole-detail swap used to eat those keystrokes.
   const editGuard = useEditGuard();
   const savedMarks = useSavedMarks();
+  // The date box that has the cursor and the date it held when it took it, null while the cursor
+  // is in none of the three (`dateWiring` says what reads it), and the page's record of which date
+  // box has the cursor (src/lib/date-boxes.ts).
+  const [dateEntry, setDateEntry] = useState<{ field: OrderDateBox; given: string } | null>(null);
+  const dateEdits = useDateEdits();
+  // The texts the four header boxes hold over the order (ruling 17, PR 7a; src/lib/held-texts.ts):
+  // a PO number, VS reference, Customer job or Order notes that is too long is not sent and not
+  // put back. It stays in its box, marked Not saved, in this overlay, and `order` goes on holding
+  // the stored value, so every payload lands in `order` whole and the subtitle and the At a glance
+  // card show what is stored. Nothing prunes it here, and nothing needs to: a held text must
+  // never outlive the mark that registers it (held-texts.ts), and on this page the four boxes and
+  // their marks are drawn for as long as the order is (every tab panel stays mounted), while a
+  // different order is a different mount of this component (`key={id}` above) with a store of its
+  // own. A page whose boxes can leave the screen while it stays prunes where they go.
+  const holds = useHeldTexts();
 
   const load = useCallback(async () => {
     // #550 (owner ruling 2026-10-18, "read now, re-read after"; the plan's amendments 1-4): the GET
@@ -574,7 +607,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       | "certRequired" | "certScope">>,
   ): Promise<boolean> {
     // The optimistic patch needs no editGuard apply (the customers/parts save() shape): it
-    // spreads over `cur`, touching only the just-blurred field (or an unfocusable date input's),
+    // spreads over `cur`, touching only the field this save carries (a just-committed box's),
     // so the focused sibling's in-flight text is untouched by construction. The merges guard the
     // SERVER-detail applies — applyMutation's response and the rollback load() below.
     setOrder((cur) => (cur ? { ...cur, ...patch } : cur));
@@ -614,25 +647,136 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
     });
   }
 
+  // The three date boxes (Received date, Request date, Target date) save when the box is LEFT or on
+  // Enter, as every other one-line box here does, and no longer on each change (the owner's answer
+  // 1 of 2026-11-29; docs/execution/2026-11-29-date-boxes/probe.md is the defect). A date input
+  // reports an incomplete or impossible date as empty, and a keyboard edit passes through one: 01/31
+  // with the month typed over is 02/31. Saved on each change, that empty value was refused and the
+  // stored date written back into the box in the middle of the edit, which reset what was being
+  // typed, and 01/15 was saved where 02/15 was meant; the Target date, which may be blank, was
+  // cleared and then saved twice.
+  //
+  // So each is a guard box. Typing writes what the box reports into `order` through `patchDraft`,
+  // an empty value included, and sends nothing: the record then holds what the box already shows,
+  // so React writes nothing into the box and the date being typed is left alone. The box registers
+  // its focus with the guard, so a payload landing while it has the cursor keeps what is being
+  // typed. `commitDate` below is the commit of all three, called on blur and on Enter with the
+  // box's value and the last date the box was given, and only for a value the box was not given. A
+  // date picked from the calendar changes the value with the cursor still in the box, and is saved
+  // the same way, when the box is left or on Enter. None is a held box: a date has no length limit.
+  //
+  // A Received date or Request date left empty is refused at the commit, in the box's own sentence
+  // (ruling 17, rows T5 and T6; `orderDateRefusal`, order-boxes.ts), in the page's banner, where
+  // this box's refusal already went. Nothing is sent: `saveOrder`, its queue, the write
+  // `applyMutation` registers (#550) and its rollback read never run. The order is written back to
+  // the date the box was given, and the commit answers `false`, the guard's sign that the box is
+  // back on a value it was given (so a refused Enter keeps its session, and leaving the box then
+  // sends nothing). A half-typed or impossible date left in one of those two (`half`: the browser
+  // reports the box empty and says why) is refused the same way, in the same sentence. A Target
+  // date left EMPTIED is saved as none. A Target date left half-typed is not a change (the owner's
+  // answer of 2026-11-29, WORDING.md "Two more answers on the date boxes"): nothing is sent, the
+  // order goes back to the date the box was given, and no message shows. Any date the box does
+  // hold is saved by `saveOrder`, unedited, and one the server cannot read is still refused there,
+  // in the server's words.
+  function commitDate(field: OrderDateBox, value: string, atFocus: string, half: boolean): void | false {
+    if (field === "targetDate") {
+      if (half) {
+        patchDraft({ targetDate: atFocus || null });
+        return false;
+      }
+      void saveOrder({ targetDate: value || null });
+      return;
+    }
+    const refusal = orderDateRefusal(field, value);
+    if (refusal !== null) {
+      setError(refusal);
+      patchDraft({ [field]: atFocus });
+      return false;
+    }
+    void saveOrder(field === "receivedDate" ? { receivedDate: value } : { requestDate: value });
+  }
+  // The three boxes' focus, blur and Enter are the guard's, through src/lib/date-boxes.ts, which
+  // holds what a date box needs beyond a text box's: the commit is told when the date is
+  // half-typed; a blur that leaves the cursor in the box while the date is half-typed (the window
+  // losing focus) commits nothing, and the focus that brings the cursor back takes no new guard
+  // session, so the edit goes on; a focus fired on a box that already has the cursor registers
+  // nothing; and the parts a half-typed box still draws are dropped at a commit. `dateWiring` is asked for by each handler as it runs, never built in the render: it
+  // holds no state of its own, and what it closes over is what a handler of this render should see.
+  //
+  // `dateEntry` is the date box that has the cursor and the date it held when it took it, set at a
+  // focus that is a new visit and cleared at a blur that is a leave (every one, the blur the guard
+  // takes for no change included, which is why it is not the commit's to clear). A focus fired on
+  // the box while it already has the cursor does not set it again (measured once: under
+  // Playwright's `fill`, in headless Chromium, in the app, a second focus fired carrying the new
+  // value; the header of date-boxes.ts has it), so it stays the date from the START of the visit. Two things read
+  // it. The Lines section is handed the Received date from it while that box has the cursor, in
+  // place of `order.receivedDate`, which holds the date being typed: the section's two quote reads
+  // (the saved line's re-pick and Add rider's preview) are judged against the order's STORED
+  // received date (ruling 6) and build a request from the date they are handed, read again
+  // whenever it changes, and an empty date they read as today. An Enter keeps the cursor in the
+  // box, so the section keeps the date from before it until the box is left; the Parts tab that
+  // shows it is hidden behind the Overview tab the box is on until then. And the Target date's
+  // Saved mark is not drawn over its empty box while it has the cursor (`dateSavedShows`).
+  //
+  // `noteDateFocus` is the one piece a render builds (`onFocus={noteDateFocus("receivedDate")}`),
+  // from the half of the wiring that reaches no save (`dateFocusWiring`), as `noteFocus` below is.
+  const dateFocusWiring = {
+    guard: editGuard, edits: dateEdits,
+    entered: (field: OrderDateBox, value: string) => setDateEntry({ field, given: value }),
+  };
+  const dateWiring = () => dateBoxes<OrderDateBox>({
+    guard: editGuard, edits: dateEdits, active: () => document.activeElement,
+    commit: commitDate,
+    left: () => setDateEntry(null),
+  });
+  const noteDateFocus = dateFocus<OrderDateBox>(dateFocusWiring);
+  function onBlurDate(e: React.FocusEvent<HTMLInputElement>, field: OrderDateBox) { dateWiring().onBlur(e, field); }
+  // Enter commits a date box as its blur does, the cursor kept in it (owner ruling R7).
+  function onEnterDate(e: React.KeyboardEvent<HTMLInputElement>, field: OrderDateBox) { dateWiring().onEnter(e, field); }
+
   // Blur-save guard and focused-field tracking are both `editGuard`'s (use-edit-guard.ts — the
   // #149 adoption; this page carried the pre-guard `focusedValue` ref the guard itself grew out
   // of). The no-op half is unchanged: only fields the user actually changed reach the network,
   // still diffing the blur value against the at-focus snapshot. What's new is registering WHICH
   // OrderDetail property is under the cursor, which is what lets load()'s and applyMutation's
   // merges above preserve the field mid-typing when a response lands (the parts/[id]/
-  // IdentitySection.tsx noteFocus shape). The onChange-saving date inputs register nothing —
-  // they are the clobber TRIGGER, not the target; their behavior is unchanged.
-  const noteFocus = (key: keyof OrderDetail & string) => editGuard.onFocusField(key);
-  function onBlurSave(
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
-    commit: (value: string) => void,
-  ) {
-    editGuard.onBlurSave(e, commit);
+  // IdentitySection.tsx noteFocus shape). The three date boxes register too, through
+  // `noteDateFocus` above, and commit through the guard as these do.
+  //
+  // The four text boxes commit through the hold (ruling 17, PR 7a; src/lib/held-boxes.ts says how a
+  // held box sits over the guard). A text that fits is saved by `saveOrder`, as it always was, and
+  // every refusal of such a text is `saveOrder`'s own. A text past its box's limit is refused here,
+  // before anything is sent: it is kept in `holds`, `order` is written back to the stored value
+  // through `patchDraft`, and the box reads Not saved with its sentence under it until the text is
+  // shortened and saved, typed back to the stored value, or restored.
+  //
+  // `headerHold` is the two commits, a blur and Enter, and is asked for by each as it runs, never
+  // built in the render: it holds no state of its own (that is the guard's and `holds.store`'s),
+  // and what it closes over, the order as this render holds it and this render's `saveOrder`, is
+  // what a handler of this render should see. `noteFocus` is the one piece a render builds
+  // (`onFocus={noteFocus("poNumber")}`), from the half of the same wiring that reaches no save.
+  // Typing (`typeHeld`) and Restore (`restoreHeld`) are handed the store alone: neither can send.
+  const heldHeader = {
+    store: holds.store,
+    stored: (key: OrderHeaderText) => order?.[key] ?? "",
+    focus: (key: OrderHeaderText) => editGuard.onFocusField(key),
+  };
+  const headerHold = () => heldBoxes<OrderHeaderText>({
+    ...heldHeader,
+    guard: editGuard,
+    box: (key) => ORDER_HEADER_TEXTS[key].box,
+    putBack: (key, stored) => patchDraft({ [key]: stored }),
+    save: (key, text) => void saveOrder({ [key]: text }),
+  });
+  const noteFocus = heldFocus<OrderHeaderText>(heldHeader);
+  function onBlurSave(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>, key: OrderHeaderText) {
+    headerHold().onBlur(e, key);
   }
   // Enter commits a single-line box as its blur does, the cursor kept in it (owner ruling R7): the
-  // same commit, through the guard, whose fresh session makes the blur after it send nothing.
-  function onEnterSave(e: React.KeyboardEvent<HTMLInputElement>, commit: (value: string) => void) {
-    editGuard.onEnterCommit(e, commit);
+  // same commit, through the guard, whose fresh session makes the blur after it send nothing. An
+  // Enter the hold refuses keeps the cursor in the box too, over the held text.
+  function onEnterSave(e: React.KeyboardEvent<HTMLInputElement>, key: OrderHeaderText) {
+    headerHold().onEnter(e, key);
   }
 
   // ---- Void / Link / Unlink: non-optimistic (customers/[id]/page.tsx `call()` precedent) ----
@@ -708,6 +852,8 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       ));
       setLinkInput("");
       setLinkMessage(null);
+      // Ruling 3 (the owner's answer of 2026-11-30): the cursor goes back to the emptied Order # box.
+      focusWhenShown(() => document.getElementById("link-order"));
     } catch (e) {
       setLinkMessage((e as Error).message);
     } finally {
@@ -727,13 +873,17 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
 
   if (!order) return <PageStatus error={orderReadError ?? error ?? permsError} />;
 
+  // What each of the four header text boxes shows: its held text, else the stored value.
+  const shown = (key: OrderHeaderText) => shownText(holds.held, key, order[key]);
+
   // The Lines section shows an offered weight blocked when it is below what has already shipped,
   // which is when the server would refuse it. Every read of the order carries this ledger.
   const shippedWeightByLineId = new Map(order.orderLineShippedToDate.map((s) => [s.orderLineId, s.shippedToDateWeight]));
 
   return (
     <TravelerProvider orderId={id} loads={order.loads} voided={voided} viewGate={gate(perms, "orders.view")}
-      autoPrint={autoPrint} printIntentKey={printIntentKey} permissionsReady={perms !== undefined || permsError !== null} onPrinted={() => setOrder(o => o === null ? o : { ...o, travelerPrinted: true })}>
+      autoPrint={autoPrint} printIntentKey={printIntentKey} permissionsReady={perms !== undefined || permsError !== null} onPrinted={() => setOrder(o => o === null ? o : { ...o, travelerPrinted: true })}
+      heldStore={holds.store}>
     <div className="min-w-0 p-3 sm:p-6">
       <PageHeader title={`Order #${order.orderNumber}`}
         subtitle={<span className="flex flex-wrap items-center gap-1 break-words">
@@ -776,33 +926,52 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       <section id="overview" data-order-section tabIndex={-1} className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Overview</h2>
         <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
-          <label className="block">
-            PO number<SavedMark label="PO number" show={savedMarks.shows("poNumber", order.poNumber)} />
-            <input aria-label="PO number" value={order.poNumber} onFocus={noteFocus("poNumber")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ poNumber: e.target.value })}
-                   onBlur={(e) => onBlurSave(e, (poNumber) => void saveOrder({ poNumber }))}
-                   onKeyDown={(e) => onEnterSave(e, (poNumber) => void saveOrder({ poNumber }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            VS reference<SavedMark label="VS reference" show={savedMarks.shows("vsOrderNumber", order.vsOrderNumber)} />
-            <input aria-label="VS reference" value={order.vsOrderNumber} onFocus={noteFocus("vsOrderNumber")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ vsOrderNumber: e.target.value })}
-                   onBlur={(e) => onBlurSave(e, (vsOrderNumber) => void saveOrder({ vsOrderNumber }))}
-                   onKeyDown={(e) => onEnterSave(e, (vsOrderNumber) => void saveOrder({ vsOrderNumber }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            Customer job<SavedMark label="Customer job" show={savedMarks.shows("customerJobNo", order.customerJobNo)} />
-            {/* §3.22: the customer's own job number, printed on the shipping ticket beside the
-                PO. Same blur-save shape as PO/VS # above; stays editable at every status
-                (spec §5.5's "everything else stays editable" list names it). */}
-            <input aria-label="Customer job" value={order.customerJobNo} onFocus={noteFocus("customerJobNo")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ customerJobNo: e.target.value })}
-                   onBlur={(e) => onBlurSave(e, (customerJobNo) => void saveOrder({ customerJobNo }))}
-                   onKeyDown={(e) => onEnterSave(e, (customerJobNo) => void saveOrder({ customerJobNo }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
+          {/* Each of the three boxes below, and Order notes under them: its mark, Restore and
+              sentence sit after its <label>, never inside it (HeldLine says why). The Saved mark
+              reads the text the box shows and is never drawn for a held box (`savedUnlessHeld`),
+              so no box reads Saved and Not saved together. */}
+          <div>
+            <label className="block">
+              PO number<SavedMark label="PO number" show={savedUnlessHeld(holds.held, "poNumber", savedMarks.shows("poNumber", shown("poNumber")))} />
+              <input aria-label="PO number" value={shown("poNumber")} onFocus={noteFocus("poNumber")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "poNumber", e.target.value)) patchDraft({ poNumber: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "poNumber")}
+                     onKeyDown={(e) => onEnterSave(e, "poNumber")}
+                     {...heldBoxAttributes(holds.held, "poNumber")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("poNumber")} label={ORDER_HEADER_TEXTS.poNumber.label} sentence={heldSentence(holds.held, "poNumber", ORDER_HEADER_TEXTS.poNumber.box)}
+                      onRestore={() => restoreHeld(holds.store, "poNumber")} />
+          </div>
+          <div>
+            <label className="block">
+              VS reference<SavedMark label="VS reference" show={savedUnlessHeld(holds.held, "vsOrderNumber", savedMarks.shows("vsOrderNumber", shown("vsOrderNumber")))} />
+              <input aria-label="VS reference" value={shown("vsOrderNumber")} onFocus={noteFocus("vsOrderNumber")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "vsOrderNumber", e.target.value)) patchDraft({ vsOrderNumber: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "vsOrderNumber")}
+                     onKeyDown={(e) => onEnterSave(e, "vsOrderNumber")}
+                     {...heldBoxAttributes(holds.held, "vsOrderNumber")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("vsOrderNumber")} label={ORDER_HEADER_TEXTS.vsOrderNumber.label} sentence={heldSentence(holds.held, "vsOrderNumber", ORDER_HEADER_TEXTS.vsOrderNumber.box)}
+                      onRestore={() => restoreHeld(holds.store, "vsOrderNumber")} />
+          </div>
+          <div>
+            <label className="block">
+              Customer job<SavedMark label="Customer job" show={savedUnlessHeld(holds.held, "customerJobNo", savedMarks.shows("customerJobNo", shown("customerJobNo")))} />
+              {/* §3.22: the customer's own job number, printed on the shipping ticket beside the
+                  PO. Same blur-save shape as PO/VS # above; stays editable at every status
+                  (spec §5.5's "everything else stays editable" list names it). */}
+              <input aria-label="Customer job" value={shown("customerJobNo")} onFocus={noteFocus("customerJobNo")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "customerJobNo", e.target.value)) patchDraft({ customerJobNo: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "customerJobNo")}
+                     onKeyDown={(e) => onEnterSave(e, "customerJobNo")}
+                     {...heldBoxAttributes(holds.held, "customerJobNo")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("customerJobNo")} label={ORDER_HEADER_TEXTS.customerJobNo.label} sentence={heldSentence(holds.held, "customerJobNo", ORDER_HEADER_TEXTS.customerJobNo.box)}
+                      onRestore={() => restoreHeld(holds.store, "customerJobNo")} />
+          </div>
           <div className="block">
             Status
             <div className="mt-1 flex items-center gap-1.5 rounded border bg-surface-50 px-2 py-1">
@@ -811,22 +980,31 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
               <span className="text-ink-500">· {ORDER_STATUS_LABELS[order.status]}</span>
             </div>
           </div>
+          {/* The three date boxes save when they are left or on Enter, never on a change
+              (`commitDate` says why). Each label holds its box's Saved mark, so each box names
+              itself, as the three text boxes above do. */}
           <label className="block">
-            Received date
-            <input type="date" value={order.receivedDate} disabled={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => void saveOrder({ receivedDate: e.target.value })}
+            Received date<SavedMark label="Received date" show={savedMarks.shows("receivedDate", order.receivedDate)} />
+            <input type="date" aria-label="Received date" value={order.receivedDate} onFocus={noteDateFocus("receivedDate")} disabled={!editGate.allowed} title={editGate.title}
+                   onChange={(e) => patchDraft({ receivedDate: e.target.value })}
+                   onBlur={(e) => onBlurDate(e, "receivedDate")}
+                   onKeyDown={(e) => onEnterDate(e, "receivedDate")}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           <label className="block">
-            Request date
-            <input type="date" value={order.requestDate} disabled={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => void saveOrder({ requestDate: e.target.value })}
+            Request date<SavedMark label="Request date" show={savedMarks.shows("requestDate", order.requestDate)} />
+            <input type="date" aria-label="Request date" value={order.requestDate} onFocus={noteDateFocus("requestDate")} disabled={!editGate.allowed} title={editGate.title}
+                   onChange={(e) => patchDraft({ requestDate: e.target.value })}
+                   onBlur={(e) => onBlurDate(e, "requestDate")}
+                   onKeyDown={(e) => onEnterDate(e, "requestDate")}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           <label className="block">
-            Target date
-            <input type="date" value={order.targetDate ?? ""} disabled={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => void saveOrder({ targetDate: e.target.value || null })}
+            Target date<SavedMark label="Target date" show={dateSavedShows(savedMarks.shows("targetDate", order.targetDate ?? ""), order.targetDate ?? "", dateEntry?.field === "targetDate")} />
+            <input type="date" aria-label="Target date" value={order.targetDate ?? ""} onFocus={noteDateFocus("targetDate")} disabled={!editGate.allowed} title={editGate.title}
+                   onChange={(e) => patchDraft({ targetDate: e.target.value || null })}
+                   onBlur={(e) => onBlurDate(e, "targetDate")}
+                   onKeyDown={(e) => onEnterDate(e, "targetDate")}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
           {/* Spec §6.1: certRequired/certScope were RESOLVED (part → customer → plant) and frozen
@@ -874,6 +1052,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
           <div className="flex items-center gap-2">
             <input id="link-order" value={linkInput} onChange={(e) => setLinkInput(e.target.value)}
                    placeholder="Order #" disabled={editGate.disabled} title={editGate.title}
+                   onKeyDown={(e) => addRowEnter(e, editGate.disabled || linking || !linkInput.trim(), () => void linkAction())}
                    className={`${INPUT_COMPACT} w-32 disabled:cursor-not-allowed disabled:bg-surface-50`} />
             <button onClick={() => void linkAction()} disabled={editGate.disabled || linking || !linkInput.trim()}
                     title={waitingTitle(editGate, linkInput.trim() === "", ENTER_ORDER_NUMBER_FIRST)}
@@ -887,13 +1066,18 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
 
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Notes</h2>
-        <label className="mb-3 block text-sm">
-          Order notes
-          <textarea value={order.notes} rows={3} onFocus={noteFocus("notes")} readOnly={!editGate.allowed} title={editGate.title}
-                    onChange={(e) => patchDraft({ notes: e.target.value })}
-                    onBlur={(e) => onBlurSave(e, (notes) => void saveOrder({ notes }))}
-                    className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-        </label>
+        <div className="mb-3 text-sm">
+          <label className="block">
+            Order notes
+            <textarea value={shown("notes")} rows={3} onFocus={noteFocus("notes")} readOnly={!editGate.allowed} title={editGate.title}
+                      onChange={(e) => { if (!typeHeld(holds.store, "notes", e.target.value)) patchDraft({ notes: e.target.value }); }}
+                      onBlur={(e) => onBlurSave(e, "notes")}
+                      {...heldBoxAttributes(holds.held, "notes")}
+                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+          </label>
+          <HeldLine id={heldSentenceId("notes")} label={ORDER_HEADER_TEXTS.notes.label} sentence={heldSentence(holds.held, "notes", ORDER_HEADER_TEXTS.notes.box)}
+                    onRestore={() => restoreHeld(holds.store, "notes")} />
+        </div>
         {customer?.orderNotes && (
           <div className="text-sm">
             <span className="font-medium">Customer standing order notes: </span>
@@ -907,7 +1091,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       <LinesSection
         orderId={id} lines={order.lines} shippedWeightByLineId={shippedWeightByLineId}
         customerParts={parts} editGate={linesGate} partsGate={partsGate}
-        customerId={order.customerId} receivedDate={order.receivedDate}
+        customerId={order.customerId} receivedDate={dateEntry?.field === "receivedDate" ? dateEntry.given : order.receivedDate}
         ordersViewAllowed={gate(perms, "orders.view").allowed}
         applyMutation={applyMutation} readAfterRemoval={readAfterRemoval}
       />
@@ -915,7 +1099,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       <ContainersSection recoverySource={recoverySource}
         orderId={id} containers={order.containers} lines={order.lines} containerTypes={containerTypes} editGate={editGate}
         viewGate={gate(perms, "orders.view")} voided={voided}
-        applyMutation={applyMutation}
+        applyMutation={applyMutation} heldStore={holds.store}
       />
 
       <SerialsSection recoverySource={recoverySource}
@@ -965,7 +1149,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
         files: <>
       <div id="attachments" data-order-section tabIndex={-1}>
       {/* #37: when the block is the order's own state, say so — voidLocked's exact wording —
-          instead of the component's default "Requires orders.edit" (§5.16: the title must name
+          instead of the component's default "Requires the Orders edit permission." (§5.16: the title must name
           the REAL reason; a voided order is read-only regardless of the permission grid). */}
       <AttachmentsSection owner="order" ownerId={id} canEdit={attachmentsCanEdit}
                           disabledTitle={voided ? "Order is voided" : undefined} />

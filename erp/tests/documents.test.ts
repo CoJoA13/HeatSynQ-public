@@ -437,21 +437,21 @@ describe("documentFilename", () => {
 
   it("names a TRAVELER by order and, when given one, load number", async () => {
     const meta: DocumentMeta = { ...base, kind: "TRAVELER", orderId: "ord1" };
-    expect(documentFilename(meta, 91246)).toBe("traveler-91246.pdf");
-    expect(documentFilename({ ...meta, loadNumber: 3 }, 91246)).toBe("traveler-91246-load-3.pdf");
-    expect(documentFilename({ ...meta, travelerLoadNumbers: [1, 3] }, 91246)).toBe("traveler-91246-selected-loads.pdf");
+    expect(documentFilename(meta, 63508)).toBe("traveler-63508.pdf");
+    expect(documentFilename({ ...meta, loadNumber: 3 }, 63508)).toBe("traveler-63508-load-3.pdf");
+    expect(documentFilename({ ...meta, travelerLoadNumbers: [1, 3] }, 63508)).toBe("traveler-63508-selected-loads.pdf");
   });
 
   it("names a SHIPPER ticket by shipper, plus the order when it is a single-order ticket", async () => {
     const meta: DocumentMeta = { ...base, kind: "SHIPPER", shipperId: "shp1" };
-    expect(documentFilename(meta, undefined, 92826)).toBe("ticket-92826.pdf");
-    expect(documentFilename({ ...meta, orderId: "ord1" }, 91246, 92826)).toBe("ticket-92826-order-91246.pdf");
+    expect(documentFilename(meta, undefined, 61744)).toBe("ticket-61744.pdf");
+    expect(documentFilename({ ...meta, orderId: "ord1" }, 63508, 61744)).toBe("ticket-61744-order-63508.pdf");
   });
 
   it("names a BOL by shipper, and a CERT by its owning order's number (falling back to the cert id)", async () => {
-    expect(documentFilename({ ...base, kind: "BOL", shipperId: "shp1" }, undefined, 92826)).toBe("bol-92826.pdf");
+    expect(documentFilename({ ...base, kind: "BOL", shipperId: "shp1" }, undefined, 61744)).toBe("bol-61744.pdf");
     expect(documentFilename({ ...base, kind: "CERT", certId: "cert1" })).toBe("cert-cert1.pdf");
-    expect(documentFilename({ ...base, kind: "CERT", certId: "cert1" }, 92036)).toBe("cert-92036.pdf");
+    expect(documentFilename({ ...base, kind: "CERT", certId: "cert1" }, 58217)).toBe("cert-58217.pdf");
   });
 
   // Task 2 added the INVOICE/CREDIT arms; these cover them (P5A spec §10). Note `documentFilename`
@@ -461,9 +461,9 @@ describe("documentFilename", () => {
   // `invoiceFileName`'s (src/lib/invoice-file-names.ts), the names a filed copy carries too.
   it("names an INVOICE by its order number, and a CREDIT by its own credit number", async () => {
     const invoice: DocumentMeta = { ...base, kind: "INVOICE", invoiceId: "inv1" };
-    expect(documentFilename(invoice, 92026)).toBe("Invoice-92026.pdf");
+    expect(documentFilename(invoice, 58104)).toBe("Invoice-58104.pdf");
     const credit: DocumentMeta = { ...base, kind: "CREDIT", invoiceId: "cr1" };
-    expect(documentFilename(credit, 92026, undefined, 1000)).toBe("Credit-1000.pdf");
+    expect(documentFilename(credit, 58104, undefined, 1000)).toBe("Credit-1000.pdf");
     // Falls back to the raw invoice id when no friendly number is supplied.
     expect(documentFilename(invoice)).toBe("Invoice-inv1.pdf");
     expect(documentFilename(credit)).toBe("Credit-cr1.pdf");

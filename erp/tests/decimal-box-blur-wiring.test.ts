@@ -167,11 +167,25 @@ describe("a part's Inspections Min and Max hand their blur to blurSave, and blur
     expect(ret).toBeGreaterThan(at);
     expect(ret).toBeLessThan(text.indexOf("saveBox"));
   });
-  it("add() checks Min and Max through decimalRefusal after its two guards", () => {
+  // Since ruling 17 (rows T-115, T-118, T-120) the Add row's boxes are read by one leaf function,
+  // `addInspectionRefusal` (src/lib/part-boxes.ts), which reads Min and Max through decimalRefusal
+  // and then the pair, Sample qty and Location. add() asks it once about the draft, after its two
+  // guards and before the request; tests/part-boxes-screens.test.ts proves what it decides.
+  it("add() checks the row through addInspectionRefusal after its two guards, and the leaf reads Min and Max through decimalRefusal", () => {
     const add = all(src.source, ts.isFunctionDeclaration).find((f) => f.name?.text === "add")!;
-    expect(callsTo(add, "decimalRefusal")).toHaveLength(2);
+    const checks = callsTo(add, "addInspectionRefusal");
+    expect(checks).toHaveLength(1);
+    expect(checks[0].arguments.map((a) => a.getText(src.source))).toEqual(["draft"]);
+    expect(callsTo(add, "decimalRefusal")).toHaveLength(0);
     const text = add.getText(src.source);
-    expect(text.indexOf("rowsReady")).toBeLessThan(text.indexOf("decimalRefusal"));
-    expect(text.indexOf("decimalRefusal")).toBeLessThan(text.indexOf("api("));
+    expect(text.indexOf("rowsReady")).toBeLessThan(text.indexOf("addInspectionRefusal"));
+    // The POST reads its answer's id since ruling 3, part B (`api<{ id: string }>(`).
+    expect(text.indexOf("addInspectionRefusal")).toBeLessThan(text.search(/\bapi[<(]/));
+    expect(text.search(/\bapi[<(]/)).toBeGreaterThan(-1);
+    const leaf = load("../src/lib/part-boxes.ts");
+    const refusal = all(leaf.source, ts.isFunctionDeclaration).find((f) => f.name?.text === "addInspectionRefusal")!;
+    expect(callsTo(refusal, "decimalRefusal").map((c) => c.arguments.map((a) => a.getText(leaf.source)))).toEqual([
+      ["INSPECTION_MIN.label", "draft.min", "INSPECTION_MIN.box"], ["INSPECTION_MAX.label", "draft.max", "INSPECTION_MAX.box"],
+    ]);
   });
 });

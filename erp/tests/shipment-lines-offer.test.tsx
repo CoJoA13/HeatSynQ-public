@@ -363,7 +363,11 @@ describe("LinesGridView: the row is never remounted", () => {
   it("the offer is derived at render: the view keeps its one piece of state, the add picker", () => {
     const hooks = all(linesGridView(), ts.isCallExpression)
       .filter((c) => ts.isIdentifier(c.expression) && /^use[A-Z]/.test(c.expression.text));
-    expect(hooks.map((c) => c.getText(source))).toEqual(['useState("")']);
+    // Its one piece of state is the add picker's. The ref and effect beside it (ruling 3, part B) keep
+    // the rows as last drawn, for an add's cursor; they hold no offer.
+    expect(hooks.filter((c) => c.expression.getText(source) === "useState").map((c) => c.getText(source))).toEqual(['useState("")']);
+    expect(hooks.map((c) => c.expression.getText(source))).toEqual(["useState", "useRef", "useEffect"]);
+    expect(hooks.find((c) => c.expression.getText(source) === "useRef")?.getText(source)).toBe("useRef(rows)");
   });
 });
 
@@ -494,8 +498,8 @@ describe("the new-shipment form's totals", () => {
   it.each<[string, Partial<LineFields> | undefined, string | undefined, string[]]>([
     // 6 pieces / 12 lb are left of the line, and the order's row is 3 baskets at 42.5 lb each.
     ["the rows Add order put in", undefined, undefined, ["12.00", "127.50", "139.50"]],
-    // 3 baskets at a typed 310 lb each, under a typed 1,600 lb.
-    ["a ship-now net weight and a tare each typed over them", { weight: "1600" }, "310", ["1,600.00", "930.00", "2,530.00"]],
+    // 3 baskets at a typed 295 lb each, under a typed 1,600 lb.
+    ["a ship-now net weight and a tare each typed over them", { weight: "1600" }, "295", ["1,600.00", "885.00", "2,485.00"]],
   ])("one order: its own table and Shipment totals read the same, from %s", async (_name, edit, tareEach, cells) => {
     expect(shipmentTotalsIn(await newForm(edit, { containers: BASKETS, tareEach }))).toEqual([
       totalsTable("Totals for #42", cells), totalsTable("Shipment totals", cells),

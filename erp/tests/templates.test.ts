@@ -93,6 +93,15 @@ describe("createTemplate — the template and its v1 DRAFT open in one act (spec
       .rejects.toThrow(/A template name is required/);
   });
 
+  // Ruling 17, T-164: the limit is `TEMPLATE_NAME`'s, which the templates list checks before it sends.
+  it("takes a name of 200 characters once trimmed, and refuses 201", async () => {
+    const { id } = await as(() => createTemplate("TRAVELER", ` ${"x".repeat(200)} `));
+    expect((await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })).name).toBe("x".repeat(200));
+    await expect(as(() => createTemplate("TRAVELER", "y".repeat(201))))
+      .rejects.toThrow(/Too big: expected string to have <=200 characters/);
+    expect(await prisma.documentTemplate.count({ where: { name: { startsWith: "y" } } })).toBe(0);
+  });
+
   it("refuses a duplicate live name within the docType, allows it across types and after a delete", async () => {
     const { id } = await as(() => createTemplate("TRAVELER", "Skinny"));
     await expect(as(() => createTemplate("TRAVELER", "Skinny"))).rejects.toMatchObject({
@@ -109,6 +118,16 @@ describe("createTemplate — the template and its v1 DRAFT open in one act (spec
 });
 
 describe("renameTemplate", () => {
+  // Ruling 17, T-165: the same limit, read from the same constant.
+  it("takes a name of 200 characters once trimmed, and refuses 201", async () => {
+    const { id } = await as(() => createTemplate("TRAVELER", "Skinny"));
+    await expect(as(() => renameTemplate(id, "y".repeat(201))))
+      .rejects.toThrow(/Too big: expected string to have <=200 characters/);
+    expect((await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })).name).toBe("Skinny");
+    await as(() => renameTemplate(id, ` ${"x".repeat(200)} `));
+    expect((await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })).name).toBe("x".repeat(200));
+  });
+
   it("renames under the claim and audits it", async () => {
     const { id } = await as(() => createTemplate("TRAVELER", "Skinny"));
     await as(() => renameTemplate(id, " Wide "));
@@ -447,15 +466,22 @@ describe("logo upload — magic-byte sniffed (#49), 512KB cap, DRAFT-only, byte-
 
   it("rejects bytes that do not match the declared MIME (#49's lesson) and undeclared types", async () => {
     const { id } = await as(() => createTemplate("TRAVELER", "Lied To"));
+    // Ruling 17 of the 2026-11-26 screen review, rows T-172 and T-173: the kinds in words.
     await expect(as(() => uploadLogo(id, JPEG_PREFIX, "image/png"))).rejects.toMatchObject({
-      status: 400, message: expect.stringMatching(/not a valid image\/png/),
+      status: 400, message: "The uploaded file is not a valid PNG image.",
     });
     await expect(as(() => uploadLogo(id, REAL_PNG, "image/jpeg"))).rejects.toMatchObject({
-      status: 400, message: expect.stringMatching(/not a valid image\/jpeg/),
+      status: 400, message: "The uploaded file is not a valid JPEG image.",
     });
-    await expect(as(() => uploadLogo(id, REAL_PNG, "image/gif"))).rejects.toMatchObject({
-      status: 400, message: expect.stringMatching(/must be one of/),
+    for (const type of ["image/gif", "image/bmp", "image/svg+xml", ""]) {
+      await expect(as(() => uploadLogo(id, REAL_PNG, type)), type).rejects.toMatchObject({
+        status: 400, message: "Logo images must be PNG or JPEG.",
+      });
+    }
+    const draft = await prisma.documentTemplateVersion.findFirstOrThrow({
+      where: { templateId: id, status: "DRAFT" }, select: { logoImage: true, logoMimeType: true },
     });
+    expect(draft).toEqual({ logoImage: null, logoMimeType: null });
   });
 
   it("caps the upload at 512KB", async () => {

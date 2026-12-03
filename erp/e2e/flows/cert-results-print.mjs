@@ -7,12 +7,30 @@
 // the explicit override control, prints, and confirms the stored file is byte-identical on
 // re-download (the stored-bytes reprint guarantee; two FRESH renders are never byte-compared —
 // the renderPdf non-determinism rule) plus a second print archiving a second document.
+//
+// The hold (ruling 17, PR 7a, T42) is a step of this flow because it already owns a certification
+// and already watches Print certificate's title. It runs once the readings are saved and before
+// the first print, when nothing on the page is unsaved, so the print it finds closed is closed by
+// the note alone. An Internal note is saved first, so there is a stored value to come back to. A
+// note of 4,001 characters is then not sent and not put back: it stays in the box, marked Not
+// saved, with `Internal notes must be at most 4,000 characters.` under it, the Wording & signature
+// tab is badged, and Print certificate waits under the same title unsaved readings give it,
+// although Internal notes never print. Restore puts the stored note back, takes the mark and the
+// badge away and opens the print, and sends nothing. The step then puts the note back as it found
+// it, so the certification prints as it would have.
 import assert from "node:assert/strict";
-import { assertNeverVisible, waitForTitle } from "../lib/ui.mjs";
+import { assertNeverVisible, waitForClosedUnder, waitForEnabled, waitForState, waitForTitle, waitForValue } from "../lib/ui.mjs";
+import { readJson } from "../lib/order-entry-workspace.mjs";
+import { watchRequests } from "../lib/refusal-lines.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createOrderViaUi, openOrderTab } from "../lib/orders.mjs";
 import { openRecordTab } from "../lib/record-tabs.mjs";
+
+// Print certificate's title while the page holds unsaved work, readings or a note marked Not saved:
+// the page's own sentence (`CERT_PRINT_UNSAVED_TITLE`, src/lib/cert-tabs.ts), spelled out here.
+const PRINT_WAITS =
+  "Save the changes first, or restore a value marked Not saved — a print archives what the server holds, not what is on screen";
 
 export async function run(page, shot, ctx) {
   const { fixtures } = ctx;
@@ -61,12 +79,11 @@ export async function run(page, shot, ctx) {
   // signature and back, and the header's Print certificate stays refused meanwhile, with the
   // reason in its title (unsaved readings refuse the print; they never merely warn). ---
   const printButton = page.getByRole("button", { name: /^Print certificate$|^Printing…$/ });
-  await waitForTitle(printButton, /^Save the readings first/, "the print's refusal while a block is unsaved");
-  assert.ok(await printButton.isDisabled(), "Print certificate must be disabled while a block is unsaved");
+  await waitForClosedUnder(printButton, PRINT_WAITS, "Print certificate, while a block is unsaved");
   await openRecordTab(page, "Wording & signature");
   await page.getByRole("tab", { name: /^Inspection results/ }).getByText("Unsaved changes", { exact: true })
     .waitFor({ state: "visible" });
-  await waitForTitle(printButton, /^Save the readings first/, "the print's refusal while the other tab is open");
+  await waitForClosedUnder(printButton, PRINT_WAITS, "Print certificate, while a block is unsaved and the other tab is open");
   await page.getByText("Certification text", { exact: false }).first().waitFor({ state: "visible" });
   await openRecordTab(page, "Inspection results");
   assert.equal(await valueInput(hardnessBlock.locator("tbody tr").nth(0)).inputValue(), "45",
@@ -99,6 +116,9 @@ export async function run(page, shot, ctx) {
   // The §3.21 explanation the page itself carries: pass/fail (and min/max/scale/override marks)
   // never appear on the printed certification.
   await page.getByText(/never appears on the printed certification/).waitFor({ state: "visible" });
+
+  // --- The hold: an Internal note that is too long stays in its box, and the print waits. ---
+  await heldInternalNotes(page, shot, ctx, printButton);
 
   // --- Print: archives the document and stamps first-print printedAt. ---
   const popup = page.context().waitForEvent("page", { timeout: 5000 }).catch(() => null);
@@ -142,4 +162,75 @@ export async function run(page, shot, ctx) {
   }
   await (await popup2)?.close().catch(() => {});
   await shot("reprint-archived");
+}
+
+/** The hold on a certification (ruling 17, PR 7a, T42). It comes in with Inspection results open
+ *  and nothing unsaved, on this flow's own certification, and leaves it the same way, with the
+ *  Internal notes as it found them and nothing held. What is stored is read through the API once
+ *  the screen has settled. */
+async function heldInternalNotes(page, shot, ctx, printButton) {
+  // The page is this certification's own (`/certs/<id>`), reached and waited for above.
+  const certId = new URL(page.url()).pathname.split("/").filter(Boolean).pop();
+  const certPath = `/api/certs/${certId}`;
+  const storedNotes = async () => (await readJson(page, ctx, certPath)).internalNotes;
+  const notesSaved = () => page.waitForResponse((res) =>
+    new URL(res.url()).pathname === certPath && res.request().method() === "PATCH" && res.ok());
+  const before = await storedNotes();
+  assert.equal(typeof before, "string", "the certification's read must carry its Internal notes");
+
+  await openRecordTab(page, "Wording & signature");
+  // The box takes its name from its <label>, which also holds the hint "(never print)".
+  const notes = page.getByRole("textbox", { name: /^Internal notes/ });
+  const notSaved = page.getByRole("alert", { name: "Internal notes not saved", exact: true });
+  const sentence = page.locator('[id="held-internalNotes"]');
+  const badge = page.getByRole("tab", { name: /^Wording & signature/ }).getByText("Unsaved changes", { exact: true });
+  const fittingNote = "E2E hold: an internal note that fits.";
+  const longNote = "N".repeat(4001);
+
+  const patches = watchRequests(page, "PATCH", certPath, { exact: true });
+
+  // --- A note that fits is saved, so Restore has a stored value to come back to. ---
+  await notes.waitFor({ state: "visible" });
+  await waitForValue(notes, before);
+  await notes.fill(fittingNote);
+  await Promise.all([notesSaved(), notes.press("Tab")]);
+  assert.equal(await storedNotes(), fittingNote, "the note that fits must be stored");
+  assert.equal(patches.count(), 1, "a note that fits is one PATCH");
+  await waitForEnabled(printButton, "Print certificate, before anything is held");
+  await waitForTitle(printButton, null, "Print certificate, before anything is held");
+  await assertNeverVisible(badge, "the Wording & signature tab must not be badged before anything is held", 500);
+
+  // --- 4,001 characters, and the box left: held, nothing sent, the print closed. ---
+  await notes.fill(longNote);
+  await notes.press("Tab");
+  await notSaved.waitFor({ state: "visible" });
+  assert.equal((await sentence.innerText()).trim(), "Internal notes must be at most 4,000 characters.");
+  assert.equal(await notes.getAttribute("aria-invalid"), "true", "a held box must be marked invalid");
+  assert.equal(await notes.getAttribute("aria-describedby"), "held-internalNotes", "a held box must name its sentence");
+  await waitForValue(notes, longNote);
+  await waitForClosedUnder(printButton, PRINT_WAITS, "Print certificate, while the Internal notes are marked Not saved");
+  await waitForState(badge, "visible", "the Wording & signature tab must badge Internal notes marked Not saved");
+  assert.equal(await storedNotes(), fittingNote, "a held note must not change what is stored");
+  assert.equal(patches.count(), 1, "a note that is too long must send nothing");
+  await shot("cert-internal-notes-held-not-saved");
+
+  // --- Restore: the stored note back in the box, the mark and the badge gone, the print open. ---
+  await page.getByRole("button", { name: "Restore Internal notes", exact: true }).click();
+  await waitForValue(notes, fittingNote);
+  await assertNeverVisible(notSaved, "Restore must clear the Not saved mark", 500);
+  await assertNeverVisible(sentence, "Restore must clear the sentence under the box", 500);
+  assert.equal(await notes.getAttribute("aria-invalid"), null, "a restored box is no longer marked invalid");
+  await waitForEnabled(printButton, "Print certificate, once the Internal notes are restored");
+  await waitForTitle(printButton, null, "Print certificate, once the Internal notes are restored");
+  await assertNeverVisible(badge, "Restore must take the Wording & signature tab's badge away", 500);
+  assert.equal(await storedNotes(), fittingNote, "Restore must not change what is stored");
+  assert.equal(patches.count(), 1, "Restore must send nothing");
+
+  // --- Put the note back as the step found it, and the tab the flow goes on from. ---
+  await notes.fill(before);
+  await Promise.all([notesSaved(), notes.press("Tab")]);
+  assert.equal(await storedNotes(), before, "the hold step must leave the Internal notes as it found them");
+  assert.equal(patches.count(), 2, "putting the note back is one more PATCH and no more");
+  patches.stop();
+  await openRecordTab(page, "Inspection results");
 }

@@ -80,7 +80,7 @@ async function makeShipment(
     data: { shipperNumber: shipperSeq, customerId, shipDate: new Date() },
   });
   for (const [i, orderId] of orderIds.entries()) {
-    // `sequence` is the ORDER's own shipment count (§3.19's "-3" in "92036-3"), unique per order
+    // `sequence` is the ORDER's own shipment count (§3.19's "-3" in "58217-3"), unique per order
     // — `@@unique([orderId, sequence])`. `position` is the row's place on THIS shipment.
     const sequence = await prisma.shipperOrder.count({ where: { orderId } }) + 1;
     await prisma.shipperOrder.create({
@@ -128,7 +128,7 @@ describe("POST /api/shippers/[id]/certs — the SHIPMENT-scope cert surface (#16
     expect(cert.orderId).toBe(order.id);
     expect(cert.shipperId).toBe(shipper.id);
     expect(cert.shipperNumber).toBe(shipper.shipperNumber);
-    expect(cert.sequence).toBe(1); // resolved off the ShipperOrder pairing (§3.19's "92036-1")
+    expect(cert.sequence).toBe(1); // resolved off the ShipperOrder pairing (§3.19's "58217-1")
     expect(cert.loadNumber).toBeNull();
   });
 
@@ -162,7 +162,8 @@ describe("POST /api/shippers/[id]/certs — the SHIPMENT-scope cert surface (#16
       withParams({ id: shipper.id }),
     );
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/does not exist or has been voided/i);
+    // R1: a sentence, with no field name before it (the hub prints it as it arrives).
+    expect((await res.json()).error).toBe("That shipment does not exist or has been voided.");
   });
 
   it("refuses a second live cert for the same order+shipment, in the service's own words", async () => {
@@ -216,9 +217,10 @@ describe("createCert SHIPMENT scope — the shipment must actually carry the ord
     const { order: other } = await savedOrder(customer);
     const carriesOther = await makeShipment(customer.id, [other.id]);
 
+    // R2: a sentence, with no field name before it.
     await expect(asSystem(() => createCert({
       orderId: order.id, scope: "SHIPMENT", shipperId: carriesOther.id,
-    }))).rejects.toThrow(/does not carry this order/i);
+    }))).rejects.toMatchObject({ status: 400, message: "That shipment does not carry this order." });
     expect(await prisma.cert.count({ where: { orderId: order.id } })).toBe(0);
   });
 

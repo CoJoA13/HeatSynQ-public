@@ -19,10 +19,10 @@ import { TINY_JPEG, paintedImages, textRunsWithY } from "./helpers/pdf";
 import { BINS_14 } from "./helpers/weights-examples";
 import { assertRun, piecesLines, poundsCents, printedImages, printedPages, printedRuns, storedPdf, weightLines } from "../e2e/lib/printed-page.mjs";
 
-/** 192 pieces at 21.5 lb in fourteen bins at 310 lb: net 4,128, tare 4,340, gross 8,468. */
+/** 236 pieces at 18.5 lb in fourteen bins at 295 lb: net 4,366, tare 4,130, gross 8,496. */
 const BINS: PageOrder = {
   number: 2001,
-  lines: [{ qty: 192, eachWeight: 21.5, weight: 4128, partNumber: "DEMO 3001", partName: "Bracket" }],
+  lines: [{ qty: 236, eachWeight: 18.5, weight: 4366, partNumber: "DEMO 3001", partName: "Bracket" }],
   containers: [{ ...BINS_14 }],
 };
 /** 30 pieces at 10 lb on two rows of 15 pieces with no tare each: net 300, and no gross. */
@@ -70,8 +70,8 @@ describe("printedPages (e2e/lib/printed-page.mjs)", () => {
     // The order's three totals lines are drawn between its two container rows: drawing order, not top to bottom.
     ["traveler", ["Order totals", "30", "30", "300 lb", "Skid", "15 pcs", "3", "Net 300 lb", "Tare", "Gross", "Wire Basket", "15 pcs", "1", "Process:"],
       ["10 lb", "300 lb", "300 lb"], ["15 pcs", "15 pcs"]],
-    ["ticket", ["Quantity Shipped:", "192", "Net weight:", "4,128.00 lb", "Tare:", "4,340.00 lb", "Gross weight:", "8,468.00 lb", "Order No.: 2001"],
-      ["4,128 lb", "4,340 lb", "310 lb each", "4,128.00 lb", "4,340.00 lb", "8,468.00 lb", "4,128.00 lb"], []],
+    ["ticket", ["Quantity Shipped:", "236", "Net weight:", "4,366.00 lb", "Tare:", "4,130.00 lb", "Gross weight:", "8,496.00 lb", "Order No.: 2001"],
+      ["4,366 lb", "4,130 lb", "295 lb each", "4,366.00 lb", "4,130.00 lb", "8,496.00 lb", "4,366.00 lb"], []],
     ["bol", ["Check Column", "4", "300 lb", "Net weight"], ["300 lb"], []],
   ])("gives the %s as whole lines in the order the page draws them", (doc, run, weights, pieces) => {
     const [page] = printedPages(pdf[doc], { pages: 1, what: doc });
@@ -250,7 +250,7 @@ describe("printedImages and paintedImages (e2e/lib/printed-page.mjs, tests/helpe
 
 describe("assertRun (e2e/lib/printed-page.mjs)", () => {
   it("finds a run of whole lines that the page draws one after another", () => {
-    expect(raised(() => assertRun(lines("ticket"), ["Net weight:", "4,128.00 lb", "Tare:", "4,340.00 lb"], "the ticket"))).toBeUndefined();
+    expect(raised(() => assertRun(lines("ticket"), ["Net weight:", "4,366.00 lb", "Tare:", "4,130.00 lb"], "the ticket"))).toBeUndefined();
   });
 
   it.each<[string, string[]]>([
@@ -270,14 +270,14 @@ describe("assertRun (e2e/lib/printed-page.mjs)", () => {
   });
 
   it.each<[string, keyof typeof pdf, string[]]>([
-    ["4,128 on a page that draws 4,128.00 lb", "ticket", ["4,128"]],
+    ["4,366 on a page that draws 4,366.00 lb", "ticket", ["4,366"]],
     ["30 on a page that draws 300 lb", "bol", ["30"]],
   ])("does not find a figure inside a longer one: %s", (_what, doc, run) => {
     expect(raised(() => assertRun(lines(doc), run, doc))).toMatchObject(refusal("as whole lines one after another"));
   });
 
   it("does not find lines that are on the page and not one after another", () => {
-    expect(raised(() => assertRun(lines("ticket"), ["Net weight:", "8,468.00 lb"], "the ticket")))
+    expect(raised(() => assertRun(lines("ticket"), ["Net weight:", "8,496.00 lb"], "the ticket")))
       .toMatchObject(refusal("as whole lines one after another"));
   });
 
@@ -294,8 +294,8 @@ describe("assertRun (e2e/lib/printed-page.mjs)", () => {
 
 describe("weightLines and piecesLines (e2e/lib/printed-page.mjs)", () => {
   it("keeps the lines that are a printed weight, whole and in order", () => {
-    expect(weightLines(["4,128 lb", "Net 300 lb", "4,128.00 lb", "300 lb net", "310 lb each", "-50 lb", "300", "lb", "300 lbs", "15 pcs", "1,727.5 lb"]))
-      .toEqual(["4,128 lb", "4,128.00 lb", "310 lb each", "-50 lb", "1,727.5 lb"]);
+    expect(weightLines(["4,366 lb", "Net 300 lb", "4,366.00 lb", "300 lb net", "295 lb each", "-50 lb", "300", "lb", "300 lbs", "15 pcs", "1,727.5 lb"]))
+      .toEqual(["4,366 lb", "4,366.00 lb", "295 lb each", "-50 lb", "1,727.5 lb"]);
   });
 
   it("keeps the lines that are a printed piece count, whole and in order", () => {
@@ -306,13 +306,13 @@ describe("weightLines and piecesLines (e2e/lib/printed-page.mjs)", () => {
 
 describe("poundsCents (e2e/lib/printed-page.mjs)", () => {
   it.each<[string, number]>([
-    ["8,468 lb", 846800], ["8,468.00 lb", 846800], ["1,727.5 lb", 172750], ["8,468.00", 846800], ["4128.00", 412800],
+    ["8,496 lb", 849600], ["8,496.00 lb", 849600], ["1,727.5 lb", 172750], ["8,496.00", 849600], ["4366.00", 436600],
     ["300", 30000], ["0 lb", 0], ["-50.00", -5000], ["-0.00", 0],
   ])("reads %s as %d cents", (text, cents) => {
     expect(poundsCents(text, "a cell")).toBe(cents);
   });
 
-  it.each(["Incomplete", "Not available", "—", "", "310 lb each", "Net 300 lb", "8,46 lb", "1.234 lb", "300 lbs"])("refuses %j", (text) => {
+  it.each(["Incomplete", "Not available", "—", "", "295 lb each", "Net 300 lb", "8,49 lb", "1.234 lb", "300 lbs"])("refuses %j", (text) => {
     expect(raised(() => poundsCents(text, "a cell"))).toMatchObject(refusal(`a cell: ${JSON.stringify(text)} is not a weight`));
   });
 });

@@ -13,6 +13,12 @@
 // truth, discard the block's draft (bumpReset remounts it), then show the error. Every mutating
 // call on this page answers with the ENTIRE fresh CertDetail, so all of them share ONE monotonic
 // mutation-ticket sequence (`useMutationGate`, fix-wave R4 finding 6).
+//
+// The two notes boxes (Certification text, Internal notes) keep a text that is too long (ruling
+// 17, PR 7a; src/lib/held-texts.ts; `holds` and `notesHold` below): nothing is sent, the box reads
+// Not saved with its sentence under it, and `cert` goes on holding the stored value until the text
+// is shortened and saved, typed back to the stored value, or restored. A box so marked is unsaved
+// work, and closes Print certificate here.
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -34,8 +40,15 @@ import { askReason } from "@/lib/modal";
 import { PageHeader } from "@/components/PageHeader";
 import { RecordTabs } from "@/components/RecordTabs";
 import { AtAGlance } from "@/components/AtAGlance";
-import { CERT_TAB_LABEL, certTabs } from "@/lib/cert-tabs";
+import { CERT_PRINT_UNSAVED_TITLE, CERT_TAB_LABEL, certTabs } from "@/lib/cert-tabs";
+import { CERT_NOTES_TEXTS, type CertNotesText } from "@/lib/part-boxes";
+import { heldBoxAttributes, heldBoxes, heldFocus, heldSentenceId, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { anyHeld, heldSentence, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
+import { HeldLine } from "@/components/HeldMark";
 import { BUTTON_PRIMARY, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/certs.ts's `CertDetail`/`CertRequirementDetail`/
@@ -73,7 +86,7 @@ type StoredDoc = { id: string; kind: string; createdAt: string };
 type AuditEntry = { id: string; entity: string; action: string; reason: string | null };
 
 /** Spec §3.19: a cert has no number of its own — its label is its order number, plus that
- *  order's shipment sequence for SHIPMENT scope (`#92036-3`), the CertList.tsx precedent. */
+ *  order's shipment sequence for SHIPMENT scope (`#58217-3`), the CertList.tsx precedent. */
 function certLabel(cert: CertDetailData): string {
   return cert.scope === "SHIPMENT" && cert.sequence !== null
     ? `#${cert.orderNumber}-${cert.sequence}`
@@ -98,7 +111,7 @@ function voidLocked(g: Gate, voided: boolean): Gate {
 /** The results-grid gate (§5.16 — a disabled control SAYS WHY): voided locks everything; then
  *  `certs.edit`; then, once `printedAt` is set, additionally the named special action. The
  *  after-print title names the missing permission the way `gateDo`'s own tooltip would. */
-function resultsGateFor(perms: string[] | undefined, voided: boolean, printed: boolean): Gate {
+function resultsGateFor(perms: HeldPermissions, voided: boolean, printed: boolean): Gate {
   const edit = voidLocked(gate(perms, "certs.edit"), voided);
   if (!edit.allowed) return edit;
   if (printed) {
@@ -106,7 +119,7 @@ function resultsGateFor(perms: string[] | undefined, voided: boolean, printed: b
     if (!after.allowed) {
       return {
         allowed: false, disabled: true,
-        title: "This certification has been printed — editing results requires edit_cert_results_after_print",
+        title: `This certification has been printed — editing results requires ${permissionPhrase(["action.edit_cert_results_after_print"])}.`,
       };
     }
   }
@@ -122,7 +135,7 @@ function CertDocumentsList({ certId, scope, viewGate, refresh }: { certId: strin
   // sentence before then, and a read that lands clears an earlier failure.
   const { docs, error: err, status } = useStoredDocuments<StoredDoc>(`/api/certs/${certId}/documents`, viewGate.allowed, refresh);
 
-  if (status !== "rows") return <ListStatus status={status} denied={viewGate.title} error={err} empty="Nothing printed yet." />;
+  if (status !== "rows") return <ListStatus status={status} gate={viewGate} error={err} empty="Nothing printed yet." />;
   // Scope / Created / Open PDF (PR 5, the PR 4 shape): every row is this cert's own print, so the
   // Scope cell is the cert's scope and subject, handed down by the page.
   return (
@@ -193,6 +206,15 @@ export function CertDetail({ id }: { id: string }) {
   // the user is actively typing in (use-edit-guard.ts; the fix-wave notes-clobber trio, of which
   // ShipmentDetail.tsx and customers/[id]/page.tsx carry the same shape).
   const editGuard = useEditGuard();
+  // The texts the two notes boxes hold over the certification (ruling 17, PR 7a;
+  // src/lib/held-texts.ts): a text past its box's limit is kept here, by the field it would have
+  // PATCHed, and drawn over `cert`, which goes on holding the stored value. Nothing prunes it here,
+  // and nothing needs to: a held text must never outlive the mark that registers it
+  // (held-texts.ts), and on this page the two boxes and their marks are drawn for as long as the
+  // certification is (every tab's panel stays mounted, and a voided certification makes a box
+  // read-only without taking it or its Restore away), while page.tsx's `key={id}` remounts the
+  // page, with a new store, for another certification.
+  const holds = useHeldTexts();
 
   const load = useCallback(async () => {
     // #573 (owner ruling 2026-10-20, the hub's #550 "read now, re-read after"): the GET goes out at
@@ -278,7 +300,11 @@ export function CertDetail({ id }: { id: string }) {
     ? { allowed: false, disabled: true, title: "Certification is voided — no new documents can be produced for it" }
     : gate(perms, "certs.view");
 
-  // Any requirement block on this page holding unsaved readings — read for the Print button below.
+  // Any unsaved work on this page, read for the Print button below: a requirement block holding
+  // unsaved readings, or a notes box marked Not saved (ruling 17, PR 7a; the owner's answer 10),
+  // which registers on the same registry, read here with no exclusion list. Internal notes never
+  // print and close the print all the same: the answer is "every page, a certification's Internal
+  // notes included". The name is the binding tests/archival-gate-sweep.test.ts proves the print by.
   const unsavedReadings = useUnsavedPresent();
 
   // Voided banner's reason (ShipmentDetail.tsx precedent) — safe to key on `voided` alone: once
@@ -364,6 +390,38 @@ export function CertDetail({ id }: { id: string }) {
   // Blur-save guard and focused-field tracking are both `editGuard`'s (use-edit-guard.ts): the
   // no-op guard is unchanged, and the focus handler now also names which notes field is under the
   // cursor so `merge` above can preserve it.
+  //
+  // The two boxes commit through the hold (ruling 17, PR 7a; src/lib/held-boxes.ts says how a held
+  // box sits over the guard; the order hub's `headerHold` is the same wiring). A text that fits is
+  // saved by `patchNotes`, as it always was, and every refusal of such a text is `patchNotes`'s
+  // own. A text past its box's limit is refused here, before anything is sent: it is kept in
+  // `holds`, `cert` is written back to the stored value through `patchDraft`, and the box reads Not
+  // saved with its sentence under it until the text is shortened and saved, typed back to the
+  // stored value, or restored. `UPDATE_CERT` trims neither, so each is measured as typed.
+  //
+  // `notesHold` is the blur's commit, and is asked for by the blur as it runs, never built in the
+  // render: what it closes over, the certification as this render holds it and this render's
+  // `patchNotes` (which reaches refs), is what a handler of this render should see. `noteFocus` is
+  // the one piece a render builds (`onFocus={noteFocus("freeform")}`), from the half of the same
+  // wiring that reaches no save. Typing (`typeHeld`) and Restore (`restoreHeld`) are handed the
+  // store alone: neither can send. Both boxes are textareas, where Enter is a new line, so there
+  // is no Enter commit.
+  const heldNotes = {
+    store: holds.store,
+    stored: (key: CertNotesText) => cert?.[key] ?? "",
+    focus: (key: CertNotesText) => editGuard.onFocusField(key),
+  };
+  const notesHold = () => heldBoxes<CertNotesText>({
+    ...heldNotes,
+    guard: editGuard,
+    box: (key) => CERT_NOTES_TEXTS[key].box,
+    putBack: (key, stored) => patchDraft({ [key]: stored }),
+    save: (key, text) => void patchNotes({ [key]: text }),
+  });
+  const noteFocus = heldFocus<CertNotesText>(heldNotes);
+  function onBlurSave(e: React.FocusEvent<HTMLTextAreaElement>, key: CertNotesText) {
+    notesHold().onBlur(e, key);
+  }
 
   // ---- Readings: non-optimistic per-requirement save (merge semantics — only the named
   // requirement's readings are replaced; every other requirement is untouched server-side) ----
@@ -432,6 +490,20 @@ export function CertDetail({ id }: { id: string }) {
   const [docsRefresh, setDocsRefresh] = useState(0);
 
   const printCertAction = useCallback(async () => {
+    // The print's own question, asked again AT THE CLICK (the review of PR 7a). The button's
+    // `disabled` reaches it a few steps after a note is held: the blur's commit writes the hold
+    // store, a render draws the mark, the mark's effect registers the box, and only the render
+    // after that closes the button. A press on Print certificate straight from a note that is too
+    // long takes the cursor out of the box at pointer-down, so the blur's commit has run, and the
+    // store holds the text, before the click is delivered; nothing here promises the rest has. So
+    // the handler asks the store itself, as it stands (`holds.store.get()`, never the render's
+    // copy), and the render's unsaved answer beside it, and refuses in the button's own title
+    // sentence before anything is sent.
+    // Named, as the invoice names its own: the archival sweep proves the print gate by the
+    // button's `disabled` reading `unsavedReadings`, and an `if` on that name here would stand in
+    // for it.
+    const unsavedAtClick = anyHeld(holds.store.get()) || unsavedReadings;
+    if (unsavedAtClick) { setPrintError(CERT_PRINT_UNSAVED_TITLE); return; }
     setPrinting(true);
     setPrintError(null);
     try {
@@ -468,7 +540,7 @@ export function CertDetail({ id }: { id: string }) {
     } finally {
       setPrinting(false);
     }
-  }, [id, load]);
+  }, [id, load, holds.store, unsavedReadings]);
 
   // ---- Void: non-optimistic (ShipmentDetail.tsx `voidAction` precedent) ----
 
@@ -540,6 +612,9 @@ export function CertDetail({ id }: { id: string }) {
     }
   }
 
+  // What each of the two notes boxes shows: its held text, else the stored value.
+  const boxShows = (key: CertNotesText) => shownText(holds.held, key, cert[key]);
+
   const subject = scopeSubject(cert);
   const scopeText = `${CERT_SCOPE_LABELS[cert.scope]}${subject ? ` — ${subject}` : ""}`;
   const resultsText = allReadings.length === 0
@@ -560,6 +635,8 @@ export function CertDetail({ id }: { id: string }) {
           {/* §5.16: while a print is in flight the button is disabled for a reason the gate cannot
               name (printGate.title is undefined when allowed), so the in-progress state says why
               itself (fix-wave 2026-08-06). */}
+          {/* A notes box marked Not saved closes the print too, under the same title (ruling 17,
+              PR 7a; `CERT_PRINT_UNSAVED_TITLE`, cert-tabs.ts, the owner's words of 2026-11-28). */}
           {/* Unsaved readings BLOCK the print, they do not merely warn (Codex P1, round 5). A print
               sends nothing local: it archives the readings the SERVER holds, permanently, under this
               cert's name. Printing over an unsaved requirement therefore produces paper that
@@ -573,7 +650,7 @@ export function CertDetail({ id }: { id: string }) {
                   title={printing
                     ? "A print is already in progress — wait for it to finish"
                     : unsavedReadings
-                      ? "Save the readings first — a print archives what the server holds, not what is on screen"
+                      ? CERT_PRINT_UNSAVED_TITLE
                       : printGate.title}
                   className={BUTTON_PRIMARY}>
             {printing ? "Printing…" : "Print certificate"}
@@ -647,22 +724,37 @@ export function CertDetail({ id }: { id: string }) {
       <section id="notes" className={`${CARD} mb-4 text-sm`}>
         <h2 className="mb-2 font-medium">Notes</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="block">
-            <span>Certification text <span className="text-xs text-ink-500">(prints on the certification)</span></span>
-            <textarea value={cert.freeform} rows={4} onFocus={editGuard.onFocusField("freeform")}
-                      readOnly={!notesGate.allowed} title={notesGate.title}
-                      onChange={(e) => patchDraft({ freeform: e.target.value })}
-                      onBlur={(e) => editGuard.onBlurSave(e, (freeform) => void patchNotes({ freeform }))}
-                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            <span>Internal notes <span className="text-xs text-ink-500">(never print)</span></span>
-            <textarea value={cert.internalNotes} rows={4} onFocus={editGuard.onFocusField("internalNotes")}
-                      readOnly={!notesGate.allowed} title={notesGate.title}
-                      onChange={(e) => patchDraft({ internalNotes: e.target.value })}
-                      onBlur={(e) => editGuard.onBlurSave(e, (internalNotes) => void patchNotes({ internalNotes }))}
-                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
+          {/* Each box's mark, Restore and sentence sit after its <label>, never inside it (HeldLine
+              says why), so the <div> around the two is the grid's item. The line takes no gate: a
+              box that became read-only while it held a text (the certification voided, here or
+              elsewhere) keeps its Restore. The mark and Restore are named for the label's own
+              words (`Internal notes not saved`), without the hint beside them. */}
+          <div>
+            <label className="block">
+              <span>Certification text <span className="text-xs text-ink-500">(prints on the certification)</span></span>
+              <textarea value={boxShows("freeform")} rows={4} onFocus={noteFocus("freeform")}
+                        readOnly={!notesGate.allowed} title={notesGate.title}
+                        onChange={(e) => { if (!typeHeld(holds.store, "freeform", e.target.value)) patchDraft({ freeform: e.target.value }); }}
+                        onBlur={(e) => onBlurSave(e, "freeform")}
+                        {...heldBoxAttributes(holds.held, "freeform")}
+                        className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("freeform")} label={CERT_NOTES_TEXTS.freeform.label} sentence={heldSentence(holds.held, "freeform", CERT_NOTES_TEXTS.freeform.box)}
+                      onRestore={() => restoreHeld(holds.store, "freeform")} />
+          </div>
+          <div>
+            <label className="block">
+              <span>Internal notes <span className="text-xs text-ink-500">(never print)</span></span>
+              <textarea value={boxShows("internalNotes")} rows={4} onFocus={noteFocus("internalNotes")}
+                        readOnly={!notesGate.allowed} title={notesGate.title}
+                        onChange={(e) => { if (!typeHeld(holds.store, "internalNotes", e.target.value)) patchDraft({ internalNotes: e.target.value }); }}
+                        onBlur={(e) => onBlurSave(e, "internalNotes")}
+                        {...heldBoxAttributes(holds.held, "internalNotes")}
+                        className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("internalNotes")} label={CERT_NOTES_TEXTS.internalNotes.label} sentence={heldSentence(holds.held, "internalNotes", CERT_NOTES_TEXTS.internalNotes.box)}
+                      onRestore={() => restoreHeld(holds.store, "internalNotes")} />
+          </div>
         </div>
       </section>
         ),

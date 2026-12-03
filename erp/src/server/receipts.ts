@@ -6,7 +6,7 @@ import { withDbErrors, retryAllocation } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
-import { PAYMENT_AMOUNT, CONTROL_TOTAL } from "../lib/money-boxes";
+import { PAYMENT_AMOUNT, CONTROL_TOTAL, PAYMENT_REFERENCE } from "../lib/money-boxes";
 import { allocateNumber, getSetting } from "./settings";
 import { parseDateOnly, formatDateOnly, todayDateOnly } from "../lib/business-days";
 import { paymentOnAccount, type ApplicationLite } from "./ar-balances";
@@ -321,7 +321,7 @@ const ADD_PAYMENT = z.object({
   customerId: z.string().min(1),
   paymentTypeId: z.string().min(1),
   amount: decimalBoxField(PAYMENT_AMOUNT.box, { required: true }),
-  reference: z.string().max(200).optional(),
+  reference: z.string().max(PAYMENT_REFERENCE.max).optional(),
   receivedDate: z.string().min(1),
   notes: z.string().max(4000).optional(),
 }).strict();
@@ -448,7 +448,7 @@ export async function voidPayment(
 
 async function postBatchInTx(tx: Db, id: string): Promise<BatchDetail> {
   const batch = await claimLiveBatch(tx, id);
-  if (batch.status === "POSTED") throw new HttpError(400, "already posted");
+  if (batch.status === "POSTED") throw new HttpError(400, "This batch is already posted.");
 
   // #80 (owner answer Q18: refusing is the safer default): a NON-NULL controlTotal must foot
   // against the live payment sum before the batch posts. `controlTotal` is read off the claimed
@@ -523,7 +523,7 @@ async function reopenBatchInTx(tx: Db, id: string, reason: string): Promise<Batc
   const batch = await claimLiveBatch(tx, id);
   // The `postBatch` idempotent-refusal shape: a repeat is a 400 naming the state, never a second
   // write (and never a silent no-op that would log an empty-diff audit row).
-  if (batch.status !== "POSTED") throw new HttpError(400, "already open");
+  if (batch.status !== "POSTED") throw new HttpError(400, "This batch is already open.");
 
   await assertBatchMonthsOpen(tx, id);
 

@@ -226,6 +226,19 @@ export async function waitForTitle(locator, expected, what, timeoutMs = 20000) {
 }
 
 /**
+ * Waits for a control to be CLOSED under one title: it carries `expected` as its title, and is
+ * disabled. The title is waited for (`waitForTitle`, above, and for its reasons); the gate that
+ * sets a closed control's title disables it in the same render, so the disabled state is then read
+ * once and asserted. For a control a page closes with a reason while something is unsaved (a held
+ * box, a dirty grid), where the reason is the thing a flow is checking. It reads attributes only,
+ * so it also answers for a control on a tab that is not open.
+ */
+export async function waitForClosedUnder(locator, expected, what, timeoutMs = 20000) {
+  await waitForTitle(locator, expected, what, timeoutMs);
+  assert.equal(await locator.isDisabled(), true, `${what} must be disabled while it carries the title ${String(expected)}`);
+}
+
+/**
  * Fills a field, then confirms the typed value actually held — re-filling once and polling if it
  * didn't.
  *

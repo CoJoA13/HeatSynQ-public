@@ -52,7 +52,7 @@ import { all, run } from "./helpers/source-lift";
 const TYPES: ContainerTypeOption[] = [
   { id: "steel", name: "Steel Basket", tareEach: 42.5 },
   { id: "wire", name: "Wire Basket", tareEach: null },
-  { id: "bin", name: "Bin", tareEach: 310 },
+  { id: "bin", name: "Bin", tareEach: 295 },
 ];
 /** Three steel baskets holding 252 pieces in all, with nothing typed in the Tare each box. */
 function row(over: Partial<ContainerDraft> = {}): ContainerDraft {
@@ -119,7 +119,7 @@ describe("EntryContainerRow: the fields", () => {
   it("shows the type's default until the Tare each box is typed in, and the operator's text from then on", () => {
     const shown = (over: Partial<ContainerDraft>) => box(render(over), "Container 1 tare each");
     expect(shown({})).toContain('value="42.5"');
-    expect(shown({ typeId: "bin" })).toContain('value="310"');                         // it follows a change of type
+    expect(shown({ typeId: "bin" })).toContain('value="295"');                         // it follows a change of type
     expect(shown({ typeId: "wire" })).toContain('value=""');                           // a type with no default
     expect(shown({ tareEachOverride: "50" })).toContain('value="50"');
     expect(shown({ tareEachOverride: "50", typeId: "bin" })).toContain('value="50"');  // a change of type leaves typed text alone
@@ -128,7 +128,7 @@ describe("EntryContainerRow: the fields", () => {
 
   it("works out Tare total from the row as it is typed, and shows the dash when it cannot", () => {
     expect(tareTotalCell(render())).toBe("127.50");                                    // 3 at 42.50
-    expect(tareTotalCell(render({ typeId: "bin", count: "14" }))).toBe("4,340.00");    // the owner's 14 bins at 310 lb
+    expect(tareTotalCell(render({ typeId: "bin", count: "14" }))).toBe("4,130.00");    // the owner's 14 bins at 295 lb
     expect(tareTotalCell(render({ tareEachOverride: "50" }))).toBe("150.00");
     expect(tareTotalCell(render({ tareEachOverride: "0" }))).toBe("0.00");             // a typed 0 is a tare each
     for (const over of [{ count: "" }, { typeId: "wire" }, { tareEachOverride: "" }, { tareEachOverride: "4." }]) {
@@ -627,6 +627,9 @@ describe("order entry page: where a server refusal of a part line, a serial or a
     ['"2026-13-01" is not a valid date (yyyy-mm-dd) for Received date', "details", "entry-received"],
     ['"2026-13-01" is not a valid date (yyyy-mm-dd) for Request date', "details", "entry-request"],
     ['"2026-13-01" is not a valid date (yyyy-mm-dd) for Target date', "details", "entry-target"],
+    // T-43 (ruling 17): the numbering setting at its limit names no box, as its old words did not.
+    ["Next order has reached its maximum value (2,147,483,647). An administrator must reset it in Settings.", "process", "entry-refresh-plan"],
+    ['"order_number_next" has reached its maximum value (2147483647) — an administrator must reset it in Settings', "process", "entry-refresh-plan"],
   ])("keeps today's routing for %s, which names no line", (message, tab, fieldId) => {
     expect(problemOf(message)).toEqual({ message, tab, fieldId });
   });

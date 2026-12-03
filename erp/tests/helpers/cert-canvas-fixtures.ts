@@ -115,24 +115,24 @@ const TINY_PNG = Buffer.from(
  *  nine readings, one serial, a freeform line and a signer with a 1x1 signature image. */
 export function sampleCert(overrides: Partial<CertPdfData> = {}): CertPdfData {
   return {
-    company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way  Anniston  AL  36207", phone: "256-555-0100" },
-    orderLabel: "92036-3",
-    printDate: "2026-08-03",
-    entryDate: "2026-07-29",
-    to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-    poNumber: "DEMO-PO-24115",
-    packingListNo: 92826,
-    material: "steel",
-    parts: [{ qty: 192, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 4128 }],
-    statement: "We certify that the listed Parts / Materials were heat treated in accordance with the QAM and customer requirements as follows:",
+    company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way  Exampleton  ZZ  00112", phone: "202-555-0100" },
+    orderLabel: "58217-3",
+    printDate: "2026-08-07",
+    entryDate: "2026-07-23",
+    to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+    poNumber: "DEMO-PO-60418",
+    packingListNo: 61744,
+    material: "carbon steel",
+    parts: [{ qty: 236, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 4366 }],
+    statement: "We certify that the parts listed were processed to our quality manual and the customer's purchase order:",
     requirements: [{
-      lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Track Shoe, Vehicular",
-      specification: "Were heat treated as per P.O. NONE", scale: "HRC",
-      readings: [28, 30, 29, 30, 29, 30.1, 29.7, 25.6, 27.1],
+      lineIdentity: "line-1", linePosition: 1, partNumber: "DEMO01-HT", partName: "Link Plate, Conveyor",
+      specification: "Hardened per customer drawing", scale: "HRC",
+      readings: [30.4, 31.2, 29.6, 30.8, 31.5, 29.9, 30.2, 31.0, 29.8],
     }],
     serialBlocks: [{ partNumber: "DEMO01-HT", serials: [{ serial: "SN-0001", description: "Heat A1" }] }],
     freeform: "FREEFORM BLOCK UNDER TEST",
-    signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Alabama, LLC", signatureDataUri: `data:image/png;base64,${TINY_PNG.toString("base64")}` },
+    signer: { name: "Alex Example", title: "", company: "Example Heat Treating - Midland, LLC", signatureDataUri: `data:image/png;base64,${TINY_PNG.toString("base64")}` },
     ...overrides,
   };
 }

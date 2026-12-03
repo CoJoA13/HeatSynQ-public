@@ -28,7 +28,7 @@ import { tareEachCents } from "./net-weight";
  *  satisfies this as it is. */
 export type ContainerTypeTare = { id: string; tareEach: number | null };
 
-/** A tare each as text in a box: "42.5", "310", "0", and "" for none. It is `String` of the
+/** A tare each as text in a box: "42.5", "295", "0", and "" for none. It is `String` of the
  *  number, with no padding and no grouping, as the saved order's grid spells a stored figure. */
 export function tareEachText(value: number | null): string {
   return value === null ? "" : String(value);

@@ -6,7 +6,7 @@ import { withDbErrors } from "./db-errors";
 import { auditedUpdate } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
-import { READING_VALUE } from "@/lib/part-boxes";
+import { READING_VALUE, READINGS_PER_REQUIREMENT } from "@/lib/part-boxes";
 import { computePassed } from "../lib/pass-fail";
 import { claimCertsOrder } from "./order-locks";
 // `CertDetail` (and nothing else) still comes from certs.ts, but as an `import type` — erased
@@ -261,7 +261,7 @@ const READING = z.object({
 
 const REQUIREMENT_PATCH = z.object({
   id: z.string().min(1),
-  readings: z.array(READING).max(500), // the owner's real sample carries 27 under one requirement
+  readings: z.array(READING).max(READINGS_PER_REQUIREMENT), // the owner's real sample carries 27 under one requirement
 }).strict();
 
 const REPLACE = z.object({

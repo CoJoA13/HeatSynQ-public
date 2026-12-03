@@ -79,10 +79,10 @@ it("keeps the exact denied permission reason from accepted readonly access despi
   rendered.view = view; // render() intentionally still passes the original fully granted props.
   const html = render();
   expect(html).toContain("Saved instruction"); expect(html).toContain('value="500"');
-  expectDisabledStepControls(html, "Requires processes.edit");
+  expectDisabledStepControls(html, "Requires the Processes edit permission.");
   const temperature = html.match(/<input\b[^>]*inputMode="decimal"[^>]*>/g) ?? [];
   expect(temperature).toHaveLength(1); expect(temperature[0]).toContain('disabled=""');
-  expect(temperature[0]).toContain('title="Requires processes.edit"');
+  expect(temperature[0]).toContain('title="Requires the Processes edit permission."');
 });
 it("does not turn granted permission into editable controls while retained work awaits Restore", () => {
   const h = permissionFixture(permissions);

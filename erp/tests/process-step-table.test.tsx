@@ -142,12 +142,12 @@ describe("ProcessStepTable — accessible structure", () => {
   });
 
   it("disables every input and button with the given reason, and no handle is draggable", () => {
-    const html = table({ disabled: true, title: "Requires processes.edit" });
+    const html = table({ disabled: true, title: "Requires the Processes edit permission." });
     const controls = html.match(/<(?:input|textarea|button)\b[^>]*>/g) ?? [];
     expect(controls.length).toBeGreaterThan(15);
     for (const control of controls) {
       expect(control, control).toContain('disabled=""');
-      expect(control, control).toContain('title="Requires processes.edit"');
+      expect(control, control).toContain('title="Requires the Processes edit permission."');
     }
     expect(html).not.toContain('draggable="true"');
   });
@@ -227,8 +227,8 @@ describe("ProcessCodeSearch — the combobox under the table", () => {
     expect(closed).not.toContain("Inserting before"); expect(closed).not.toContain("Adding at the end");
   });
   it("is disabled with its reason", () => {
-    const input = tag(search({ disabled: true, title: "Requires processes.edit" }), 'role="combobox"');
-    expect(input).toContain('disabled=""'); expect(input).toContain('title="Requires processes.edit"');
+    const input = tag(search({ disabled: true, title: "Requires the Processes edit permission." }), 'role="combobox"');
+    expect(input).toContain('disabled=""'); expect(input).toContain('title="Requires the Processes edit permission."');
   });
 });
 

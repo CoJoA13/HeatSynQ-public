@@ -100,23 +100,23 @@ export function sampleStatement(overrides: Partial<StatementData> = {}): Stateme
   return {
     asOf: "2026-08-08",
     company: {
-      name: "Example Heat Treating - Alabama, LLC",
-      address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100",
+      name: "Example Heat Treating - Midland, LLC",
+      address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100",
     },
     remitTo: {
-      name: "Example Heat Treating - Alabama, LLC",
-      lines: ["100 Example Way", "Anniston AL 36207"],
+      name: "Example Heat Treating - Midland, LLC",
+      lines: ["100 Example Way", "Exampleton ZZ 00112"],
     },
     customer: {
-      code: "C100", name: "Demo Foundry - Columbus LLC",
-      billTo: ["Demo Foundry - Columbus LLC", "500 Example Street", "Columbus GA 31902-0096"],
+      code: "C100", name: "Demo Foundry - Eastside LLC",
+      billTo: ["Demo Foundry - Eastside LLC", "500 Example Street", "Eastside ZZ 00211-0042"],
     },
     openItems: [
-      { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
+      { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
       { documentNumber: "1000", date: "2026-07-19", dueDate: null, kind: "CREDIT", original: -200, open: -200 },
     ],
     aging: {
-      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Columbus LLC",
+      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Eastside LLC",
       current: 0, d1_30: 0, d31_60: 400, d61_90: 0, d90_plus: 0, unapplied: 200, net: 200,
     },
     financeCharge: null,
@@ -147,10 +147,10 @@ export function richStatement(overrides: Partial<StatementData> = {}): Statement
     ...base,
     customer: { ...base.customer, billTo: ["Accounts Payable", ...base.customer.billTo] },
     openItems: [
-      { documentNumber: "7 - 92026", date: "2026-03-02", dueDate: "2026-04-01", kind: "INVOICE", original: 1840, open: 1450.75 },
-      { documentNumber: "7 - 92031", date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE", original: 2412.5, open: 1475 },
+      { documentNumber: "3 - 58104", date: "2026-03-02", dueDate: "2026-04-01", kind: "INVOICE", original: 1840, open: 1450.75 },
+      { documentNumber: "3 - 58110", date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE", original: 2412.5, open: 1475 },
       { documentNumber: "1000", date: "2026-07-19", dueDate: null, kind: "CREDIT", original: -200, open: -125.5 },
-      { documentNumber: "CHK 4417", date: "2026-07-25", dueDate: null, kind: "PAYMENT", original: -500, open: -424.5 },
+      { documentNumber: "CHK 5501", date: "2026-07-25", dueDate: null, kind: "PAYMENT", original: -500, open: -424.5 },
     ],
     aging,
     financeCharge: 12.34,

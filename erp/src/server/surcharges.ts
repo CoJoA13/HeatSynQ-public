@@ -7,6 +7,7 @@ import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
 import { SURCHARGE_AMOUNT, SURCHARGE_RATE_FRACTION } from "../lib/rate-boxes";
+import { SURCHARGE_NAME, SURCHARGE_POSITION } from "../lib/surcharge-boxes";
 import type { SurchargeInput } from "./pricing";
 import { TARGET_LABELS } from "../lib/reference-links";
 import { findBlockers } from "./reference-blockers";
@@ -61,16 +62,18 @@ export function buildSurcharges(
   return out;
 }
 
-// Kept in sync with prisma/schema.prisma's @db.Decimal declarations on Surcharge.
+// Kept in sync with prisma/schema.prisma's @db.Decimal declarations on Surcharge. The Name's limit
+// and the Position's floor are the ones the Surcharges screen states (src/lib/surcharge-boxes.ts;
+// ruling 17).
 const FIELDS = {
-  name: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(SURCHARGE_NAME.max),
   kind: z.enum(SURCHARGE_KINDS),
   rate: decimalBoxField(SURCHARGE_RATE_FRACTION),
   amount: decimalBoxField(SURCHARGE_AMOUNT.box),
   minimumAmount: decimalBoxField(SURCHARGE_AMOUNT.box),
   glAccountId: z.string().nullable().optional(),
   scope: z.enum(SURCHARGE_SCOPES).optional(),
-  position: z.number().int().min(0),
+  position: z.number().int().min(SURCHARGE_POSITION.min),
   active: z.boolean().optional(),
 };
 

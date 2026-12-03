@@ -23,7 +23,7 @@ import { useLatest } from "@/lib/use-latest";
 import { api } from "@/lib/fetcher";
 import { todayDateOnly } from "@/lib/business-days";
 import {
-  closeMonthFrom, closeTitle as closeButtonTitle, closeYearFrom, messageFor, periodFigures, reversalWarning,
+  closeMonthFrom, closeTitle as closeButtonTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning,
   UNCOMMITTED_YEAR_TITLE,
   type ClosePeriodKey, type ContinuitySchedule, type PeriodMessage, type PeriodReadError, type PeriodReadiness,
   type PreliminaryReport, type ReadinessGap,
@@ -32,6 +32,7 @@ import { PanelMessage } from "@/components/PanelMessage";
 import { ReceivablesNav } from "../ReceivablesNav";
 import { askConfirm, askReason } from "@/lib/modal";
 import { PageHeader } from "@/components/PageHeader";
+import { GateNotice } from "@/lib/report-ui";
 import { RecordTabs } from "@/components/RecordTabs";
 import { AtAGlance } from "@/components/AtAGlance";
 import { CLOSE_TAB_LABEL, closeSubtitle, closeTabs } from "@/lib/close-tabs";
@@ -254,13 +255,17 @@ function ClosePeriodsScreen() {
   }
 
   // §5.16: a caller without receivables.view sees the page saying why, never a silently empty one.
+  // Three states, the reports' `GateNotice`: while the permission read is out the page says
+  // "Loading…", and a failed read shows its error, where both used to read "Requires
+  // receivables.view".
   if (!viewGate.allowed) {
     return (
-      <div className="min-w-0 p-3 sm:p-6">
-        <ReceivablesNav />
-        <PageHeader title={TITLE} subtitle={closeSubtitle(null)} />
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view A/R close."}</p>
-      </div>
+      <GateNotice
+        header={<>
+          <ReceivablesNav />
+          <PageHeader title={TITLE} subtitle={closeSubtitle(null)} />
+        </>}
+        gate={viewGate} />
     );
   }
 
@@ -271,7 +276,7 @@ function ClosePeriodsScreen() {
   const figures = periodFigures({ preliminary, readiness, readError }, period);
   const schedule = figures.preliminary?.schedule ?? null;
   const priorOk = period === null ? true : priorMonthOk(closedPeriods, period.year, period.month);
-  const closeTitle = closeButtonTitle({ editGate, closeDoGate, figures, priorOk, closing });
+  const closeTitle = closeButtonTitle({ editGate, closeDoGate, figures, periodsRead: periodsRead(listLoaded, listError), priorOk, closing });
   const closeRefusal = messageFor(closeMessage, period);
 
   const query = period === null ? null : `year=${period.year}&month=${period.month}`;
@@ -395,7 +400,10 @@ function ClosePeriodsScreen() {
           <section id="closed-periods" className={CARD}>
         <h2 className="mb-2 font-medium">Closed periods</h2>
         {!listLoaded && !listError && <p className="text-sm text-ink-500">Loading…</p>}
-        {listLoaded && closedPeriods.length === 0 && (
+        {/* The list's own line: the banner above shows it only while the figures' and the
+            permission read's are clear, and a failed read is never "No period has been closed yet." */}
+        {listError && <p className="text-sm text-red-700">{listError}</p>}
+        {listLoaded && !listError && closedPeriods.length === 0 && (
           <p className="text-sm text-ink-500">No period has been closed yet.</p>
         )}
         {closedPeriods.map((p) => {

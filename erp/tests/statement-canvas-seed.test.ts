@@ -52,9 +52,9 @@ beforeEach(async () => {
 const PAGE_HEIGHT = CANVAS_PAGE.height;
 const SW = STATEMENT_WIDTHS;
 const MARGIN = CANVAS_PAGE.margin;
-const COMPANY = "Example Heat Treating - Alabama, LLC";
-const TWO_LINES = "100 Example Way\nAnniston AL 36207";
-const THREE_LINES = "Building 4\n100 Example Way\nAnniston AL 36207";
+const COMPANY = "Example Heat Treating - Midland, LLC";
+const TWO_LINES = "100 Example Way\nExampleton ZZ 00112";
+const THREE_LINES = "Building 4\n100 Example Way\nExampleton ZZ 00112";
 const BLOCKS = ["bill_to", "open_items", "aging", "finance_charge", "total"];
 /** The identity's left column's width beside the Remit To box (262), and with it hidden (524). */
 const LINE_WIDTH = SW.content - SW.identityIndent - SW.remitTo - SW.identityGap;
@@ -63,7 +63,7 @@ const LINE_WIDTH_ALONE = SW.content - SW.identityIndent;
 async function setCompany(address: string) {
   await setSetting("company_name", COMPANY);
   await setSetting("company_address", address);
-  await setSetting("company_phone", "256-555-0100");
+  await setSetting("company_phone", "202-555-0100");
 }
 
 const cfg = (): TemplateConfig => structuredClone(STATEMENT_DEFAULT_CONFIG);
@@ -271,7 +271,7 @@ const HEADING_ROW = "Document #";
 /** `n` open items, every amount and number its own. */
 function manyItems(n: number): StatementOpenItem[] {
   return Array.from({ length: n }, (_, i) => ({
-    documentNumber: `7 - ${93000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const,
+    documentNumber: `3 - ${61000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const,
     original: 1000 + i, open: 500 + i,
   }));
 }
@@ -395,7 +395,7 @@ describe("seedStatementLayout (design 2026-11-11 §5.3)", () => {
     // node, its wrapper's zeroed", and by the canvas paper oracle's STATEMENT "open items 40 pt in"
     // cases, whose column-toggle premise reds on a margined wrapper.
     const items = (n: number): StatementOpenItem[] => Array.from({ length: n }, (_, i) => ({
-      documentNumber: `7 - ${93000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
+      documentNumber: `3 - ${61000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
     }));
     const right = CANVAS_PAGE.width - MARGIN;
     let straddles = 0;
@@ -437,7 +437,7 @@ describe("seedStatementLayout (design 2026-11-11 §5.3)", () => {
     // as the case above is (the same mutations), since no fixed-width node reads the widened width;
     // the margin's place is held by the same structural pin and oracle premise named there.
     const items = (n: number): StatementOpenItem[] => Array.from({ length: n }, (_, i) => ({
-      documentNumber: `7 - ${93000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
+      documentNumber: `3 - ${61000 + i}`, date: "2026-07-10", dueDate: "2026-08-09", kind: "INVOICE" as const, original: 1000 + i, open: 500 + i,
     }));
     const right = CANVAS_PAGE.width - MARGIN;
     const config = cfg();
@@ -719,7 +719,7 @@ describe("seedStatementLayout (design 2026-11-11 §5.3)", () => {
     config.fonts.family = family;
     const layout = await seed(config);
     for (const t of tablesByY(layout)) expect(t.box.h, t.key).toBeGreaterThanOrEqual(STATEMENT_ROW_FLOOR);
-    // In Roboto Mono the fixture's customer line ("Customer: C100 — Demo Foundry - Columbus LLC")
+    // In Roboto Mono the fixture's customer line ("Customer: C100 — Demo Foundry - Eastside LLC")
     // wraps in the seeded 262 pt, design §4.5's long-name residual: the flow pushes the date and the
     // Bill To down a line where the canvas prints the second line over the date. That face's golden
     // prints a customer whose line fits; the wrap itself is pinned here.

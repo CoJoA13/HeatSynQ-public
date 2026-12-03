@@ -64,3 +64,23 @@ export function listPlacement(box: { top: number; bottom: number; left: number; 
   }
   return { left: box.left, width: box.width, bottom: viewportHeight - box.top + GAP, maxHeight: height(above) };
 }
+
+/** What Enter does in a picker that sits in an Add row (ruling 3 of the 2026-11-26 screen review,
+ * the owner's answer 3 of 2026-11-30): while the list is open, Enter is the pick it always was (and
+ * nothing when no row is highlighted or the typed text matches nothing); with the list closed, Enter
+ * is the row's Add. Keyed on `open`, never on whether the list shows: a typed query matching nothing
+ * hides the list while it is still open, and Enter there must not add the earlier pick. */
+export function enterAction(open: boolean, shown: boolean, filtered: readonly ComboboxOption[], highlight: number):
+  { kind: "pick"; option: ComboboxOption } | { kind: "add" } | { kind: "none" } {
+  if (!open) return { kind: "add" };
+  const option = enterPick(shown, filtered, highlight);
+  return option ? { kind: "pick", option } : { kind: "none" };
+}
+
+/** Whether the picker says `No matches` under the box (ruling 7 of the 2026-11-26 screen review,
+ * WORDING.md 3.3): while it is open with something typed that no option holds. Not a list: Enter
+ * there still does nothing (`enterAction`, which this leaves alone), and nothing is typed yields no
+ * sentence, so a list not read yet says nothing. */
+export function showsNoMatches(open: boolean, query: string, filtered: readonly ComboboxOption[]): boolean {
+  return open && query.trim() !== "" && filtered.length === 0;
+}

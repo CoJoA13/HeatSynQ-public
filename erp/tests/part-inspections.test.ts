@@ -3,6 +3,7 @@ import { prisma, truncateAll } from "./helpers/db";
 import { runWithContext } from "@/server/context";
 import { createPart } from "@/server/parts";
 import { readableMessage } from "@/server/error-message";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import {
   listPartInspections, addPartInspection, updatePartInspection, deletePartInspection,
   reorderPartInspections,
@@ -47,12 +48,12 @@ describe("part inspections", () => {
       inspectionCodeId: code.id, sort: 0,
     }));
     expect(id).toBeTruthy();
-    await asSystem(() => updatePartInspection(partId, id, { min: "28", max: "32" }));
+    await asSystem(() => updatePartInspection(partId, id, { min: "40", max: "45" }));
     const rows = await listPartInspections(partId);
     expect(rows[0].scaleId).toBeNull();
     expect(rows[0].scaleName).toBeNull();
-    expect(rows[0].min).toBe(28);
-    expect(rows[0].max).toBe(32);
+    expect(rows[0].min).toBe(40);
+    expect(rows[0].max).toBe(45);
   });
 
   it.each(["min", "max"] as const)("a negative %s is a 400, and zero is taken (owner ruling O1)", async (side) => {
@@ -67,6 +68,31 @@ describe("part inspections", () => {
     expect(patched).toBe(`${side}: cannot be negative.`);
     await asSystem(() => updatePartInspection(partId, id, { [side]: "0" }));
     expect((await listPartInspections(partId))[0][side]).toBe(0);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-118 and T-120. The Inspections Add row
+  // refuses a Sample qty or a Location past its limit before it sends (InspectionsSection's `add`),
+  // and each figure is the one this schema reads from src/lib/part-boxes.ts. Spelled out here,
+  // never read from the leaf. The schema does not trim: a text at the limit is stored as sent.
+  it.each([["sampleQty", 60], ["location", 200]] as const)("%s is stored at %i characters as sent, and refused one over (ruling 17)", async (field, max) => {
+    const { code, partId } = await fixture();
+    const atLimit = ` ${"9".repeat(max - 1)}`;
+    await asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 0, [field]: atLimit }));
+    expect((await listPartInspections(partId)).map((r) => r[field])).toEqual([atLimit]);
+    await refusedTooBig(() => asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 1, [field]: "9".repeat(max + 1) })), [field], max);
+    await refusedTooBig(() => asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 1, [field]: `${"9".repeat(max)} ` })), [field], max);
+    expect(await prisma.partInspection.count()).toBe(1);
+  });
+
+  // Row T-115: the Add row refuses Min above Max before it sends, comparing the two figures as
+  // this check does: strictly above, equal allowed, and only when both are given.
+  it("Min equal to Max is stored; only Min above Max is refused (ruling 17, T-115)", async () => {
+    const { code, partId } = await fixture();
+    await asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 0, min: "30", max: "30.0" }));
+    await asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 1, min: "40" }));
+    await expect(asSystem(() => addPartInspection(partId, { inspectionCodeId: code.id, sort: 2, min: "30.0001", max: "30" })))
+      .rejects.toThrow("min cannot exceed max");
+    expect(await prisma.partInspection.count()).toBe(2);
   });
 
   it("min > max is a field-anchored 400", async () => {

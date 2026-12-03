@@ -3,22 +3,23 @@
 // anything is sent. Each case runs the handler the component itself declares (helpers/lift-callback).
 import { describe, expect, it, vi } from "vitest";
 import { decimalRefusal } from "../src/lib/decimal-entry";
-import { AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF, CONTROL_TOTAL, CREDIT_LIMIT } from "../src/lib/money-boxes";
+import { AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF, CONTROL_TOTAL, CREDIT_LIMIT, WRITE_OFF_REASON } from "../src/lib/money-boxes";
+import { textRefusal } from "../src/lib/text-entry";
 import { callback } from "./helpers/lift-callback";
 
 const SECTION = "app/customers/[id]/ReceivablesSection.tsx";
 const body = (api: ReturnType<typeof vi.fn>) => JSON.parse((api.mock.calls[0] as unknown as [string, { body: string }])[1].body);
 
 describe("OpenItemRow: Apply credit and Write off", () => {
-  async function submit(name: "submit" | "submitWriteOff", amount: string) {
+  async function submit(name: "submit" | "submitWriteOff", amount: string, writeOffReason = "bad debt") {
     const api = vi.fn(async () => ({})); const inFlight = { current: false };
-    const setApplyError = vi.fn(); const setSaving = vi.fn();
+    const setApplyError = vi.fn(); const setSaving = vi.fn(); const setWriteOffOpen = vi.fn();
     await callback<() => Promise<void>>(SECTION, "OpenItemRow", name, {
-      inFlight, api, setApplyError, setSaving, setOpen: vi.fn(), setWriteOffOpen: vi.fn(), onApplied: vi.fn(),
-      item: { id: "inv-1" }, invoiceId: "inv-2", amount, writeOffAmount: amount, writeOffReason: "bad debt",
-      decimalRefusal, AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF,
+      inFlight, api, setApplyError, setSaving, setOpen: vi.fn(), setWriteOffOpen, onApplied: vi.fn(),
+      item: { id: "inv-1" }, invoiceId: "inv-2", amount, writeOffAmount: amount, writeOffReason,
+      decimalRefusal, AMOUNT_TO_APPLY, AMOUNT_TO_WRITE_OFF, textRefusal, WRITE_OFF_REASON,
     })();
-    return { api, inFlight, setApplyError, setSaving };
+    return { api, inFlight, setApplyError, setSaving, setWriteOffOpen };
   }
   it("a blank Amount to apply is refused by name, the form stays open and nothing is taken or sent", async () => {
     const r = await submit("submit", "");
@@ -43,6 +44,34 @@ describe("OpenItemRow: Apply credit and Write off", () => {
   it("a fitting write-off goes as its trimmed text", async () => {
     const r = await submit("submitWriteOff", " 12.50 ");
     expect(body(r.api)).toEqual({ invoiceId: "inv-1", amount: "12.50", reason: "bad debt" });
+  });
+  // Ruling 17, T62: Write off's Reason over its limit goes to the open item's own red line
+  // (`setApplyError`), the form stays open with what was typed, and nothing is taken or sent. The
+  // reason goes as typed (the service trims it), so it is measured as typed.
+  it("a Reason over its limit is refused on the item's own line, and nothing is sent", async () => {
+    const r = await submit("submitWriteOff", "12.50", "x".repeat(WRITE_OFF_REASON.max + 1));
+    expect(r.setApplyError.mock.calls).toEqual([["Reason must be at most 4,000 characters."]]);
+    expect(r.api).not.toHaveBeenCalled(); expect(r.inFlight.current).toBe(false);
+    expect(r.setSaving).not.toHaveBeenCalled(); expect(r.setWriteOffOpen).not.toHaveBeenCalled();
+  });
+  it("a Reason exactly at its limit is sent whole", async () => {
+    const reason = "x".repeat(WRITE_OFF_REASON.max);
+    const r = await submit("submitWriteOff", "12.50", reason);
+    expect(body(r.api)).toEqual({ invoiceId: "inv-1", amount: "12.50", reason });
+  });
+  it("a Reason is measured as typed: a space past the limit refuses it, as the server would", async () => {
+    const r = await submit("submitWriteOff", "12.50", `${"x".repeat(WRITE_OFF_REASON.max)} `);
+    expect(r.setApplyError.mock.calls).toEqual([["Reason must be at most 4,000 characters."]]);
+    expect(r.api).not.toHaveBeenCalled();
+  });
+  it("the form's one line names the Amount first, as it did, then the Reason", async () => {
+    const r = await submit("submitWriteOff", "-5", "x".repeat(WRITE_OFF_REASON.max + 1));
+    expect(r.setApplyError.mock.calls).toEqual([["Amount to write off: must be greater than zero."]]);
+    expect(r.api).not.toHaveBeenCalled();
+  });
+  it("a blank Reason is still the server's to refuse: it is sent as typed", async () => {
+    const r = await submit("submitWriteOff", "12.50", "");
+    expect(body(r.api)).toEqual({ invoiceId: "inv-1", amount: "12.50", reason: "" });
   });
   it("a save already in flight returns before the check", async () => {
     const api = vi.fn(); const setApplyError = vi.fn();

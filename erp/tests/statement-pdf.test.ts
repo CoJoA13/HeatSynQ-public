@@ -28,23 +28,23 @@ function sampleData(overrides: Partial<StatementData> = {}): StatementData {
   return {
     asOf: "2026-08-08",
     company: {
-      name: "Example Heat Treating - Alabama, LLC",
-      address: "100 Example Way\nAnniston AL 36207", phone: "256-555-0100",
+      name: "Example Heat Treating - Midland, LLC",
+      address: "100 Example Way\nExampleton ZZ 00112", phone: "202-555-0100",
     },
     remitTo: {
-      name: "Example Heat Treating - Alabama, LLC",
-      lines: ["100 Example Way", "Anniston AL 36207"],
+      name: "Example Heat Treating - Midland, LLC",
+      lines: ["100 Example Way", "Exampleton ZZ 00112"],
     },
     customer: {
-      code: "C100", name: "Demo Foundry - Columbus LLC",
-      billTo: ["Demo Foundry - Columbus LLC", "500 Example Street", "Columbus GA 31902-0096"],
+      code: "C100", name: "Demo Foundry - Eastside LLC",
+      billTo: ["Demo Foundry - Eastside LLC", "500 Example Street", "Eastside ZZ 00211-0042"],
     },
     openItems: [
-      { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
+      { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
       { documentNumber: "1000", date: "2026-07-19", dueDate: null, kind: "CREDIT", original: -200, open: -200 },
     ],
     aging: {
-      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Columbus LLC",
+      customerId: "cust-1", customerCode: "C100", customerName: "Demo Foundry - Eastside LLC",
       current: 0, d1_30: 0, d31_60: 400, d61_90: 0, d90_plus: 0, unapplied: 200, net: 200,
     },
     financeCharge: null,
@@ -73,13 +73,13 @@ describe("buildStatementDefinition", () => {
   it("prints the customer, remit-to, open items, aging strip and total due", async () => {
     const text = allText(buildStatementDefinition(sampleData())).join(" ");
     expect(text).toContain("Statement");
-    expect(text).toContain("Example Heat Treating - Alabama, LLC");
+    expect(text).toContain("Example Heat Treating - Midland, LLC");
     expect(text).toContain("C100");
-    expect(text).toContain("Demo Foundry - Columbus LLC");
+    expect(text).toContain("Demo Foundry - Eastside LLC");
     expect(text).toContain("Remit To");
     expect(text).toContain("500 Example Street");
 
-    expect(text).toContain("7 - 92026");
+    expect(text).toContain("3 - 58104");
     expect(text).toContain("$400.00");
     expect(text).toContain("$1,000.00");
     expect(text).toContain("1000");
@@ -146,7 +146,7 @@ describe("buildStatementDefinition", () => {
   it("renders an on-account payment as a negative open-item line (Fix #6)", () => {
     const text = allText(buildStatementDefinition(sampleData({
       openItems: [
-        { documentNumber: "7 - 92026", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
+        { documentNumber: "3 - 58104", date: "2026-06-29", dueDate: "2026-06-29", kind: "INVOICE", original: 1000, open: 400 },
         { documentNumber: "CHK-4711", date: "2026-07-19", dueDate: null, kind: "PAYMENT", original: 300, open: -300 },
       ],
     }))).join(" ");

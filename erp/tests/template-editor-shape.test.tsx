@@ -97,12 +97,12 @@ describe("Section actions", () => {
     expect(html).toContain(">Hidden<");
   });
   it("closes every write for a view-only user, with the edit reason; Edit fields and widths only navigates", () => {
-    const html = renderToStaticMarkup(<SectionsPanel {...props(SHIPPER_CONTRACT, SHIPPER_DEFAULT_CONFIG, { disabled: true, editTitle: "Requires templates.edit" })} onEditWidths={onEditWidths} />);
+    const html = renderToStaticMarkup(<SectionsPanel {...props(SHIPPER_CONTRACT, SHIPPER_DEFAULT_CONFIG, { disabled: true, editTitle: "Requires the Templates edit permission." })} onEditWidths={onEditWidths} />);
     const found = items(html, "Part lines");
     expect(found.map((i) => i[0])).toEqual(["Move up", "Move down", "Hide section", "Edit fields and widths"]);
     for (const [label, disabled, title] of found.slice(0, 3)) {
       expect(`${label}: ${disabled}`).toBe(`${label}: true`);
-      expect(title).toBe("Requires templates.edit");
+      expect(title).toBe("Requires the Templates edit permission.");
     }
     expect(found[3][1]).toBe(false);
   });
@@ -166,7 +166,7 @@ describe("the renames", () => {
   });
   it("the view-only strip and the no-access sentence", () => {
     const editor = read("app/admin/templates/[id]/edit/TemplateEditor.tsx");
-    expect(editor).toContain("You can view this draft. Editing needs template-edit permission.");
+    expect(editor).toContain('You can view this draft. Editing requires {permissionPhrase(["action.edit_templates"])}.');
     expect(editor).not.toContain("Template access unavailable.");
     expect(read("lib/document-template-recovery.ts")).not.toContain("Template access unavailable.");
     expect(editor).toContain("Access unavailable.");
@@ -331,13 +331,13 @@ describe("the canvas actions (PR C of #926, Task 5)", () => {
     // An invoice or a credit by its kind and the number its paper prints (readInvoicePdfData's title
     // and documentNumber; tests/invoice-pdf.test.ts holds the two together); the option keeps its label.
     const invoices = optionsFor("invoice", [
-      { id: "i1", kind: "INVOICE", documentNumber: "7 - 92026", customerCode: "ACME" },
-      { id: "i2", kind: "INVOICE", documentNumber: "92026", customerCode: "ACME" },
+      { id: "i1", kind: "INVOICE", documentNumber: "3 - 58104", customerCode: "ACME" },
+      { id: "i2", kind: "INVOICE", documentNumber: "58104", customerCode: "ACME" },
       { id: "i3", kind: "CREDIT", documentNumber: "512", customerCode: "ACME" },
-      { id: "i4", kind: "INVOICE", documentNumber: "7 - 92027", customerCode: "ACME", deletedAt: "2026-01-01" },
+      { id: "i4", kind: "INVOICE", documentNumber: "3 - 58107", customerCode: "ACME", deletedAt: "2026-01-01" },
     ]);
-    expect(invoices.map((o) => o.recordNumber)).toEqual(["invoice 7 - 92026", "invoice 92026", "credit 512"]);
-    expect(invoices.map((o) => o.label)).toEqual(["Invoice 7 - 92026 — ACME", "Invoice 92026 — ACME", "Credit 512 — ACME"]);
+    expect(invoices.map((o) => o.recordNumber)).toEqual(["invoice 3 - 58104", "invoice 58104", "credit 512"]);
+    expect(invoices.map((o) => o.label)).toEqual(["Invoice 3 - 58104 — ACME", "Invoice 58104 — ACME", "Credit 512 — ACME"]);
     // A customer by the code its statement's Customer line prints (buildStatement's customer.code;
     // tests/statements.test.ts holds the two together); the option keeps its label.
     const customers = optionsFor("customer", [
@@ -359,7 +359,7 @@ describe("the canvas actions (PR C of #926, Task 5)", () => {
     // A certification by the Order No. its paper prints (readCertPdfData's orderLabel), a load's
     // number after it, so two load certificates of one order are named apart.
     const cert = (id: string, over: object) =>
-      ({ id, orderNumber: 92036, customerCode: "ACME", sequence: null, scope: "ORDER", loadNumber: null, ...over });
+      ({ id, orderNumber: 58217, customerCode: "ACME", sequence: null, scope: "ORDER", loadNumber: null, ...over });
     const certs = optionsFor("cert", [
       cert("c1", {}),
       cert("c2", { sequence: 3, scope: "SHIPMENT" }),
@@ -367,10 +367,10 @@ describe("the canvas actions (PR C of #926, Task 5)", () => {
       cert("c4", { sequence: null, scope: "SHIPMENT" }),
       cert("c5", { deletedAt: "2026-01-01" }),
     ]);
-    expect(certs.map((o) => o.recordNumber)).toEqual(["92036", "92036-3", "92036, load 2", "92036"]);
+    expect(certs.map((o) => o.recordNumber)).toEqual(["58217", "58217-3", "58217, load 2", "58217"]);
     expect(certs.map((o) => o.label)).toEqual([
-      "Cert — order #92036 — ACME (ORDER)", "Cert — order #92036 — ACME (SHIPMENT)",
-      "Cert — order #92036 — ACME (LOAD)", "Cert — order #92036 — ACME (SHIPMENT)",
+      "Cert — order #58217 — ACME (ORDER)", "Cert — order #58217 — ACME (SHIPMENT)",
+      "Cert — order #58217 — ACME (LOAD)", "Cert — order #58217 — ACME (SHIPMENT)",
     ]);
   });
 
@@ -388,10 +388,10 @@ describe("the canvas actions (PR C of #926, Task 5)", () => {
       expect(tag).not.toContain("disabled");
       expect(html.indexOf(label)).toBeLessThan(html.indexOf('aria-label="Canvas items"'));
     }
-    const closed = design(canvas(), { disabled: true, editTitle: "Requires templates.edit" });
+    const closed = design(canvas(), { disabled: true, editTitle: "Requires the Templates edit permission." });
     for (const label of [DESIGNER_WORDS.backToSections, DESIGNER_WORDS.clearPage]) {
       expect(button(closed, label)).toContain('disabled=""');
-      expect(button(closed, label)).toContain('title="Requires templates.edit"');
+      expect(button(closed, label)).toContain('title="Requires the Templates edit permission."');
     }
   });
   it("shows the canvas's refusal in the Design panel's message, the sentence that closes Save", () => {
@@ -440,7 +440,7 @@ describe("the canvas actions' guards in the editor (the page is read, not render
       expect(after.indexOf("if (")).toBeLessThan(after.indexOf("apply("));
     }
     const seeded = page.slice(page.indexOf("await api<CanvasLayout>("), page.indexOf("apply((c) => setLayout(c, layout))"));
-    expect(seeded).toContain("if (!isLive()) return;");
+    expect(seeded).toContain("if (!isLive() || discards.current !== discardsAtSend) return;");
     expect(page).toContain("setSeedMessage(seedFailureMessage(e))");
   });
   it("builds the action's gate from the picked record, and clears the seed's message when the record changes", () => {
@@ -448,6 +448,29 @@ describe("the canvas actions' guards in the editor (the page is read, not render
     const pick = page.slice(page.indexOf("function pickPreviewRecord"), page.indexOf("\n  }\n", page.indexOf("function pickPreviewRecord")));
     expect(pick).toContain("setSeedMessage(null)");
     expect(page).toContain("DESIGNER_WORDS.designConfirm(detail.docType, record.recordNumber)");
+  });
+});
+
+// The shared one-click Discard beside Save draft (the 2026-11-26 review, "Three more answers", row 2):
+// the canvas questions say "Save keeps it, Discard undoes it", and this is the Discard they name.
+describe("Discard beside Save draft (the page is read, parsed)", () => {
+  const PAGE = "src/app/admin/templates/[id]/edit/TemplateEditor.tsx";
+  const page = read("app/admin/templates/[id]/edit/TemplateEditor.tsx");
+  it("draws one DiscardButton, over unsaved work the recovery notice does not already offer, held while a save is out", () => {
+    const buttons = jsxTags(PAGE).filter((t) => t.name === "DiscardButton");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].attr("section")).toBe("Template");
+    expect(buttons[0].attr("dirty")).toBe("dirty && !view.reference");
+    expect(buttons[0].attr("pending")).toBe("saving");
+    expect(buttons[0].attr("onDiscard")).toBe("discardChanges");
+  });
+  it("discards the working copy through the draft store and refuses a canvas seed sent before it", () => {
+    const body = page.slice(page.indexOf("function discardChanges()"), page.indexOf("\n  }\n", page.indexOf("function discardChanges()")));
+    expect(body).toContain("discards.current += 1;");
+    expect(body).toContain("discardCopy(view.current.stamp);");
+    expect(body.indexOf("discards.current += 1;")).toBeLessThan(body.indexOf("discardCopy("));
+    const sent = page.slice(page.indexOf("setSeeding(true)"), page.indexOf("await api<CanvasLayout>("));
+    expect(sent).toContain("const discardsAtSend = discards.current;");
   });
 });
 

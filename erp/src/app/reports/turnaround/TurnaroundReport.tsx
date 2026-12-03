@@ -20,6 +20,9 @@ import { exportState } from "@/lib/report-export-state";
 import { BUTTON_NEUTRAL, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions, partOptions as partMenuOptions } from "@/lib/menu-options";
+import { FilteredList } from "@/components/PageStatus";
+import { filteredListState, pickedLabel } from "@/lib/list-filters";
+import { turnaroundEmptyWords } from "@/lib/filtered-list-words";
 
 // Local mirrors of src/server/reports/turnaround.ts's row types — NOT imported from src/server/**
 // (CLAUDE.md "Constraints that will bite you": a client component pulling from there drags
@@ -54,7 +57,7 @@ const GROUP_HEADER: Record<"customer" | "part" | "month", string> = {
 const EMPTY: TurnaroundResult = { groupBy: "none", rows: [], orderCount: 0, avgDays: 0 };
 
 export function TurnaroundReport() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "reports.view");
   const customersGate = gate(perms, "customers.view");
   const partsGate = gate(perms, "parts.view");
@@ -68,9 +71,6 @@ export function TurnaroundReport() {
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [parts, setParts] = useState<PartOption[]>([]);
   const [result, setResult] = useState<TurnaroundResult>(EMPTY);
-  // A `loaded` flag distinct from "the array is empty" (HANDOFF §5.15): a failed fetch must say so,
-  // never render as a genuinely empty, healthy report.
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Codex fix 3: option-fetch failures live in their OWN state. The report load()'s setError(null)
   // on success must not erase a customer/part options failure — that would leave a silently
@@ -104,14 +104,13 @@ export function TurnaroundReport() {
     try {
       data = await api<TurnaroundResult>(`/api/reports/turnaround${query ? `?${query}` : ""}`);
     } catch (e) {
-      if (latest.isCurrent(t)) { setError((e as Error).message); setLoaded(true); }
+      if (latest.isCurrent(t)) setError((e as Error).message);
       return;
     }
     if (!latest.isCurrent(t)) return;
     setResult(data);
     setAppliedQuery(query);
     setError(null);
-    setLoaded(true);
   }, [query, allowed, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -139,22 +138,19 @@ export function TurnaroundReport() {
   // §5.16 + Codex fix 2: distinguish a permissions-fetch FAILURE (retryable banner) from the initial
   // LOADING state from a genuine denial — a failed /api/auth/me must never read as "Requires
   // reports.view", which also hid the retryable banner behind this early return.
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<>
           <ReportsNav />
           <PageHeader title="Turnaround" subtitle="Basis: Completed date" />
         </>}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view reports."}
+        gate={viewGate}
       />
     );
   }
 
   const isDetail = result.groupBy === "none";
-  const colCount = 5; // detail and grouped views both render 5 columns
   // Export is live only once a load has SUCCEEDED (appliedQuery non-null); the table shows stale data
   // while a reload is behind the current filters. See report-export-state.ts (Codex fixes 5 & 6).
   const { exportable, showingStale } = exportState(appliedQuery, query);
@@ -208,7 +204,7 @@ export function TurnaroundReport() {
         </div>
       </section>
 
-      {loaded && !error && (
+      {exportable && !error && (
         <p className="mb-3 text-sm text-ink-500">
           Average turnaround: <span className="font-medium">{formatNumber(result.avgDays, 1)}</span> days
           {" "}over <span className="font-medium">{formatNumber(result.orderCount)}</span>{" "}
@@ -217,6 +213,8 @@ export function TurnaroundReport() {
       )}
 
       <div className={`${CARD_FLUSH} overflow-x-auto ${showingStale ? "opacity-60" : ""}`}>
+        <FilteredList state={filteredListState({ landedFor: appliedQuery, key: query, failed: error !== null, count: result.rows.length })}
+                      words={turnaroundEmptyWords({ from, to, customer: pickedLabel(customerOptions(customers), customerId), part: pickedLabel(partMenuOptions(partOptions), partId) })} className="p-4">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
@@ -258,13 +256,9 @@ export function TurnaroundReport() {
                 <td className={`${TABLE_CELL} text-right tabular-nums`}>{formatNumber(r.maxDays)}</td>
               </tr>
             ))}
-            {result.rows.length === 0 && loaded && !error && (
-              <tr>
-                <td colSpan={colCount} className="p-4 text-center text-ink-500">No completed orders in range</td>
-              </tr>
-            )}
           </tbody>
         </table>
+        </FilteredList>
       </div>
     </div>
   );

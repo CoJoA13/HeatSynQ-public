@@ -1,3 +1,7 @@
+import { z } from "zod";
+import { HttpError } from "./errors";
+import { PASTE_TOO_LONG, pasteTooLong, rowLine, tooManyColumns } from "../lib/paste-entry";
+
 export type ParsedRecord = { startLine: number; fields: string[] };
 export type ParseError = { line: number; message: string };
 export type ParseOutcome = { records: ParsedRecord[]; error: ParseError | null };
@@ -47,7 +51,7 @@ export function parseRecords(text: string): ParseOutcome {
           i++;
         }
         if (!closed) {
-          error = { line: startLine, message: `Row ${startLine}: unterminated quoted cell` };
+          error = { line: startLine, message: rowLine(startLine, "unterminated quoted cell") };
           break;
         }
         // A closing quote must be immediately followed by a tab, a line ending, or end-of-input.
@@ -57,7 +61,7 @@ export function parseRecords(text: string): ParseOutcome {
         const validAfter =
           i === len || text[i] === "\t" || text[i] === "\n" || (text[i] === "\r" && text[i + 1] === "\n");
         if (!validAfter) {
-          error = { line: startLine, message: `Row ${startLine}: malformed quoted cell` };
+          error = { line: startLine, message: rowLine(startLine, "malformed quoted cell") };
           break;
         }
         field = buf;
@@ -110,9 +114,29 @@ export function parseTsv(text: string, columns: string[]): Record<string, string
  * content count. Fields arrive already trimmed from every caller today (parseRecords trims every
  * field it produces) — the `.trim()` below is defensive, not redundant, in case a future caller
  * ever hands this function fields from somewhere other than parseRecords.
+ *
+ * `labels` are the paste's columns as the hint above the grid names them, in the order they are
+ * pasted (ruling 17, T-60, T-108, T-140): the sentence names what the operator can see, never the
+ * schema's keys. The caller writes the row in front of it (`rowLine`).
  */
-export function overflowError(fields: string[], columns: string[]): string | null {
-  const overflow = fields.slice(columns.length);
+export function overflowError(fields: string[], labels: readonly string[]): string | null {
+  const overflow = fields.slice(labels.length);
   if (!overflow.some((c) => c.trim().length > 0)) return null;
-  return `Too many columns: expected ${columns.length} (${columns.join(", ")}) but got ${fields.length}`;
+  return tooManyColumns(labels, fields.length);
+}
+
+const PASTE_BODY = z.object({ text: z.string().min(1) });
+
+/**
+ * The pasted text of a paste route's request body. The three paste routes read it here, so the
+ * paste box's limit (`PASTE_TEXT_MAX`, `src/lib/paste-entry.ts`) is checked in one place and
+ * refused in the approved sentence (ruling 17, T-61, T-109, T-141; point 8), a 400, where zod's
+ * own `.max` answered `text: Too big: expected string to have <=200000 characters`. The text is
+ * measured as sent, as the grid measures it before it sends. A missing, non-text or empty `text`
+ * is still the schema's refusal: the grid's button is closed on a blank box.
+ */
+export function pastedText(body: unknown): string {
+  const { text } = PASTE_BODY.parse(body);
+  if (pasteTooLong(text) !== null) throw new HttpError(400, PASTE_TOO_LONG);
+  return text;
 }

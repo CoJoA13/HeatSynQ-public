@@ -68,7 +68,7 @@ async function makePart(customerId: string) {
   return prisma.part.create({
     data: {
       customerId, partNumber: `BP-${partSeq}`, name: `Casting ${partSeq}`,
-      description: "I/S", eachWeight: "21.5000",
+      description: "STD", eachWeight: "18.5000",
     },
   });
 }
@@ -84,8 +84,8 @@ async function giveSteps(partId: string): Promise<void> {
 async function makeShipTo(customerId: string) {
   return prisma.customerAddress.create({
     data: {
-      customerId, kind: "SHIP_TO", name: "Example Coating", street: "400 Demo Drive",
-      city: "Birmingham", state: "AL", zip: "35217", isDefault: true,
+      customerId, kind: "SHIP_TO", name: "Example Finishing", street: "400 Demo Drive",
+      city: "Demoport", state: "ZZ", zip: "00311", isDefault: true,
     },
   });
 }
@@ -95,8 +95,8 @@ async function orderFor(customer: Customer, opts: { poNumber?: string; qty?: num
   await giveSteps(part.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id,
-    poNumber: opts.poNumber ?? "DEMO-PO-24115",
-    lines: [{ partId: part.id, qty: opts.qty ?? 192, weight: opts.weight ?? "4128.00" }],
+    poNumber: opts.poNumber ?? "DEMO-PO-60418",
+    lines: [{ partId: part.id, qty: opts.qty ?? 236, weight: opts.weight ?? "4366.00" }],
   }));
   return order;
 }
@@ -117,9 +117,9 @@ async function oneOrderShipment(): Promise<{ shipper: ShipperDetail; order: Orde
   const shipTo = await makeShipTo(customer.id);
   const order = await orderFor(customer);
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id,
-    freightDescription: "Manufactured Castings I/S", freightClass: "70", packageCount: 15,
-    proNumber: "PRO-4471", scacCode: "GFMC",
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id,
+    freightDescription: "Machined Steel Parts", freightClass: "65", packageCount: 12,
+    proNumber: "PRO-5517", scacCode: "EXMP",
     orders: [shipOrderInput(order)],
   }, { canOverrideCreditHold: false }));
   return { shipper, order, customer };
@@ -133,7 +133,7 @@ async function twoOrderShipment(): Promise<{
   const orderA = await orderFor(customer, { poNumber: "PO-A" });
   const orderB = await orderFor(customer, { poNumber: "PO-B", qty: 8, weight: "96.00" });
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id,
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id,
     orders: [shipOrderInput(orderA), shipOrderInput(orderB)],
   }, { canOverrideCreditHold: false }));
   return { shipper, orderA, orderB, customer };
@@ -143,19 +143,19 @@ async function twoOrderShipment(): Promise<{
  *  sampleTicket precedent. */
 function sampleBol(overrides: Partial<BolData> = {}): BolData {
   return {
-    company: { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way  Anniston  AL  36207" },
-    bolNumber: 92795,
-    proNumber: "PRO-4471",
-    scacCode: "GFMC",
-    carrierName: "Demo Foundry Truck",
-    shipDate: "2026-07-06",
-    consignee: { name: "Example Coating", street: "400 Demo Drive", city: "Birmingham", state: "AL", zip: "35217" },
-    orderNumbers: [91955, 91957, 91959, 91960, 91961],
-    poNumbers: ["DEMO-PO-24115", "PT24116"],
-    packageCount: 15,
-    freightDescription: "Manufactured Castings I/S",
-    orders: [{ lineWeights: [11415], containers: [] }],
-    freightClass: "70",
+    company: { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way  Exampleton  ZZ  00112" },
+    bolNumber: 40517,
+    proNumber: "PRO-5517",
+    scacCode: "EXMP",
+    carrierName: "Demo Line Truck",
+    shipDate: "2026-07-09",
+    consignee: { name: "Example Finishing", street: "400 Demo Drive", city: "Demoport", state: "ZZ", zip: "00311" },
+    orderNumbers: [40311, 40314, 40319, 40322, 40326],
+    poNumbers: ["DEMO-PO-60418", "DP60419"],
+    packageCount: 12,
+    freightDescription: "Machined Steel Parts",
+    orders: [{ lineWeights: [12630], containers: [] }],
+    freightClass: "65",
     freightTerms: "PREPAID",
     ...overrides,
   };
@@ -203,37 +203,37 @@ describe("buildBolDefinition", () => {
     expect(text).toContain("Original - Not Negotiable");
     expect(text).toContain("STRAIGHT BILL OF LADING");
     expect(text).toContain("Carrier's Pro No.");
-    expect(text).toContain("PRO-4471");
+    expect(text).toContain("PRO-5517");
     expect(text).toContain("Shipper's Bill of Lading No.");
-    expect(text).toContain("92795");
+    expect(text).toContain("40517");
     expect(text).toContain("Consignee's Ref/PO No.");
-    expect(text).toContain("DEMO-PO-24115, PT24116");
+    expect(text).toContain("DEMO-PO-60418, DP60419");
     expect(text).toContain("Carrier's Code (SCAC)");
-    expect(text).toContain("GFMC");
-    expect(text).toContain("Demo Foundry Truck");
+    expect(text).toContain("EXMP");
+    expect(text).toContain("Demo Line Truck");
     expect(text).toContain("Name of Carrier");
     expect(text).not.toContain("(Name of Carrier)");
     expect(text).toContain("RECEIVED, subject to");                 // the UDSBL boilerplate opens
     expect(text).toContain("100 Example Way");              // ship-from = company settings
-    expect(text).toContain("Jul - 06 - 2026");                      // the sample's own date style
-    expect(text).toContain("Example Heat Treating - Alabama, LLC");
+    expect(text).toContain("Jul - 09 - 2026");                      // the default MMM - DD - YYYY style
+    expect(text).toContain("Example Heat Treating - Midland, LLC");
     expect(text).toContain("Uniform Domestic Straight Bill of Lading");
     expect(text).toContain("Shipper hereby certifies");
     expect(text).toContain("Consigned to");
-    expect(text).toContain("Example Coating");
+    expect(text).toContain("Example Finishing");
     expect(text).toContain("400 Demo Drive");
     expect(text).toContain("Destination");
-    expect(text).toContain("Birmingham");
-    expect(text).toContain("35217");
+    expect(text).toContain("Demoport");
+    expect(text).toContain("00311");
     expect(text).toContain("TRV NO.");
     // Every order number, the §3.20 point: comma-joined with a zero-width break after each comma
     // (#943, owner ruling (b) of 2026-11-13), which the definition carries and the paper prints as nothing.
-    expect(text).toContain("91955,\u200B91957,\u200B91959,\u200B91960,\u200B91961");
+    expect(text).toContain("40311,\u200B40314,\u200B40319,\u200B40322,\u200B40326");
     expect(text).toContain("Delivering Carrier");
     expect(text).toContain("Car or Vehicle Initials");
     expect(text).toContain("Kind Of Package, Description of Articles");
-    expect(text).toContain("Manufactured Castings I/S");
-    expect(cellTexts(weightCell(buildBolDefinition(sampleBol())))).toEqual(["11,415 lb", "Net weight"]);
+    expect(text).toContain("Machined Steel Parts");
+    expect(cellTexts(weightCell(buildBolDefinition(sampleBol())))).toEqual(["12,630 lb", "Net weight"]);
     expect(text).toContain("Class or Rate");
     expect(text).toContain("Check Column");
     expect(text).toContain("Subject to Section 7");
@@ -247,10 +247,10 @@ describe("buildBolDefinition", () => {
     expect(text).toContain("Shipper, Per");
     expect(text).toContain("Agent, Per");
     expect(text).toContain("Permanent Post-office address of shipper");
-    // Exact cell values, matched on the flattened array so "70"/"15" can't pass by substring.
+    // Exact cell values, matched on the flattened array so "65"/"12" can't pass by substring.
     const texts = allText(buildBolDefinition(sampleBol()));
-    expect(texts).toContain("70");
-    expect(texts).toContain("15");
+    expect(texts).toContain("65");
+    expect(texts).toContain("12");
   });
 
   it("marks the collect box only for COLLECT terms (spec §10.2's prepaid/collect block)", () => {
@@ -355,7 +355,7 @@ describe("buildBolDefinition: the sidebar's labels sit beside their lines (owner
 // ---- the ship-from sentence (owner ruling R2, 2026-11-24) ----
 
 describe("buildBolDefinition: the ship-from line is one sentence (owner ruling R2, 2026-11-24)", () => {
-  const TWO_LINE = { name: "Example Heat Treating - Alabama, LLC", address: "1450 Furnace Road\nCleveland, OH 44101" };
+  const TWO_LINE = { name: "Example Heat Treating - Midland, LLC", address: "1450 Furnace Road\nCleveland, OH 44101" };
   /** The first page's runs (pdfkit draws one a word) at the y of the run that opens the ship-from
    *  sentence, left to right. */
   const sentenceRuns = (pdf: Buffer) => {
@@ -368,7 +368,7 @@ describe("buildBolDefinition: the ship-from line is one sentence (owner ruling R
   it("prints the address on one line, then the date in bold, then From and the company, on one line", async () => {
     const pdf = await renderPdf(buildBolDefinition(sampleBol({ company: TWO_LINE })));
     const line = sentenceRuns(pdf).map((run) => run.text).join("").replace(/\s+/g, " ").trim();
-    expect(line).toBe("at 1450 Furnace Road, Cleveland, OH 44101 Jul - 06 - 2026 From Example Heat Treating - Alabama, LLC");
+    expect(line).toBe("at 1450 Furnace Road, Cleveland, OH 44101 Jul - 09 - 2026 From Example Heat Treating - Midland, LLC");
     const date = runFonts(pdf).find((run) => run.text.startsWith("Jul"))!;
     expect(date.font).toMatch(/-(Medium|Bold)$/); // Roboto's bold face is its Medium
     const address = runFonts(pdf).find((run) => run.text.startsWith("Furnace"))!;
@@ -400,7 +400,7 @@ describe("buildBolDefinition: the TRV order list wraps (#943, owner ruling (b) o
   /** The list's column: the left margin plus the TRV label's 55 pt. */
   const LIST_X = 24 + BOL_WIDTHS.trvLabel;
   const RIGHT_MARGIN = 588;
-  const orders = (n: number) => Array.from({ length: n }, (_, i) => 92000 + i);
+  const orders = (n: number) => Array.from({ length: n }, (_, i) => 58600 + i);
   const render = (n: number) => renderPdf(buildBolDefinition(sampleBol({ orderNumbers: orders(n) })));
   const deliveringY = (pdf: Buffer) => runFonts(pdf).find((r) => r.text.startsWith("Delivering"))!.y;
 
@@ -680,7 +680,7 @@ describe("printBol", () => {
     };
     // No packageCount — the forms promise "Blank uses the current container count".
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id, orders: [input],
+      customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id, orders: [input],
     }, { canOverrideCreditHold: false }));
 
     const { bolNumber } = await asSystem(() => printBol(shipper.id));
@@ -691,18 +691,18 @@ describe("printBol", () => {
   // Weights design §13.2: the bill of lading is built from each shipment container row's own tare
   // each, a kept row's included. Pull request 4 held the opposite here, before paper read one.
   it("a Containers save that changes only tare each figures changes the weight the bill of lading prints", async () => {
-    const { shipper, order } = await oneOrderShipment(); // 4,128.00 lb, and no container row yet
+    const { shipper, order } = await oneOrderShipment(); // 4,366.00 lb, and no container row yet
     const so = shipper.orders[0];
     const basket = await prisma.containerType.create({ data: { name: "Basket" } });
     const { keptId, orderRowId } = await keptAndLinkedRows({
       shipperId: shipper.id, shipperOrderId: so.id, orderId: order.id, typeId: basket.id });
     const settings = await bolSettings();
     const paper = async () => {
-      const data = await readBolData(prisma, shipper.id, 92795, settings);
+      const data = await readBolData(prisma, shipper.id, 40517, settings);
       return { rows: data.orders[0].containers, cell: cellTexts(weightCell(buildBolDefinition(data))) };
     };
     expect(await paper()).toEqual({
-      rows: [{ count: 3, tareEach: 42.5 }, { count: 2, tareEach: 55 }], cell: ["4,365.5 lb", "Gross weight"] });
+      rows: [{ count: 3, tareEach: 42.5 }, { count: 2, tareEach: 55 }], cell: ["4,603.5 lb", "Gross weight"] });
 
     await replaceShipperContainers(shipper.id, so.id, {
       containers: [{ orderContainerId: orderRowId, count: 2, tareEach: "7.75" }],
@@ -711,19 +711,19 @@ describe("printBol", () => {
     expect(await storedTareEach(so.id)).toEqual(["3.05", "7.75"]); // they were 42.50 and 55.00
     // The kept row has no order row, so its 3.05 can only be the shipment's.
     expect(await paper()).toEqual({
-      rows: [{ count: 3, tareEach: 3.05 }, { count: 2, tareEach: 7.75 }], cell: ["4,152.65 lb", "Gross weight"] });
+      rows: [{ count: 3, tareEach: 3.05 }, { count: 2, tareEach: 7.75 }], cell: ["4,390.65 lb", "Gross weight"] });
   });
 
   it("assembles the consignee from the ship-to address, and the orders' POs and weights", async () => {
     const { shipper, orderA, orderB } = await twoOrderShipment();
     const { bolNumber } = await asSystem(() => printBol(shipper.id));
     const data = await readBolData(prisma, shipper.id, bolNumber, await bolSettings());
-    expect(data.consignee.name).toBe("Example Coating");
-    expect(data.consignee.zip).toBe("35217");
+    expect(data.consignee.name).toBe("Example Finishing");
+    expect(data.consignee.zip).toBe("00311");
     expect(data.poNumbers).toEqual(["PO-A", "PO-B"]);
-    // One entry for each order, in ticket print order. The builder adds them up: 4,128 + 96.
-    expect(data.orders).toEqual([{ lineWeights: [4128], containers: [] }, { lineWeights: [96], containers: [] }]);
-    expect(cellTexts(weightCell(buildBolDefinition(data)))).toEqual(["4,224 lb", "Net weight"]);
+    // One entry for each order, in ticket print order. The builder adds them up: 4,366 + 96.
+    expect(data.orders).toEqual([{ lineWeights: [4366], containers: [] }, { lineWeights: [96], containers: [] }]);
+    expect(cellTexts(weightCell(buildBolDefinition(data)))).toEqual(["4,462 lb", "Net weight"]);
     expect(data.bolNumber).toBe(bolNumber);
     void orderA; void orderB;
   });
@@ -831,7 +831,7 @@ describe("printBol — print-time coverage (#52)", () => {
 // 2026-10-11), and what a second Print BOL does.
 // -------------------------------------------------------------------------------------------
 
-/** Orders A (4,128.00 lb) and B (96.00 lb) on one saved shipment. A travels in 3 baskets at
+/** Orders A (4,366.00 lb) and B (96.00 lb) on one saved shipment. A travels in 3 baskets at
  *  42.50 lb each. B travels in 1 basket at 18.00 lb when `both`, and has no container row
  *  otherwise. `rowA` is the id of A's container row on the order. */
 async function shipmentInBaskets(both: boolean): Promise<{ shipper: ShipperDetail; rowA: string }> {
@@ -845,7 +845,7 @@ async function shipmentInBaskets(both: boolean): Promise<{ shipper: ShipperDetai
   const rowB = !both ? null : await prisma.orderContainer.create({
     data: { orderId: orderB.id, position: 1, typeId: basket.id, count: 1, tareEach: "18.00" } });
   const { shipper } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-06", shipToAddressId: shipTo.id,
+    customerId: customer.id, shipDate: "2026-07-09", shipToAddressId: shipTo.id,
     orders: [
       { ...shipOrderInput(orderA), containers: [{ orderContainerId: rowA.id, count: 3 }] },
       { ...shipOrderInput(orderB), containers: rowB === null ? [] : [{ orderContainerId: rowB.id, count: 1 }] },
@@ -855,7 +855,7 @@ async function shipmentInBaskets(both: boolean): Promise<{ shipper: ShipperDetai
 }
 
 /** A cell of the shipment page's totals as the bill of lading forms that amount. The page shows
- *  two decimals and paper drops closing zeros (owner answer 8), so "4,369.50" is "4,369.5 lb". */
+ *  two decimals and paper drops closing zeros (owner answer 8), so "4,607.50" is "4,607.5 lb". */
 const asPrinted = (pageCell: string) =>
   `${Number(pageCell.replace(/,/g, "")).toLocaleString("en-US", { maximumFractionDigits: 2 })} lb`;
 
@@ -867,20 +867,20 @@ describe("the bill of lading's weight, from a saved shipment", () => {
     shipmentTotals(savedShipmentTotalsInput((await readShipperDetail(prisma, shipperId)).orders, NO_REPORTS)).shipment!;
   /** The weight cell of the bill of lading that shipment prints, top line first. */
   const paperWeight = async (shipperId: string) =>
-    cellTexts(weightCell(buildBolDefinition(await readBolData(prisma, shipperId, 92795, await bolSettings()))));
+    cellTexts(weightCell(buildBolDefinition(await readBolData(prisma, shipperId, 40517, await bolSettings()))));
 
   it("prints the Gross the shipment page shows, by amount, when every order has one", async () => {
     const { shipper } = await shipmentInBaskets(true);
     const page = await pageTotals(shipper.id);
     expect({ page: page.gross, paper: await paperWeight(shipper.id) })
-      .toEqual({ page: "4,369.50", paper: [asPrinted(page.gross), "Gross weight"] });
+      .toEqual({ page: "4,607.50", paper: [asPrinted(page.gross), "Gross weight"] });
   });
 
   it("prints the Net the page shows, and says net, when the page's Gross reads no figure", async () => {
     const { shipper } = await shipmentInBaskets(false);
     const page = await pageTotals(shipper.id);
     expect({ page: [page.net, page.gross], paper: await paperWeight(shipper.id) })
-      .toEqual({ page: ["4,224.00", "Not available"], paper: [asPrinted(page.net), "Net weight"] });
+      .toEqual({ page: ["4,462.00", "Not available"], paper: [asPrinted(page.net), "Net weight"] });
   });
 
   it("a second Print BOL keeps the number and stores a new page, made from the shipment as it stands then", async () => {
@@ -900,8 +900,8 @@ describe("the bill of lading's weight, from a saved shipment", () => {
     }).toEqual({
       sameNumber: true,
       storedPages: [first.documentId, second.documentId].sort(),
-      firstPage: "4,369.5 lb Gross weight",
-      secondPage: "4,392 lb Gross weight",
+      firstPage: "4,607.5 lb Gross weight",
+      secondPage: "4,630 lb Gross weight",
       firstPageStillStored: true,
     });
   });

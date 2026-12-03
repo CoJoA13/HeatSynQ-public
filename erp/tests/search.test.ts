@@ -63,7 +63,7 @@ describe("globalSearch", () => {
   it.each(["123-ABC", "123-4ABC", "123-456-REV-A"])("#318 preserves ordinary numeric-prefix part and PO search %s", async term => {
     const { acme, leadPart } = await baseFixture();
     await prisma.part.update({ where: { id: leadPart.id }, data: { partNumber: term } });
-    const order = await makeOrder({ orderNumber: 91246, customerId: acme.id, partId: leadPart.id, poNumber: term });
+    const order = await makeOrder({ orderNumber: 63508, customerId: acme.id, partId: leadPart.id, poNumber: term });
     const result = await globalSearch(sessionUser(["orders.view", "parts.view"]), term);
     expect(result.exactOrderId).toBeNull();
     expect(result.orders.map(row => row.id)).toEqual([order.id]);
@@ -71,10 +71,10 @@ describe("globalSearch", () => {
     expect(result).not.toHaveProperty("scanError");
   });
 
-  it.each(["1001-A", "123-4ABC", "123-456-REV-A", "91246-", "91246-1-extra"])(
+  it.each(["1001-A", "123-4ABC", "123-456-REV-A", "63508-", "63508-1-extra"])(
     "#318 shows normal empty results for unmatched or incomplete search %s", async term => {
       const { acme, leadPart } = await baseFixture();
-      const order = await makeOrder({ orderNumber: 91246, customerId: acme.id, partId: leadPart.id });
+      const order = await makeOrder({ orderNumber: 63508, customerId: acme.id, partId: leadPart.id });
       await prisma.load.create({ data: { orderId: order.id, loadNumber: 1, qty: 1 } });
       // No PO/part substring matches: an existing valid order/load must not turn these
       // ordinary or incomplete queries into either a barcode error or automatic navigation.
@@ -85,35 +85,35 @@ describe("globalSearch", () => {
 
   it("#318 resolves each combined barcode to its exact order and load", async () => {
     const { acme, leadPart } = await baseFixture();
-    const order = await makeOrder({ orderNumber: 91246, customerId: acme.id, partId: leadPart.id });
+    const order = await makeOrder({ orderNumber: 63508, customerId: acme.id, partId: leadPart.id });
     await prisma.load.createMany({ data: [1, 2, 3, 4, 5].map(loadNumber => ({ orderId: order.id, loadNumber, qty: 1 })) });
     const user = sessionUser(["orders.view"]);
-    for (const [index, payload] of ["91246-1", "91246-2", "91246-3", "91246-4", "91246-5"].entries()) {
+    for (const [index, payload] of ["63508-1", "63508-2", "63508-3", "63508-4", "63508-5"].entries()) {
       const result = await globalSearch(user, payload);
       expect(result).toMatchObject({ exactOrderId: order.id, exactLoadNumber: index + 1 });
       expect(result.orders.map(row => row.id)).toEqual([order.id]);
     }
-    const legacy = await globalSearch(user, "91246");
+    const legacy = await globalSearch(user, "63508");
     expect(legacy.exactOrderId).toBe(order.id);
     expect(legacy).not.toHaveProperty("exactLoadNumber");
-    expect(await globalSearch(sessionUser([]), "91246-2")).toMatchObject({
+    expect(await globalSearch(sessionUser([]), "63508-2")).toMatchObject({
       exactOrderId: order.id, exactLoadNumber: 2, orders: [], parts: [], customers: [],
     });
   });
 
   it("#318 refuses missing, voided and malformed order-load pairs without falling back to a different result", async () => {
     const { acme, leadPart } = await baseFixture();
-    const live = await makeOrder({ orderNumber: 91246, customerId: acme.id, partId: leadPart.id });
-    const voided = await makeOrder({ orderNumber: 91247, customerId: acme.id, partId: leadPart.id, voided: true });
+    const live = await makeOrder({ orderNumber: 63508, customerId: acme.id, partId: leadPart.id });
+    const voided = await makeOrder({ orderNumber: 63509, customerId: acme.id, partId: leadPart.id, voided: true });
     await prisma.load.createMany({ data: [live, voided].map(order => ({ orderId: order.id, loadNumber: 1, qty: 1 })) });
     // Even a literal PO match must never hijack a scan of a nonexistent load.
-    await makeOrder({ orderNumber: 91248, customerId: acme.id, partId: leadPart.id, poNumber: "91246-2" });
+    await makeOrder({ orderNumber: 63510, customerId: acme.id, partId: leadPart.id, poNumber: "63508-2" });
     // An incomplete typed prefix can still offer explicit grouped search results. Enter
     // must not automatically navigate to that unrelated PO as if it were a decoded load.
-    const partial = await globalSearch(sessionUser(["orders.view"]), "91246-");
+    const partial = await globalSearch(sessionUser(["orders.view"]), "63508-");
     expect(partial.exactOrderId).toBeNull();
     expect(partial).not.toHaveProperty("exactLoadNumber");
-    for (const payload of ["91246-2", "91247-1", "99999-1", "91246-0", "91246--1", "91246-1.5", "91246-2147483648", "2147483648-1", "91246-01", "091246-1"]) {
+    for (const payload of ["63508-2", "63509-1", "99999-1", "63508-0", "63508--1", "63508-1.5", "63508-2147483648", "2147483648-1", "63508-01", "063508-1"]) {
       expect(await globalSearch(sessionUser(["orders.view"]), payload)).toMatchObject({
         exactOrderId: null, orders: [], parts: [], customers: [], scanError: expect.any(String),
       });

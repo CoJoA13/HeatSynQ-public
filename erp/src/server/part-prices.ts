@@ -6,7 +6,7 @@ import { withDbErrors } from "./db-errors";
 import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { assertRefExists } from "./reference-guards";
 import { decimalBoxField } from "./decimal-field";
-import { PRICE_PER, type PricePerValue } from "../lib/part-constants";
+import { PRICE_PER, PRICE_PER_LABELS, type PricePerValue } from "../lib/part-constants";
 import { BREAK_PRICE, BREAK_THRESHOLD, MINIMUM_CHARGE, SETUP_CHARGE, UNIT_PRICE } from "../lib/price-boxes";
 
 export type PartBreakRow = { id: string; threshold: number; price: number };
@@ -49,8 +49,9 @@ const EDIT_BREAK = z.object(BREAK_FIELDS).partial().strict();
 
 // Exported for quotes.ts (Phase 6): QuotePrice is the exact PartPrice mirror (spec ruling 2),
 // and the LOT-refuses-breaks refusal must read identically in both places rather than drifting
-// as two hand-kept copies.
-export const LOT_WITH_BREAKS = "A LOT-priced operation cannot carry price breaks";
+// as two hand-kept copies. It names the unit by the Price per list's own option, `Lot (flat)`
+// (owner ruling 17 of the 2026-11-26 screen review, row T-121), read from the list's labels.
+export const LOT_WITH_BREAKS = `An operation priced per ${PRICE_PER_LABELS.LOT} cannot carry price breaks.`;
 
 /**
  * The price-row shape both pricing tiers read (#622): a row's step code with its GL account (GL

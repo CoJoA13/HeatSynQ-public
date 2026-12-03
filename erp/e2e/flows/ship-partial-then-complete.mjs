@@ -25,12 +25,13 @@
 // signed-in user held (Shell's reads made before its navigation shows go through): while the
 // page's own read is held it shows "Loading…" and never its heading, and while the grids' own
 // first reads are held the Containers grid's Save and the text beside its empty Add picker say
-// "Checking access to this editor…" (`openShipmentHoldingItsReads`).
+// "Loading…" (`openShipmentHoldingItsReads`).
 import assert from "node:assert/strict";
 import { assertNeverVisible, waitForTitle, waitForValue } from "../lib/ui.mjs";
 import { bounded } from "../lib/order-entry-workspace.mjs";
 import { boardRow, openBoardAllOrders, createOrderViaUi, hubAnchor, startNewShipment, orderPanel, waitForShipmentPage, openOrderTab } from "../lib/orders.mjs";
 import { SHIPMENT_TOTALS, totalsFor, waitForShipmentTotals } from "../lib/shipment-totals.mjs";
+import { glanceValue } from "../lib/invoicing.mjs";
 import { routeRequests } from "../route-keep-alive.mjs";
 
 async function assertBoardStatus(page, ctx, orderNumber, statusText, absentText) {
@@ -97,7 +98,7 @@ async function saveShipmentContainers(page, panel, shipmentId) {
  *  While a saved shipment's grid has its own first read in flight, its Save carries it under an
  *  open page gate (`gridGate`), and so does the text beside its empty Add picker
  *  (`pickerEmptyReason`, both in src/lib/shipment-gates.ts; #483). */
-const CHECKING_ACCESS = "Checking access to this editor…";
+const CHECKING_ACCESS = "Loading…";
 
 /**
  * Opens the saved shipment with its reads of /api/auth/me held, in two phases, after the
@@ -284,6 +285,9 @@ export async function run(page, shot, ctx) {
   await waitForValue(saved1.getByLabel("Line 2 ship-now weight", { exact: true }), "0");
   await waitForShipmentTotals(saved1, totals1, EXPECTED_TOTALS.shipped);
   await waitForShipmentTotals(page, SHIPMENT_TOTALS, EXPECTED_TOTALS.shipped);
+  // The card's first row is Pieces shipped (the owner's PR 4 ruling on #819): 60 and 0, as saved.
+  await glanceValue(page, "Pieces shipped").filter({ hasText: /^60$/ }).waitFor({ state: "visible" });
+  assert.equal(await glanceValue(page, "Orders").count(), 0, "the card no longer counts orders");
   await tare1.fill("40");
   await containerRow(page, saved1, "Container 1 tare each").getByText("200.00", { exact: true }).waitFor({ state: "visible" });
   await waitForShipmentTotals(saved1, totals1, EXPECTED_TOTALS.typed);

@@ -30,11 +30,13 @@ export function canDo(user: PermUser, special: SpecialAction): boolean {
   return resolve(user, `action.${special}`);
 }
 
-/** Throw-on-deny helpers for route handlers. */
+/** Throw-on-deny helpers for route handlers. The refusal is the one denial sentence the screens'
+ *  closed controls carry (ruling 13, `permission-words.ts`). */
 import { HttpError } from "./errors";
+import { denialSentence } from "../lib/permission-words";
 export function mustCan(user: PermUser, area: Area, action: CrudAction): void {
-  if (!can(user, area, action)) throw new HttpError(403, "You do not have permission for that");
+  if (!can(user, area, action)) throw new HttpError(403, denialSentence(`${area}.${action}`));
 }
 export function mustDo(user: PermUser, special: SpecialAction): void {
-  if (!canDo(user, special)) throw new HttpError(403, "You do not have permission for that");
+  if (!canDo(user, special)) throw new HttpError(403, denialSentence(`action.${special}`));
 }

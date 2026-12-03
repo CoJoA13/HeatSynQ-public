@@ -12,6 +12,8 @@ import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { blankLoadAdjustment, type LoadAdjustmentDraft } from "./order-draft";
 import { formatEntryWeightCents, loadLimitsLabel, type PlanAvailability } from "./OrderSummary";
 import { BUTTON_NEUTRAL_COMPACT, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { permissionPhrase } from "@/lib/permission-words";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 // Same public bound as travelerSelectionSchema and the traveler renderer. A subset at or below
 // the bound remains printable even when the complete order is larger.
@@ -74,8 +76,9 @@ export function ProcessLoadsPanel({ leadPartName, processesGate, preview, availa
       <h2 className="text-lg font-semibold">Part process</h2>
       <p className="mt-1 text-sm">{leadPartName ?? "Pick a lead part"}{current ? ` · Revision ${current.revisionNumber}` : ""}</p>
       <p className="mt-1 text-xs text-ink-500">Instructions belong to this part. The order captures its revision when saved.</p>
-      {!processesGate.allowed && <p className="mt-3 text-sm text-ink-500">
-        Process content unavailable: requires processes.view. Load planning and order creation remain available.
+      {processesGate.unread !== undefined && <PermissionNotice gate={processesGate} />}
+      {!processesGate.allowed && processesGate.unread === undefined && <p className="mt-3 text-sm text-ink-500">
+        Process content unavailable: it requires {permissionPhrase(["processes.view"])}. Load planning and order creation remain available.
       </p>}
       {processesGate.allowed && !content && <p className="mt-3 text-sm text-ink-500">
         {availability === "loading" ? "Updating process and load plan…" : "Process content is unavailable until a current load plan is ready."}

@@ -510,7 +510,9 @@ describe("createQuote: validation", () => {
         processStepCodeId: f.harden.id, pricePer: "LOT", unitPrice: "500.0000",
         breaks: [{ threshold: "1000.00", price: "0.1200" }],
       }] }],
-    }))).rejects.toThrow("A LOT-priced operation cannot carry price breaks");
+    }))).rejects.toMatchObject({
+      status: 400, message: "Line 1 (ACME · P-100): An operation priced per Lot (flat) cannot carry price breaks.",
+    });
   });
 
   it("mirrors the part-prices decimal scales exactly, field by field", async () => {
@@ -1326,7 +1328,7 @@ describe("updateQuote: line/price/break array-replace", () => {
         }],
       }, payload[1]],
     }))).rejects.toMatchObject({
-      status: 400, message: expect.stringContaining("LOT-priced operation cannot carry price breaks"),
+      status: 400, message: expect.stringMatching(/^Line 1 \(.*\): An operation priced per Lot \(flat\) cannot carry price breaks\.$/),
     });
   });
 

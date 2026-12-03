@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, READ_ANSWER_UNREADABLE, UnreadableAnswerError } from "@/lib/fetcher";
 import { saveDecision } from "@/lib/entry-save-wait";
 import { submitWithConflictRetry } from "@/lib/idempotent-save";
+import { pasteTooLong } from "@/lib/paste-entry";
 import { prepareOrderPrintIntent } from "@/lib/order-print-intent";
 import { runQuoteDelete } from "@/lib/quote-recovery";
 import { createOrderAutosaveController, entryContainerBody, type EntryTab } from "../src/app/orders/new/entry-state";
@@ -617,7 +618,7 @@ describe("surfaces that say what an answer they could not read means (#547)", ()
       const log: unknown[] = [];
       const api = vi.fn(() => answer());
       const handler = callback<() => Promise<void>>("components/PasteGrid.tsx", "PasteGrid", "submit", {
-        endpoint: "/api/parts/paste", text: "P-10\tGear", api, UnreadableAnswerError, setBusy: vi.fn(),
+        endpoint: "/api/parts/paste", text: "P-10\tGear", api, UnreadableAnswerError, pasteTooLong, setBusy: vi.fn(),
         setResult: (result: unknown) => { log.push(result); },
         onDone: () => { log.push("onDone"); },
       });
@@ -661,20 +662,22 @@ describe("surfaces that say what an answer they could not read means (#547)", ()
 describe("the customer page's call() (#547)", () => {
   /** The page's own `call()`, over a request that settles as `answer` does and a `load` that
    *  rejects with `loadFails` when it is given. A `load` that lands clears the banner, as the
-   *  page's does (its apply is `applyDetail(data); setError(null)`), so a sentence set before the
-   *  read would be wiped. `log` holds History's tell, each `setError` and the read, in order. */
+   *  page's does (its apply is `applyDetail(data); setError(null)`). The write reports to its card
+   *  through `report` (ruling R1), which no read clears. `log` holds History's tell, each `report`
+   *  (`card:`), each `setError` (`error:`) and the read, in order. */
   function call(answer: () => Promise<unknown>, loadFails?: Error) {
     const log: string[] = [];
     const inFlight = { current: new Set<string>() };
     const api = vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(() => answer());
     const setError = (message: string | null) => { log.push(`error: ${message}`); };
-    const handler = callback<(path: string, init: RequestInit) => Promise<boolean>>(
+    const report = (message: string | null) => { log.push(`card: ${message}`); };
+    const handler = callback<(path: string, init: RequestInit, report: (message: string | null) => void) => Promise<boolean>>(
       "app/customers/[id]/page.tsx", "CustomerDetail", "call", {
         api, ApiError, UnreadableAnswerError, inFlight, setError,
         invalidateHistory: () => { log.push("history"); },
         load: async () => { log.push("load"); if (loadFails) throw loadFails; setError(null); },
       });
-    const add = () => handler("/api/customers/c-1/addresses", { method: "POST", body: "{}" });
+    const add = () => handler("/api/customers/c-1/addresses", { method: "POST", body: "{}" }, report);
     return { add, api, log, inFlight };
   }
 
@@ -682,7 +685,7 @@ describe("the customer page's call() (#547)", () => {
     const c = call(() => Promise.reject(lostWrite()));
     await expect(c.add()).resolves.toBe(true);
     expect(c.api).toHaveBeenCalledTimes(1);
-    expect(c.log).toEqual(["history", "error: null", "load", "error: null", `error: ${WRITE_SENTENCE}`]);
+    expect(c.log).toEqual(["history", "card: null", "load", "error: null", `card: ${WRITE_SENTENCE}`]);
     expect(c.inFlight.current.size).toBe(0);
   });
 
@@ -691,7 +694,7 @@ describe("the customer page's call() (#547)", () => {
   it("an answer that could not be read and a failed read after it: still the sentence, and true", async () => {
     const c = call(() => Promise.reject(lostWrite()), new TypeError("Failed to fetch"));
     await expect(c.add()).resolves.toBe(true);
-    expect(c.log).toEqual(["history", "error: null", "load", `error: ${WRITE_SENTENCE}`]);
+    expect(c.log).toEqual(["history", "card: null", "load", `card: ${WRITE_SENTENCE}`]);
     expect(c.inFlight.current.size).toBe(0);
   });
 
@@ -699,7 +702,7 @@ describe("the customer page's call() (#547)", () => {
     const error = failure();
     const c = call(() => Promise.reject(error));
     await expect(c.add()).resolves.toBe(false);
-    expect(c.log).toEqual([`error: ${error.message}`]);
+    expect(c.log).toEqual([`card: ${error.message}`]);
     expect(c.inFlight.current.size).toBe(0);
   });
 
@@ -708,14 +711,14 @@ describe("the customer page's call() (#547)", () => {
   it("a landed answer tells History, reads the lists again, and returns true", async () => {
     const c = call(() => Promise.resolve({ ok: true }));
     await expect(c.add()).resolves.toBe(true);
-    expect(c.log).toEqual(["history", "error: null", "load", "error: null"]);
+    expect(c.log).toEqual(["history", "card: null", "load", "error: null"]);
     expect(c.inFlight.current.size).toBe(0);
   });
 
   it("a landed answer and a failed read after it: the save worked and the screen is stale", async () => {
     const c = call(() => Promise.resolve({ ok: true }), new TypeError("Failed to fetch"));
     await expect(c.add()).resolves.toBe(true);
-    expect(c.log).toEqual(["history", "error: null", "load",
+    expect(c.log).toEqual(["history", "card: null", "load",
       "error: Saved, but the page could not be refreshed — reload to see the current data. (Failed to fetch)"]);
   });
 

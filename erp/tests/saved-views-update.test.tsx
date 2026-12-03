@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SavedViewsBar } from "../src/app/board-parts/SavedViewsBar";
+import { VIEW_NAME } from "../src/lib/saved-view-boxes";
+import { oneShotHold } from "../src/lib/single-flight";
+import { textRefusal } from "../src/lib/text-entry";
+import { callback } from "./helpers/lift-callback";
 
 // Ruling R20 (owner 2026-10-22, #683): the board's View select names the selected saved view with
 // "(changed)" while the live arrangement differs from its stored one, and Update view writes the
@@ -58,5 +62,56 @@ describe("the board page wires Update view (R20)", () => {
     expect(text).toContain("prev.map((v) => (v.id === updated.id ? { ...v, config: updated.config } : v))");
     expect(text).not.toMatch(/v\.id === updated\.id \? updated : v/);
     expect(text).not.toContain("if (v.id === updated.id) return updated;");
+  });
+});
+
+// Ruling 17, row T18 (approved 2026-11-27): Save view names its box when the name is too long,
+// before anything is sent. vitest has no DOM, so the page's own `saveView` is lifted out of its
+// source (helpers/lift-callback) and run over the real leaves and the real one-shot hold, with
+// recording stand-ins for the request and the page's state; the bar then draws what it was told.
+describe("Save view refuses an over-long name (T18)", () => {
+  function board(saveName: string) {
+    const api = vi.fn(async (_path: string, init: { body: string }) =>
+      ({ id: "v-new", name: (JSON.parse(init.body) as { name: string }).name, config: {}, isDefault: false, updatedAt: "2026-11-27" }));
+    const setViewError = vi.fn();
+    const setSaveOpen = vi.fn();
+    const setSavingView = vi.fn();
+    const saveView = callback<() => Promise<void>>("app/page.tsx", "OrdersPage", "saveView", {
+      saveName, saveDefault: false, columns: [], filters: {}, sort: { sort: "orderNumber", dir: "desc" },
+      api, setViewError, setSaveOpen, saveViewHold: oneShotHold(setSavingView),
+      setSavedViews: vi.fn(), setSelectedViewId: vi.fn(), setSaveName: vi.fn(), setSaveDefault: vi.fn(),
+      textRefusal, VIEW_NAME,
+    });
+    const sentNames = () => api.mock.calls.map(([, init]) => (JSON.parse(init.body) as { name: string }).name);
+    return { saveView, api, setViewError, setSaveOpen, setSavingView, sentNames };
+  }
+
+  it("shows the sentence in the bar's alert, sends no request and leaves the panel open", async () => {
+    const b = board("v".repeat(81));
+    await b.saveView();
+    expect(b.setViewError.mock.calls).toEqual([["View name must be at most 80 characters."]]);
+    expect(b.api).not.toHaveBeenCalled();
+    expect(b.setSavingView).not.toHaveBeenCalled();
+    expect(b.setSaveOpen).not.toHaveBeenCalled();
+    // The bar draws the page's `viewError` as its alert, the save panel still open over the name.
+    const html = bar({ saveOpen: true, saveName: "v".repeat(81), viewError: b.setViewError.mock.calls[0][0] as string });
+    expect(html).toContain('<span role="alert" class="text-red-700">View name must be at most 80 characters.</span>');
+    expect(html).toContain(`value="${"v".repeat(81)}"`);
+  });
+
+  it("saves a name of 80 characters inside spaces: the box is measured trimmed, as the server measures it", async () => {
+    const b = board(`  ${"v".repeat(80)}  `);
+    await b.saveView();
+    expect(b.sentNames()).toEqual(["v".repeat(80)]);
+    expect(b.api.mock.calls[0][0]).toBe("/api/saved-views");
+    expect(b.setViewError.mock.calls).toEqual([[null]]);
+    expect(b.setSaveOpen.mock.calls).toEqual([[false]]);
+  });
+
+  it("keeps the blank name's own sentence, word for word", async () => {
+    const b = board("   ");
+    await b.saveView();
+    expect(b.setViewError.mock.calls).toEqual([["A name is required to save a view"]]);
+    expect(b.api).not.toHaveBeenCalled();
   });
 });

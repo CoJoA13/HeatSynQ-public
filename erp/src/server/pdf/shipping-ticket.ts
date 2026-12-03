@@ -13,8 +13,8 @@
  * validated against and resolves labels/widths against THAT contract — never a shared one.
  *
  * **THE TWO-DATE-STYLES TRAP (Task 1 review carry, BINDING).** This paper prints TWO date styles
- * against the contract's ONE date knob: the header's `shortDate` ("7/29/2026") and the tear-off's
- * zero-padded `paddedDate` ("Shipped ON: 07/29/2026"). The knob maps to the HEADER slot ONLY;
+ * against the contract's ONE date knob: the header's `shortDate` ("7/23/2026") and the tear-off's
+ * zero-padded `paddedDate` ("Shipped ON: 07/23/2026"). The knob maps to the HEADER slot ONLY;
  * the tear-off keeps `paddedDate` UNCONDITIONALLY — mapping the knob there too would change the
  * tear-off at the golden-compat gate. Do not "unify" them.
  *
@@ -23,7 +23,7 @@
  *  - no "Page 1 of 1" between the address blocks — page numbers are the render runtime's
  *    declarative footer spec now (P7 spec §6.1), per ticket group, behind the config's
  *    `pageFooter` knob (default off — golden).
- *  - the sample's stray "Temper Only" annotation has no field behind it in this model and spec
+ *  - the sample's stray process annotation has no field behind it in this model and spec
  *    §10.1 does not list it — not printed (do not invent fields, task brief Step 1).
  *  - each part line's net weight and each container row's tare figures carry their unit, written
  *    by `lb` and `lbEach` of ./printed-weight.ts and never by a label, so it prints under a typed
@@ -72,7 +72,7 @@ export type TicketData = {
   company: TicketCompany;
   soldTo: TicketParty;                 // the customer's default BILL_TO
   shipTo: TicketParty;                 // the shipment's ship-to address
-  orderLabel: string;                  // "92036-3"
+  orderLabel: string;                  // "58217-3"
   orderNumber: number;
   shipDate: string;                    // "yyyy-mm-dd"
   poNumber: string;
@@ -105,13 +105,13 @@ const DEFAULT_CONFIGS: Record<TicketDocType, TemplateConfig> = {
 // (the traveler's own rule) so output never tracks the server's.
 // ---------------------------------------------------------------------------------------------
 
-/** Thousands-separated per the knob, at most 2 decimals, trailing zeros dropped — "4,128", "192". */
+/** Thousands-separated per the knob, at most 2 decimals, trailing zeros dropped — "4,366", "236". */
 function makeNum(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping });
 }
 
-/** Always 2 decimals — the sample's own totals style ("192.00", "4,128.00"). */
+/** Always 2 decimals — the paper's own totals style ("236.00", "4,366.00"). */
 function makeNum2(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US",
@@ -142,7 +142,7 @@ function makeHeaderDate(formats: FormatsConfig): (iso: string) => string {
   };
 }
 
-/** "2026-07-29" -> "07/29/2026" — the tear-off's zero-padded "Shipped ON" style, as printed.
+/** "2026-07-23" -> "07/23/2026" — the tear-off's zero-padded "Shipped ON" style, as printed.
  *  UNCONDITIONAL: deliberately NOT wired to the date knob (the two-date-styles trap — the knob
  *  is the header's; changing it must never move the tear-off at the golden gate). */
 function paddedDate(iso: string): string {
@@ -150,7 +150,7 @@ function paddedDate(iso: string): string {
   return `${m}/${d}/${y}`;
 }
 
-/** The packing list number zero-padded to six digits — the sample prints "092826", not "92826".
+/** The packing list number zero-padded to six digits — 61744 prints "061744".
  *  A formatting rule of the paper itself, not a knob. */
 function packingListNo(n: number): string {
   return String(n).padStart(6, "0");
@@ -691,7 +691,7 @@ const RECEIVED_DATE_RULE = "_______________";
  * inputs bound it: by that ruling and its two amendments, no other input to the strip can make it
  * taller than a page.
  *
- * Bare order number — the sample's tear-off prints "92036", not "92036-3" — the quantity and the
+ * Bare order number — the tear-off prints "58217", not "58217-3" — the quantity and the
  * net weight again in their boxed pair (the totals' own net text; never tare or gross, ruling
  * W16), the hand-completed Received By / Date rules, then Sold To and Shipped ON.
  * Config mapping (a hand-laid strip, the traveler footer's grouping decision): fields group into

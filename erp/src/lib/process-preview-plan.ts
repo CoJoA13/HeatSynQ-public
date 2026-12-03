@@ -1,7 +1,9 @@
 // The traveler preview dialog's decisions (spec 2026-09-26 §5), as pure functions: which header
-// the render is asked for, whether a render may be requested at all, and what a response must
-// carry to be shown. Client-safe — no server imports — and kept out of the component so each rule
-// can be exercised both ways without a DOM and proven by mutation.
+// the render is asked for, whether a render may be requested at all, what the request carries, and
+// what a response must carry to be shown. Client-safe — no server imports — and kept out of the
+// component so each rule can be exercised both ways without a DOM and proven by mutation.
+import { PROCESS_DOCUMENT_MAX_BYTES, PROCESS_TOO_LONG_TO_PREVIEW, utf8ByteLength } from "./process-document";
+import { permissionPhrase } from "./permission-words";
 
 export type PreviewContext = Readonly<{ orderId: string; orderNumber: number; loadNumber: number }>;
 /** One order/load pair's identity in the picker and in a request's `contextKey`. */
@@ -9,7 +11,7 @@ export const contextKeyOf = (c: PreviewContext): string => `${c.orderId}:${c.loa
 
 /** A SAMPLE header needs only these two (Task 6); a real order also needs `orders.view`. */
 export const PREVIEW_VIEW_PERMISSIONS = ["parts.view", "processes.view"] as const;
-export const SAMPLE_NO_ORDERS_VIEW = "A real order needs orders.view access, so this preview has a SAMPLE header.";
+export const SAMPLE_NO_ORDERS_VIEW = `A real order requires ${permissionPhrase(["orders.view"])}, so this preview has a SAMPLE header.`;
 /** The owner's wording (2026-09-27). The context list holds only live orders that lead with this
  *  part AND have a load, so an order without a load yet cannot supply the header either. */
 export const SAMPLE_NO_ORDER = "No order for this part has a load yet, so this preview has a SAMPLE header.";
@@ -56,6 +58,25 @@ export function previewAvailable(args: Readonly<{
     && (args.target.kind === "order" || args.target.kind === "sample");
 }
 
+/**
+ * The body of a render request: the draft (`payload`, the document as JSON) with the header it is
+ * rendered around and this request's generation. Refused in the preview's own sentence, before
+ * anything is sent, when the body is longer than the request reader takes.
+ *
+ * What is measured is the body itself, the exact text that is posted, in UTF-8 bytes, against
+ * `PROCESS_DOCUMENT_MAX_BYTES`: the one constant `readProcessDocumentRequest`
+ * (src/server/process-document-request.ts) counts the request's bytes against, with the same
+ * comparison, so a body of exactly the limit is posted and one byte more is not. Never the
+ * document alone, as Save's check measures: a document Save would take can still make a body the
+ * reader answers with its 413, by the bytes of `context` and `generation`. The reader's sentence
+ * is unchanged for a request that goes round the page.
+ */
+export function previewRequestBody(payload: string, context: PreviewContext | null, generation: number): string {
+  const body = JSON.stringify({ ...JSON.parse(payload), context, generation });
+  if (utf8ByteLength(body) > PROCESS_DOCUMENT_MAX_BYTES) throw new Error(PROCESS_TOO_LONG_TO_PREVIEW);
+  return body;
+}
+
 /** The server refused the caller (401/403): its own kind, so the dialog says what is required
  *  instead of offering a retry that cannot help. */
 export class PreviewDenied extends Error {}
@@ -68,7 +89,7 @@ export type PreviewResult = Readonly<{ pages: number; templateName: string; samp
  * template's identity, and the `%PDF-` magic on the bytes themselves.
  */
 export async function readPreviewResponse(response: Response, generation: number): Promise<PreviewResult> {
-  if (response.status === 401 || response.status === 403) throw new PreviewDenied("Preview requires current parts and processes view access.");
+  if (response.status === 401 || response.status === 403) throw new PreviewDenied(`Preview requires ${permissionPhrase(["parts.view", "processes.view"])}.`);
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { error?: string };
     throw new Error(body.error ?? `Preview failed (${response.status})`);

@@ -91,7 +91,7 @@ async function invoicedFixture():
     data: { code: `AUST-${part.id}`, name: "Austemper", glAccountId: gl.id },
   });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: code.id, position: 1, unitPrice: "6.5100", minimumCharge: "600.00", pricePer: "EACH",
+    processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
   }));
   const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
   await asSystem(() => finalizeInvoice(invoice.id));

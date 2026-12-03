@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma, truncateAll, seedOrderGatePrereqs } from "./helpers/db";
 import { readXlsx } from "./helpers/xlsx";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import { runWithContext } from "@/server/context";
 import { readAudit } from "@/server/audit";
 import { createOrder, voidOrder, type OrderDetail } from "@/server/orders";
@@ -219,8 +220,9 @@ describe("createCert", () => {
 
   it("refuses a LOAD-scope cert for a load the order does not currently have", async () => {
     const { order } = await savedOrder(); // no loadQty cap → exactly one load
+    // R3: a sentence naming the load asked for, with no field name before it.
     await expect(createCert({ orderId: order.id, scope: "LOAD", loadNumber: 2 }))
-      .rejects.toThrow(/does not have a load 2/i);
+      .rejects.toMatchObject({ status: 400, message: "This order does not have a load 2." });
   });
 
   it("refuses a cert on a voided order", async () => {
@@ -259,8 +261,9 @@ describe("createCert", () => {
     const { order, customer } = await savedOrder();
     const shipper = await makeShipment(customer.id, order.id, 1);
     await prisma.shipper.update({ where: { id: shipper.id }, data: { deletedAt: new Date() } });
+    // R1: a sentence, with no field name before it.
     await expect(createCert({ orderId: order.id, scope: "SHIPMENT", shipperId: shipper.id }))
-      .rejects.toThrow(/shipperId.*(does not exist|voided)/i);
+      .rejects.toMatchObject({ status: 400, message: "That shipment does not exist or has been voided." });
   });
 
   // #183 (owner ruling 2026-08-23): a REVERSAL is machine-generated mirror paper whose lines carry
@@ -272,8 +275,10 @@ describe("createCert", () => {
     const original = await makeShipment(customer.id, order.id, 1);
     const reversal = await makeShipment(customer.id, order.id, 2);
     await prisma.shipper.update({ where: { id: reversal.id }, data: { reversesShipperId: original.id } });
+    // A sentence, with no field name before it, as its three neighbours read (R1 to R3; the
+    // choice delegated on 2026-11-28).
     await expect(createCert({ orderId: order.id, scope: "SHIPMENT", shipperId: reversal.id }))
-      .rejects.toThrow(/revers/i);
+      .rejects.toMatchObject({ status: 400, message: "A reversing shipment cannot be certified — a reversal un-ships its parts." });
     // The original is unaffected — a real shipment is still certifiable.
     await expect(createCert({ orderId: order.id, scope: "SHIPMENT", shipperId: original.id }))
       .resolves.toBeTruthy();
@@ -332,7 +337,7 @@ describe("requirement identity is frozen at seed (ruling 24; round-4 finding)", 
   it("keeps the seeded part identity when the part is later renamed", async () => {
     const { order, part } = await savedOrder();
     const code = await prisma.inspectionCode.create({ data: { name: "FRZ-Hardness" } });
-    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: 28, max: 32 }));
+    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: 40, max: 45 }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
     const seeded = cert.requirements[0];
 
@@ -383,11 +388,11 @@ describe("load re-split leaves a load-scope cert untouched", () => {
   it("survives a re-split with its readings intact", async () => {
     const { order, part } = await savedOrder({ loadQty: 300, qty: 1000 }); // 4 loads
     const code = await prisma.inspectionCode.create({ data: { name: "Brinell" } });
-    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: "28", max: "32" }));
+    await asSystem(() => addPartInspection(part.id, { inspectionCodeId: code.id, sort: 0, min: "40", max: "45" }));
 
     const cert = await createCert({ orderId: order.id, scope: "LOAD", loadNumber: 3 });
     await asSystem(() => replaceReadings(cert.id, {
-      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "30.0" }] }],
+      requirements: [{ id: cert.requirements[0].id, readings: [{ value: "42.0" }] }],
     }, { afterPrint: false }));
 
     await asSystem(() => resplitLoads(order.id));
@@ -396,7 +401,7 @@ describe("load re-split leaves a load-scope cert untouched", () => {
     expect(after.deletedAt).toBeNull();
     expect(after.loadNumber).toBe(3);
     expect(after.requirements[0].readings).toHaveLength(1);
-    expect(after.requirements[0].readings[0]).toMatchObject({ value: 30, passed: true });
+    expect(after.requirements[0].readings[0]).toMatchObject({ value: 42, passed: true });
   });
 });
 
@@ -468,6 +473,24 @@ describe("updateCert", () => {
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
     await asSystem(() => voidCert(cert.id, "test void"));
     await expect(asSystem(() => updateCert(cert.id, { freeform: "x" }))).rejects.toThrow(/not found/i);
+  });
+
+  // Owner ruling 17, PR 7a (rows T41 and T42). The certification page refuses a note past its limit
+  // before anything is sent and keeps it in its box (tests/cert-held-boxes.test.ts). That check is
+  // true of the server only while this schema holds the same limit and measures the same way. The
+  // figures are spelled out, never read from the leaf the schema reads (src/lib/part-boxes.ts). The
+  // schema does not trim, so a text at the limit is stored as sent and one more space is refused.
+  it.each([
+    { field: "freeform", max: 4000 },
+    { field: "internalNotes", max: 4000 },
+  ] as const)("holds each notes text to the limit its box states: $field is stored at $max characters as sent, and refused one over", async ({ field, max }) => {
+    const { order } = await savedOrder();
+    const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
+    const atLimit = ` ${"x".repeat(max - 1)}`;
+    expect((await asSystem(() => updateCert(cert.id, { [field]: atLimit })))[field]).toBe(atLimit);
+    await refusedTooBig(() => asSystem(() => updateCert(cert.id, { [field]: "x".repeat(max + 1) })), [field], max);
+    await refusedTooBig(() => asSystem(() => updateCert(cert.id, { [field]: `${"x".repeat(max)} ` })), [field], max);
+    expect((await prisma.cert.findUniqueOrThrow({ where: { id: cert.id } }))[field]).toBe(atLimit);
   });
 });
 
@@ -566,7 +589,7 @@ describe("exportCerts", () => {
     // Passed and Pending ride beside Readings/Fails — a row of 10 readings all still pending must
     // not read as 10 passing (the worklist's own three-state rule, exported).
     expect(sheet.row(1)).toEqual([
-      "Order #", "Seq", "Customer code", "Customer name", "Scope", "Load #", "Shipper #",
+      "Order #", "Seq", "Customer code", "Customer name", "Scope", "Load #", "Packing List No",
       "Printed", "Readings", "Passed", "Fails", "Pending", "Voided"]);
     const cells = (n: number) => sheet.cell(2, n);
     expect(cells(1)).toBe(order.orderNumber);

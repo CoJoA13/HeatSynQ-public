@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/fetcher";
 import { PasteGrid } from "@/components/PasteGrid";
 import { invalidateSetupBanner } from "@/components/SetupBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { ListTabs } from "@/components/ListTabs";
 import { ActionMenu } from "@/components/ActionMenu";
-import { CUSTOMER_PASTE_COLUMNS } from "@/lib/customer-constants";
+import { addCustomerRefusal, CUSTOMER_PASTE_LABELS } from "@/lib/customer-boxes";
 import { CUSTOMER_PRESETS, CUSTOMER_VIEWS_LABEL, applyPreset, presetFor, type CustomerPresetKey } from "@/lib/customer-list";
 import { yesNo } from "@/lib/format";
 import { gate } from "@/lib/permission-ui";
@@ -16,6 +17,10 @@ import { useLatest } from "@/lib/use-latest";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { BUTTON_NEUTRAL, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { FilteredStateRow } from "@/components/PageStatus";
+import { filteredListState } from "@/lib/list-filters";
+import { customersEmptyWords } from "@/lib/filtered-list-words";
 
 type Customer = {
   id: string; code: string; name: string; parentCode: string | null;
@@ -37,6 +42,8 @@ export default function CustomersPage() {
   // as a duplicate code after the first landed).
   const [adding, setAdding] = useState(false);
   const [addHold] = useState(() => oneShotHold(setAdding));
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
   // #144: load and add() each get their OWN channel. One shared `error` forced a choice between
   // two bugs: a ticket-gated success that never cleared it left a superseded search failure's
   // banner sitting over fresh rows, while clearing it on load success would wipe an add()
@@ -45,6 +52,9 @@ export default function CustomersPage() {
   // add() itself.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The query the shown rows were read for (ruling 7, `filteredListState`): `Loading…` until a read
+  // lands, and the empty words only for the filters a landed read was sent with.
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const { permissions: perms, error: permsError } = usePermissions();
 
   // Ruling R3 (#612): the list and its Export link read the term 250 ms after the last keystroke.
@@ -76,6 +86,7 @@ export default function CustomersPage() {
     if (!latest.isCurrent(t)) return;
     setRows(data);
     setLoadError(null);
+    setLandedFor(query);
   }, [query, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -90,15 +101,27 @@ export default function CustomersPage() {
   }
 
   async function add() {
+    // Code and Name are read before a request (ruling 17; `customer-boxes.ts`): the first refused
+    // box in the row's order is named in the Add row's own line, which holds one sentence, nothing
+    // is sent and the row keeps what was typed.
+    const refused = addCustomerRefusal(draft);
+    if (refused) { setActionError(refused); return; }
     await addHold.run(async () => {
       try {
-        await api("/api/customers", { method: "POST", body: JSON.stringify(draft) });
-        // #110: the first customer completes a banner readiness step (#124/!131 ordering: before load()).
+        const created = await api<{ id: string }>("/api/customers", { method: "POST", body: JSON.stringify(draft) });
+        // #110: the first customer completes a banner readiness step (#124/!131 ordering: before the push).
         invalidateSetupBanner();
-        setDraft({ code: "", name: "" }); setActionError(null); await load();
+        // Ruling 10 of the 2026-11-26 screen review: the new customer opens, as New quote and New
+        // batch do. The page is leaving, so the list is not read again, and Add stays closed until
+        // it has gone (the hold clears when this run returns, before the route changes).
+        setLeaving(true);
+        router.push(`/customers/${created.id}`);
       } catch (e) { setActionError((e as Error).message); }
     });
   }
+
+  // The Add row's button and its Enter share one closed state (ruling 3, `add-row-enter.ts`).
+  const addClosed = canCreate.disabled || adding || leaving;
 
   return (
     <div className="min-w-0 p-3 sm:p-6">
@@ -152,17 +175,19 @@ export default function CustomersPage() {
                 <td className={TABLE_CELL}>{yesNo(c.active)}</td>
               </tr>
             ))}
+            <FilteredStateRow state={filteredListState({ landedFor, key: query, failed: loadError !== null, count: rows.length })}
+                              words={customersEmptyWords({ showInactive, search: debouncedSearch })} colSpan={5} />
             <tr className="border-t bg-surface-50">
               <td className="p-2">
                 <input ref={codeRef} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })}
-                       placeholder="Code" className={`${INPUT_COMPACT} w-full`} />
+                       placeholder="Code" onKeyDown={(e) => addRowEnter(e, addClosed, add)} className={`${INPUT_COMPACT} w-full`} />
               </td>
               <td className="p-2" colSpan={3}>
                 <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                       placeholder="Name" className={`${INPUT_COMPACT} w-full`} />
+                       placeholder="Name" onKeyDown={(e) => addRowEnter(e, addClosed, add)} className={`${INPUT_COMPACT} w-full`} />
               </td>
               <td className="p-2 text-right">
-                <button onClick={add} disabled={canCreate.disabled || adding} title={canCreate.title}
+                <button onClick={add} disabled={addClosed} title={canCreate.title}
                         className={BUTTON_PRIMARY_COMPACT}>
                   Add
                 </button>
@@ -175,7 +200,7 @@ export default function CustomersPage() {
       {pasting && (
         // #110: PasteGrid fires onDone only after a successful POST.
         <div className="mt-6">
-          <PasteGrid endpoint="/api/customers/paste" columns={[...CUSTOMER_PASTE_COLUMNS]}
+          <PasteGrid endpoint="/api/customers/paste" columns={[...CUSTOMER_PASTE_LABELS]}
                      onDone={() => { invalidateSetupBanner(); void load(); }} />
         </div>
       )}

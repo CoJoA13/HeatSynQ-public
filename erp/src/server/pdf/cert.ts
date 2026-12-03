@@ -37,11 +37,11 @@
  *  - no "Page: 1 of 1" by default — a page count is not knowable to a pure JSON definition, and a
  *    hard-coded "1 of 1" would lie the moment a long cert wraps; the `pageFooter` knob (spec §6.1)
  *    turns the real per-page count on when a template wants it.
- *  - the sample's stray "93753" beside the address is Visual Shop's internal row id (the ticket's
- *    own ruling on the same artifact) — not printed.
+ *  - the sample's stray internal row id beside the address (the ticket's own ruling on the same
+ *    artifact) — not printed.
  *  - the footer prints the company address and phone; the sample's trailing empty "Fax:" label has
  *    no field behind it in this model (there is no fax setting) — not printed (do not invent
- *    fields, the ticket's "Temper Only" precedent).
+ *    fields, the ticket's stray-annotation precedent).
  *  - the signature block is flow-laid with a top margin, never `absolutePosition` (the Task 18
  *    review's tear-off collision lesson) — on a long cert it follows the content instead of
  *    overprinting it. Its RENDERING SEMANTICS (§3.11 — image over the rule, or the typed name when
@@ -55,7 +55,7 @@
  *    region at `relativePosition`.
  *  - the weight column's heading is the contract's built-in "Net weight", which was "Pounds"
  *    until owner ruling W14 of 2026-10-09, and each weight under it prints with its unit,
- *    "4,128 lb" (owner ruling W15 of the same day). The unit comes from `lb` of
+ *    "4,366 lb" (owner ruling W15 of the same day). The unit comes from `lb` of
  *    ./printed-weight. A row with no weight prints a blank cell and no unit.
  */
 import type { Column, Content, TableCell } from "pdfmake/interfaces";
@@ -95,13 +95,13 @@ export type CertRequirementBlock = {
 };
 export type CertSerialBlock = { partNumber: string; serials: { serial: string; description: string }[] };
 /** §3.11: the PRINTING user's signature image above their typed name/title/company — or the name
- *  typed over the rule when no image is on file. `title` prints only when non-empty: the sample
- *  shows one ("Production Manager") but this system's User record carries no title field, so the
+ *  typed over the rule when no image is on file. `title` prints only when non-empty: a cert may
+ *  show one ("Quality Manager") but this system's User record carries no title field, so the
  *  collector passes "" and the line is omitted rather than fabricated. */
 export type CertSigner = { name: string; title: string; company: string; signatureDataUri: string | null };
 export type CertPdfData = {
   company: CertCompany;
-  orderLabel: string;                  // "92036-3" for shipment scope, "92036" otherwise (§10.3)
+  orderLabel: string;                  // "58217-3" for shipment scope, "58217" otherwise (§10.3)
   printDate: string;                   // "yyyy-mm-dd" — the day this print happened
   entryDate: string;                   // the order's received date
   to: CertParty;
@@ -121,13 +121,13 @@ export type CertPdfData = {
 // (the traveler's own rule) so output never tracks the server's.
 // ---------------------------------------------------------------------------------------------
 
-/** Thousands-separated per the knob, at most 2 decimals — "4,128", "192". */
+/** Thousands-separated per the knob, at most 2 decimals — "4,366", "236". */
 function makeNum(formats: FormatsConfig): (value: number) => string {
   const useGrouping = formats.thousandsSeparator !== false;
   return (value) => value.toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping });
 }
 
-/** A reading value, at least one decimal (the sample's "30.0", "25.6" style) and at most the
+/** A reading value, at least one decimal ("31.0", "29.8") and at most the
  *  column's own four ("28.1234" survives untouched). DATA PRECISION, not a knob (the cert contract
  *  carries no price-decimals surface) — a pure literal function, never config-driven. */
 function reading(value: number): string {
@@ -158,7 +158,7 @@ function makeCertDate(formats: FormatsConfig): (iso: string) => string {
   };
 }
 
-/** The packing list number zero-padded to six digits — the sample prints "092826" (the ticket's
+/** The packing list number zero-padded to six digits — 61744 prints "061744" (the ticket's
  *  own rule); blank (never "000000") when the cert has no shipment. */
 function packingListNo(n: number | null): string {
   return n === null ? "" : String(n).padStart(6, "0");
@@ -486,10 +486,11 @@ function statementNode(d: CertPdfData): Content {
 }
 
 /**
- * One requirement: the line naming the specification and scale (the sample's "Were heat treated
- * as per P.O. NONE to HRC:"), then the bare three-across grid of reading values — no min/max, no
- * scale column, no pass/fail, no override marker (§3.21; also see the file comment: none of that
- * is even in this builder's input). The spec line and readings grid are each a config-gated field.
+ * One requirement: the line naming the specification and scale ("<specification> to <scale>:",
+ * for example "Hardened per customer drawing to HRC:"), then the bare three-across grid of
+ * reading values — no min/max, no scale column, no pass/fail, no override marker (§3.21; also see
+ * the file comment: none of that is even in this builder's input). The spec line and readings
+ * grid are each a config-gated field.
  */
 function requirementBlock(v: CertSectionView, r: CertRequirementBlock): Content {
   const parts: Content[] = [];

@@ -8,12 +8,24 @@ import { moveGate } from "@/lib/reorder";
 import { useSaveScope } from "@/lib/save-scope";
 import { invalidateHistory } from "@/components/HistoryPanel";
 import { decimalRefusal } from "@/lib/decimal-entry";
-import { INSPECTION_MAX, INSPECTION_MIN } from "@/lib/part-boxes";
+import { INSPECTION_MAX, INSPECTION_MIN, addInspectionRefusal, savedInspectionPairRefusal } from "@/lib/part-boxes";
 import { enterBox, focusRecord, leaveBox, noteFocus, type BoxCommit } from "@/lib/focus-record";
+import { isEnterCommit } from "@/lib/enter-commit";
+import { commitHeld, heldBoxAttributes, heldSentenceId, pruneHeldUnder, pruneHeldWhere, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { heldSentence, isHeld, released, savedUnlessHeld, shownText, typedBack } from "@/lib/held-texts";
+import type { HeldTextsState } from "@/lib/use-held-texts";
+import {
+  INSPECTION_TEXTS, inspectionBoxLabel, inspectionBoxName, inspectionKey, inspectionRowHeld, inspectionRowName,
+  isInspectionText, ofSurvivingInspections, type InspectionText,
+} from "@/lib/inspection-holds";
+import { HeldLine } from "@/components/HeldMark";
 import { SavedMark } from "@/components/SavedMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
-import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT } from "@/lib/ui-classes";
+import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, TEXT_MUTED } from "@/lib/ui-classes";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusAddedRow } from "@/lib/focus-new-row";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 type InspRow = {
   id: string; inspectionCodeId: string; inspectionCodeName: string;
@@ -29,10 +41,14 @@ type ScaleOption = { id: string; name: string; active: boolean };
 const emptyDraft = { inspectionCodeId: "", scaleId: "", min: "", max: "", sampleQty: "", location: "" };
 
 export function InspectionsSection({
-  partId, perms, onOptionsError,
+  partId, perms, holds, onOptionsError,
 }: {
   partId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
+  /** The page's overlay of held texts (ruling 17, PR 7b): a saved row's Sample qty or Location
+   *  keeps a text that is too long in it, keyed by the row's id and the field. The page reads the
+   *  same overlay to badge this section's tab. */
+  holds: HeldTextsState;
   onOptionsError: (message: string) => void;
 }) {
   // This section's own message (owner ruling R1, P6 step 5c): its reads, saves and row actions
@@ -46,6 +62,9 @@ export function InspectionsSection({
   // flight OR had already failed — a failed load is the steady state on an error, not a
   // transient race, so without this a duplicate sort-0 could sit there indefinitely.
   const [rowsReady, setRowsReady] = useState(false);
+  // A failed first read leaves the table's state row empty: its sentence is the section's own
+  // message (ruling 7).
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [codes, setCodes] = useState<CodeOption[]>([]);
   const [scales, setScales] = useState<ScaleOption[]>([]);
   const [draft, setDraft] = useState(emptyDraft);
@@ -57,13 +76,22 @@ export function InspectionsSection({
   // §5.13 rollback reload can never revert a NEWER row's optimistic patch (#15's section-local
   // analog). `load` never touches the error state, so it doubles as the no-clear rollback
   // variant.
+  //
+  // Every landing replaces `rows` whole, and prunes the hold's entries by the rows that survive
+  // (ruling 17, PR 7b): a held text lives in the overlay, so the landing leaves it where its row is
+  // still listed, and a row the list no longer holds takes its entries with it (a row leaves this
+  // list only by being deleted, here or in another session). Never a reset: the part's Identity
+  // boxes share the overlay, and their entries are not this list's to drop.
   const saveScope = useSaveScope();
   const load = useCallback(
     () => saveScope.reload(
       () => api<InspRow[]>(`/api/parts/${partId}/inspections`),
-      (data) => { setRows(data); setRowsReady(true); },
-    ),
-    [partId, saveScope],
+      (data) => {
+        setRows(data); setRowsReady(true); setRowsFailed(false);
+        pruneHeldWhere(holds.store, ofSurvivingInspections(data.map((row) => row.id)));
+      },
+    ).catch((e: unknown) => { setRowsFailed(true); throw e; }),
+    [partId, saveScope, holds.store],
   );
   useEffect(() => { load().catch((e) => onError((e as Error).message)); }, [load, onError]);
 
@@ -141,6 +169,10 @@ export function InspectionsSection({
   // A saved row's Min or Max is read by the one rule before it is sent (#517): a refused figure is
   // named with its row's code, the box goes back to what it held at focus, and nothing is sent.
   // A blank (spaces alone included) is "no bound", which the service reads as null.
+  // A figure its box takes is then held against the row's other side as the page holds it (ruling
+  // 17, row T-116): Min above Max is refused the same way, in the pair's sentence under the row's
+  // code. Equal passes and a blank other side passes. The service still checks the pair against
+  // what it stores, so a side changed elsewhere is refused there, in its own words.
   function commitInspectionLimit(id: string, field: "min" | "max", value: string, atFocus: string): false | Promise<string | false> {
     const blank = value.trim() === "";
     if (!blank) {
@@ -149,7 +181,8 @@ export function InspectionsSection({
       // The code the row holds now: a Code change saves only its id, so the row's name can lag
       // until the next load. The code list names it as the select shows it.
       const codeName = codes.find((c) => c.id === row?.inspectionCodeId)?.name ?? row?.inspectionCodeName ?? "";
-      const refused = decimalRefusal(`${codeName}, ${box.label}`, value, box.box);
+      const refused = decimalRefusal(`${codeName}, ${box.label}`, value, box.box)
+        ?? savedInspectionPairRefusal(field, value, field === "min" ? row?.max : row?.min, codeName);
       if (refused) {
         setRowField(id, field, atFocus);
         onError(refused);
@@ -158,19 +191,102 @@ export function InspectionsSection({
     }
     return saveBox(id, field, value, blank ? null : value);
   }
+  // A saved row's Sample qty and Location keep a text that is too long (the hold: ruling 17, PR 7b,
+  // rows T-117 and T-119; src/lib/held-texts.ts). There is no edit guard here: the focus record
+  // above stands where the guard stands on the pages that have one, and the three steps below are
+  // `heldBoxes`' (src/lib/held-boxes.ts), step for step, over it.
+  //
+  // THE SHAPE. A box that is not held types into `rows` and notes the text it shows at focus, as
+  // before. The commit that finds its text too long sends nothing, puts the text in `holds` under
+  // the row's id and the field, and writes the row's field back. The stored value is not in `rows`
+  // at that moment (the typing overwrote it): it is the focus record's text at focus, which the
+  // commit is handed. From then on the box is held: typing goes to the overlay (`typeHeld`), and
+  // the row keeps the stored value, through every landing that replaces `rows`.
+  //
+  // A HELD box notes the STORED value at focus (`noteText`), never the held text it shows, and is
+  // noted again with the stored value the row holds NOW before each commit (`beforeTextCommit`)
+  // and by Restore (`restoreText`): a landing can change it while the cursor is in the box. So
+  // tabbing through sends nothing (the held text differs from the record, its commit holds it
+  // again, and the store is unchanged); the stored value typed back, or Restore, leaves the box
+  // showing the record's text, so leaving it sends nothing; and a new text typed after Restore is
+  // put back, on its refusal, to the stored value and not to the text that was held. Noting the
+  // held text would break the last two: Restore then a blur would PATCH the stored value, and the
+  // put-back would write the old held text into the row. Whether a refusal puts the row back is
+  // `commitHeld`'s to decide, from the store (a first hold does, a box already held does not),
+  // never from the at-focus argument.
+  //
+  // WHILE A SAVE OF THE BOX IS OUT the record takes no note (`noteFocus` does nothing then): it
+  // already holds the text that save sent. That is the text the row holds for the whole of that
+  // time (the save's optimistic write, then the put-back of a refusal, which is handed the same
+  // text; the save scope lands no reload while a registered save is pending), so each rule above
+  // still holds. Once that save has failed, the row holds its text until the save's rollback read
+  // lands, and a commit in that gap notes it: Restore noting the row again is what keeps a blur
+  // after that read from sending the value the read just brought. One exception, left as built: a
+  // Restore pressed INSIDE that gap notes the failed save's text, so the blur after the read lands
+  // sends one PATCH of the value the server already holds (read from the code, not run; no case).
+  //
+  // A PUT-BACK CAN SHOW A STALE VALUE. A first refusal writes the row back to the record's text at
+  // focus. If a landing wiped a not-held box's typing mid-visit and changed that field (this array
+  // has no edit guard, as before the hold), and the operator typed on and was refused, that text
+  // is the value from before the landing, shown until the next landing corrects it. It cannot be
+  // sent: `saveRow` sends one field, and a commit sends the box's own text only when it differs
+  // from the record, which holds the same stale text.
+  //
+  // A text typed back to the stored value never reaches the commit (the record reads it as
+  // unchanged), so its release is decided here, beside the record's call, as `heldBoxes` does.
+  const storedText = (id: string, field: InspectionText) => rows.find((r) => r.id === id)?.[field] ?? "";
+  const noteText = (id: string, field: InspectionText) => (e: React.FocusEvent<HTMLInputElement>) =>
+    noteFocus(focus.current, boxKey(id, field),
+      isHeld(holds.store.get(), inspectionKey(id, field)) ? storedText(id, field) : e.target.value);
+  /** Before a commit (a blur, or Enter) of a box: a held text box is noted again as holding the
+   *  stored value. The answer is what to do once the record has run: release the box when its text
+   *  reads as the stored value (the record passed over it), else nothing. Nothing at all for a box
+   *  that is not held, and for Min and Max. */
+  function beforeTextCommit(id: string, field: TextField, value: string): () => void {
+    const nothing = () => {};
+    if (!isInspectionText(field)) return nothing;
+    const key = inspectionKey(id, field);
+    if (!isHeld(holds.store.get(), key)) return nothing;
+    const stored = storedText(id, field);
+    noteFocus(focus.current, boxKey(id, field), stored);
+    return typedBack({ held: true, text: value, stored, box: INSPECTION_TEXTS[field] })
+      ? () => holds.store.set(released(holds.store.get(), key))
+      : nothing;
+  }
+  /** Restore: the held text goes (`restoreHeld`, which is handed the store alone and cannot send),
+   *  and the record is noted with the stored value the row holds now, so the box, which shows that
+   *  value again, reads as unchanged when it is left. */
+  function restoreText(id: string, field: InspectionText) {
+    restoreHeld(holds.store, inspectionKey(id, field));
+    noteFocus(focus.current, boxKey(id, field), storedText(id, field));
+  }
+  // A text box's commit: the hold's decision, applied (`commitHeld`). Too long: held, nothing sent,
+  // and it answers `false`, which the focus record reads as a refusal, so the record stays on the
+  // stored value. A text that fits is `saveBox`'s, as before the hold, whose promise the record
+  // follows. A release with nothing to send is not a save either.
+  function commitText(id: string, field: InspectionText, value: string, atFocus: string): false | Promise<string | false> {
+    return commitHeld(holds.store, inspectionKey(id, field),
+      { text: value, stored: storedText(id, field), box: INSPECTION_TEXTS[field] },
+      { putBack: () => setRowField(id, field, atFocus), save: () => saveBox(id, field, value, value) }) ?? false;
+  }
   // min/max are nullable decimals, checked above. sampleQty and location are plain strings whose
   // empty value IS "" (their column default); sending null there would fail the zod string parse
   // rather than clear the field.
   function commitBox(id: string, field: TextField): BoxCommit {
     return (value, atFocus) => (field === "min" || field === "max"
       ? commitInspectionLimit(id, field, value, atFocus)
-      : saveBox(id, field, value, value));
+      : commitText(id, field, value, atFocus));
   }
   function blurSave(e: React.FocusEvent<HTMLInputElement>, id: string, field: TextField) {
+    const after = beforeTextCommit(id, field, e.target.value);
     leaveBox(focus.current, boxKey(id, field), e.target.value, commitBox(id, field));
+    after();
   }
   function enterSave(e: React.KeyboardEvent<HTMLInputElement>, id: string, field: TextField) {
+    if (!isEnterCommit(e)) return;
+    const after = beforeTextCommit(id, field, e.currentTarget.value);
     enterBox(e, focus.current, boxKey(id, field), e.currentTarget.value, commitBox(id, field));
+    after();
   }
 
   // #681 (G5-3): one request in flight per control (#145's rule, which PricingSection already
@@ -185,6 +301,9 @@ export function InspectionsSection({
     removing.current = true; setRemovingState(true);
     try {
       await api(`/api/parts/${partId}/inspections/${id}`, { method: "DELETE" });
+      // The row is gone, and its held texts with it (the hold): dropped here, under the row's own
+      // prefix, because the read below can fail and leave the row drawn.
+      pruneHeldUnder(holds.store, inspectionRowHeld(id));
       onError(null);
       invalidateHistory(); // #14 item 1
       await load();
@@ -229,13 +348,11 @@ export function InspectionsSection({
       onError("Inspection rows have not finished loading yet — reload the page and try again.");
       return;
     }
-    // The Add row's Min and Max are read by the one rule before anything is posted: each refused
-    // box is a line of its own, Min first, the draft stays as typed, and nothing is sent.
-    const lines = [
-      decimalRefusal(INSPECTION_MIN.label, draft.min, INSPECTION_MIN.box),
-      decimalRefusal(INSPECTION_MAX.label, draft.max, INSPECTION_MAX.box),
-    ].filter((line): line is string => line !== null);
-    if (lines.length > 0) { onError(lines.join("\n")); return; }
+    // The Add row is read before anything is posted (`part-boxes.ts`): Min and Max by the one
+    // decimal rule, then Min above Max, Sample qty and Location (ruling 17). Each refused box is a
+    // line of its own, in the row's order, the draft stays as typed, and nothing is sent.
+    const refused = addInspectionRefusal(draft);
+    if (refused) { onError(refused); return; }
     if (adding.current) return; // #681: the hold, after the guards above and before the request
     adding.current = true; setAddingState(true);
     try {
@@ -244,7 +361,7 @@ export function InspectionsSection({
       // 2 instead of landing after it. The highest sort actually present, plus one, always lands
       // strictly after every row on screen regardless of gaps left by earlier deletes.
       const nextSort = rows.length ? Math.max(...rows.map((r) => r.sort)) + 1 : 0;
-      await api(`/api/parts/${partId}/inspections`, {
+      const created = await api<{ id: string }>(`/api/parts/${partId}/inspections`, {
         method: "POST",
         body: JSON.stringify({
           inspectionCodeId: draft.inspectionCodeId,
@@ -263,10 +380,28 @@ export function InspectionsSection({
       onError(null);
       invalidateHistory(); // #14 item 1
       await load();
+      focusAddedRow(created.id); // ruling 3: the cursor goes to the new row's first box
     } catch (e) { onError((e as Error).message); }
     finally { adding.current = false; setAddingState(false); }
   }
 
+  // What a saved row's Sample qty or Location shows: its held text over the row's stored value.
+  // And the one line under it while it is held: its sentence, Not saved and Restore, each worded
+  // from the row's name as this render draws it (its inspection code's, `inspectionRowName`), so
+  // the sentence and the name the box registers under follow a Code change. A held cell badges
+  // this section's tab through the page (`alsoUnsaved`), not by a label a tab leaf could list.
+  const textShows = (r: InspRow, field: InspectionText) => shownText(holds.held, inspectionKey(r.id, field), r[field]);
+  const textLine = (r: InspRow, field: InspectionText) => {
+    const key = inspectionKey(r.id, field);
+    const row = inspectionRowName(r, codes);
+    return (
+      <HeldLine id={heldSentenceId(key)} label={inspectionBoxLabel(row, field)} boxName={inspectionBoxName(row, field)}
+                sentence={heldSentence(holds.held, key, INSPECTION_TEXTS[field], row)} onRestore={() => restoreText(r.id, field)} />
+    );
+  };
+
+  // The Add row's button and its Enter share one closed state (ruling 3, `add-row-enter.ts`).
+  const addClosed = canEdit.disabled || !draft.inspectionCodeId || !rowsReady || addingState;
   return (
     <section className={`${CARD} mb-6`}>
       <h2 className="mb-2 font-medium">Inspection requirements</h2>
@@ -286,7 +421,7 @@ export function InspectionsSection({
         </thead>
         <tbody>
           {rows.map((r, idx) => (
-            <tr key={r.id} className="border-t">
+            <tr key={r.id} data-row-first={r.id} className="border-t">
               <td className="py-1">
                 <select value={r.inspectionCodeId} disabled={!canEdit.allowed || codesRead !== "ready"}
                         title={optionsSelectTitle(canEdit, codesRead)}
@@ -327,21 +462,31 @@ export function InspectionsSection({
                 <SavedMark label={INSPECTION_MAX.label} show={savedMarks.shows(`${r.id}.max`, String(r.max ?? ""))} />
               </td>
               <td>
-                <input value={r.sampleQty} onFocus={noteBox(r.id, "sampleQty")} readOnly={!canEdit.allowed} title={canEdit.title}
+                {/* Sample qty and Location keep a text that is too long: it stays in its cell,
+                    marked Not saved (the hold: `commitText`). Each Saved mark reads the text the
+                    cell shows and never stands beside Not saved. */}
+                <input value={textShows(r, "sampleQty")} onFocus={noteText(r.id, "sampleQty")} readOnly={!canEdit.allowed} title={canEdit.title}
                        aria-label="Sample quantity"
-                       onChange={(e) => setRowField(r.id, "sampleQty", e.target.value)}
+                       onChange={(e) => { if (!typeHeld(holds.store, inspectionKey(r.id, "sampleQty"), e.target.value)) setRowField(r.id, "sampleQty", e.target.value); }}
                        onBlur={(e) => blurSave(e, r.id, "sampleQty")}
                        onKeyDown={(e) => enterSave(e, r.id, "sampleQty")}
+                       {...heldBoxAttributes(holds.held, inspectionKey(r.id, "sampleQty"))}
                        className={`${INPUT_COMPACT} w-24 read-only:bg-surface-50`} />
-                <SavedMark label="Sample quantity" show={savedMarks.shows(`${r.id}.sampleQty`, r.sampleQty)} />
+                <SavedMark label="Sample quantity" show={savedUnlessHeld(holds.held, inspectionKey(r.id, "sampleQty"),
+                  savedMarks.shows(`${r.id}.sampleQty`, textShows(r, "sampleQty")))} />
+                {textLine(r, "sampleQty")}
               </td>
               <td>
-                <input value={r.location} onFocus={noteBox(r.id, "location")} readOnly={!canEdit.allowed} title={canEdit.title}
-                       onChange={(e) => setRowField(r.id, "location", e.target.value)}
+                <input value={textShows(r, "location")} onFocus={noteText(r.id, "location")} readOnly={!canEdit.allowed} title={canEdit.title}
+                       aria-label="Location"
+                       onChange={(e) => { if (!typeHeld(holds.store, inspectionKey(r.id, "location"), e.target.value)) setRowField(r.id, "location", e.target.value); }}
                        onBlur={(e) => blurSave(e, r.id, "location")}
                        onKeyDown={(e) => enterSave(e, r.id, "location")}
+                       {...heldBoxAttributes(holds.held, inspectionKey(r.id, "location"))}
                        className={`${INPUT_COMPACT} w-28 read-only:bg-surface-50`} />
-                <SavedMark label="Location" show={savedMarks.shows(`${r.id}.location`, r.location)} />
+                <SavedMark label="Location" show={savedUnlessHeld(holds.held, inspectionKey(r.id, "location"),
+                  savedMarks.shows(`${r.id}.location`, textShows(r, "location")))} />
+                {textLine(r, "location")}
               </td>
               <td className="text-right">
                 <button onClick={() => move(idx, -1)} {...moveGate(canEdit, idx, rows.length, -1)}
@@ -364,6 +509,11 @@ export function InspectionsSection({
               </td>
             </tr>
           ))}
+          {(!rowsReady && !rowsFailed) || (rowsReady && rows.length === 0) ? (
+            <tr className="border-t">
+              <td colSpan={8} className={`${TEXT_MUTED} py-1`}>{rowsReady ? "No inspection requirements yet." : "Loading…"}</td>
+            </tr>
+          ) : null}
           {/* The entry row is a row OF this table (#239 L2a). It used to be a `flex` strip under
               the table with the same six controls in the same order and its own padding, so it
               lined up with the column grid only by coincidence — and stopped doing so the moment
@@ -376,7 +526,7 @@ export function InspectionsSection({
             <td className="py-1">
               <select value={draft.inspectionCodeId} disabled={!canEdit.allowed || codesRead !== "ready"}
                       title={optionsSelectTitle(canEdit, codesRead)}
-                      onChange={(e) => setDraft({ ...draft, inspectionCodeId: e.target.value })}
+                      onChange={(e) => setDraft({ ...draft, inspectionCodeId: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                       className={INPUT_COMPACT}>
                 <option value="">Code…</option>
                 {inMenuOrder(codes, (r) => r.name).map((c) => <option key={c.id} value={c.id}>{c.name}{!c.active && " (inactive)"}</option>)}
@@ -385,7 +535,7 @@ export function InspectionsSection({
             <td>
               <select value={draft.scaleId} disabled={!canEdit.allowed || scalesRead !== "ready"}
                       title={optionsSelectTitle(canEdit, scalesRead)}
-                      onChange={(e) => setDraft({ ...draft, scaleId: e.target.value })}
+                      onChange={(e) => setDraft({ ...draft, scaleId: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                       className={INPUT_COMPACT}>
                 <option value="">Scale…</option>
                 {inMenuOrder(scales, (r) => r.name).map((s) => <option key={s.id} value={s.id}>{s.name}{!s.active && " (inactive)"}</option>)}
@@ -394,29 +544,29 @@ export function InspectionsSection({
             <td>
               <input value={draft.min} placeholder="Min" inputMode="decimal" disabled={!canEdit.allowed}
                      title={canEdit.title}
-                     onChange={(e) => setDraft({ ...draft, min: e.target.value })}
+                     onChange={(e) => setDraft({ ...draft, min: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                      className={`${INPUT_COMPACT} w-16`} />
             </td>
             <td>
               <input value={draft.max} placeholder="Max" inputMode="decimal" disabled={!canEdit.allowed}
                      title={canEdit.title}
-                     onChange={(e) => setDraft({ ...draft, max: e.target.value })}
+                     onChange={(e) => setDraft({ ...draft, max: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                      className={`${INPUT_COMPACT} w-16`} />
             </td>
             <td>
               <input value={draft.sampleQty} placeholder="Sample qty" disabled={!canEdit.allowed}
                      title={canEdit.title}
-                     onChange={(e) => setDraft({ ...draft, sampleQty: e.target.value })}
+                     onChange={(e) => setDraft({ ...draft, sampleQty: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                      className={`${INPUT_COMPACT} w-24`} />
             </td>
             <td>
               <input value={draft.location} placeholder="Location" disabled={!canEdit.allowed}
                      title={canEdit.title}
-                     onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+                     onChange={(e) => setDraft({ ...draft, location: e.target.value })} onKeyDown={(e) => addRowEnter(e, addClosed, add)}
                      className={`${INPUT_COMPACT} w-28`} />
             </td>
             <td colSpan={2} className="text-right">
-              <button onClick={add} disabled={canEdit.disabled || !draft.inspectionCodeId || !rowsReady || addingState}
+              <button onClick={add} disabled={addClosed}
                       title={!rowsReady ? "Inspection rows have not finished loading yet — reload the page and try again."
                         : addingState ? "Adding…" : canEdit.title}
                       className={BUTTON_PRIMARY_COMPACT}>

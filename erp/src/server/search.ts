@@ -161,7 +161,7 @@ export async function globalSearch(user: SessionUser, q: string): Promise<Search
   // Only a canonical numeric pair is reserved for exact traveler lookup. Alphanumeric part,
   // PO and customer identifiers retain grouped search, without automatic scan navigation.
   const pair = /^([1-9]\d*)-([1-9]\d*)$/.exec(term);
-  const invalidScanMessage = "Invalid traveler barcode. Use work order-load, for example 91246-2.";
+  const invalidScanMessage = "Invalid traveler barcode. Use work order-load, for example 63508-2.";
   if (pair) {
     const empty = { exactOrderId: null, orders: [], parts: [], customers: [] };
     const orderNumber = parsedOrderNumber(pair[1]);

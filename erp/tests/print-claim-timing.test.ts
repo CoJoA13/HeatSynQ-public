@@ -574,7 +574,7 @@ async function ticketShipment(n: number, serialsPerOrder: number, logo = false) 
     // tests/shipping-ticket-templates.test.ts. A barcode deflates faster than real artwork, so its
     // cost per sheet is a floor; what it shows is whether the ticket then turns once per sheet.
     const docType = n > 1 ? "MOS_SHIPPER" as const : "SHIPPER" as const;
-    const png = await toBuffer({ bcid: "code128", text: "AHT-LOGO-556-SYNTH", scale: 7, height: 28, includetext: false });
+    const png = await toBuffer({ bcid: "code128", text: "ACM-LOGO-556-SYNTH", scale: 7, height: 28, includetext: false });
     const t = await asSystem(() => createTemplate(docType, `Measure 556 logo ${docType}`));
     const c = structuredClone(docType === "MOS_SHIPPER" ? MOS_SHIPPER_DEFAULT_CONFIG : SHIPPER_DEFAULT_CONFIG);
     c.logo = { placement: "header-right", width: 90 };
@@ -586,20 +586,20 @@ async function ticketShipment(n: number, serialsPerOrder: number, logo = false) 
   await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   const shipTo = await prisma.customerAddress.create({
     data: {
       customerId: customer.id, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-      city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+      city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
     },
   });
   const code = await prisma.processStepCode.create({ data: { code: "M556", name: "Austenitize" } });
   const part = await prisma.part.create({
     data: {
-      customerId: customer.id, partNumber: "M556-1", name: "Track Shoe", description: "D-001",
-      eachWeight: "21.5000",
+      customerId: customer.id, partNumber: "M556-1", name: "Link Plate", description: "D-001",
+      eachWeight: "18.5000",
     },
   });
   const rev = await prisma.partProcessRevision.create({ data: { partId: part.id, revisionNumber: 1 } });
@@ -622,7 +622,7 @@ async function ticketShipment(n: number, serialsPerOrder: number, logo = false) 
 
   const tShipment = Date.now();
   const { shipper: first } = await asSystem(() => createShipper({
-    customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id, route: "South",
+    customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id, route: "South",
     orders: [{ orderId: orders[0].id, lines: [lineOf(orders[0])], containers: [], serials: [] }],
   }, { canOverrideCreditHold: false }));
   for (const order of orders.slice(1)) {

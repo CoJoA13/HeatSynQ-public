@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PanelMessage } from "@/components/PanelMessage";
 import { api } from "@/lib/fetcher";
 import { gate } from "@/lib/permission-ui";
@@ -9,6 +9,9 @@ import { invalidateHistory } from "@/components/HistoryPanel";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT } from "@/lib/ui-classes";
 import { oneShotHold } from "@/lib/single-flight";
 import { inMenuOrder } from "@/lib/menu-order";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusWhenShown } from "@/lib/focus-when-shown";
+import type { HeldPermissions } from "@/lib/permission-ui";
 
 type SpecLink = { id: string; specificationId: string; specificationName: string };
 type SpecOption = { id: string; name: string; active: boolean };
@@ -17,7 +20,7 @@ export function SpecsSection({
   partId, perms, onOptionsError,
 }: {
   partId: string;
-  perms: string[] | undefined;
+  perms: HeldPermissions;
   onOptionsError: (message: string) => void;
 }) {
   // This section's own message (owner ruling R1, P6 step 5c): its reads, saves and row actions
@@ -29,6 +32,8 @@ export function SpecsSection({
   // starts `[]` the same as "loaded, none", so "None." waits for it, neither showing while the first
   // read is out nor after it failed (that failure is this section's own message).
   const [linksReady, setLinksReady] = useState(false);
+  // A failed first read says nothing here; its sentence is the section's PanelMessage (ruling 7).
+  const [linksFailed, setLinksFailed] = useState(false);
   const [options, setOptions] = useState<SpecOption[]>([]);
   const [draft, setDraft] = useState("");
   const canEdit = gate(perms, "parts.edit");
@@ -44,12 +49,13 @@ export function SpecsSection({
     try {
       rows = await api<SpecLink[]>(`/api/parts/${partId}/specifications`);
     } catch (e) {
-      if (latest.isCurrent(t)) onError((e as Error).message);
+      if (latest.isCurrent(t)) { onError((e as Error).message); setLinksFailed(true); }
       return;
     }
     if (!latest.isCurrent(t)) return;
     setLinks(rows);
     setLinksReady(true);
+    setLinksFailed(false);
   }, [partId, latest, onError]);
   useEffect(() => { void load(); }, [load]);
 
@@ -72,6 +78,7 @@ export function SpecsSection({
     }).catch((e) => { setOptionsRead("failed"); onOptionsError((e as Error).message); });
   }, [onOptionsError]);
 
+  const addListRef = useRef<HTMLSelectElement>(null);
   async function add() {
     if (!draft) return;
     await addHold.run(async () => {
@@ -83,6 +90,9 @@ export function SpecsSection({
         onError(null);
         invalidateHistory(); // #14 item 1 — success path, before the follow-up load
         await load();
+        // Ruling 3 (the owner's answer of 2026-11-30): a new spec is a chip with only ×, so the
+        // cursor goes back to the Add list, ready for the next.
+        focusWhenShown(() => addListRef.current);
       } catch (e) { onError((e as Error).message); }
     });
   }
@@ -111,12 +121,14 @@ export function SpecsSection({
             </button>
           </span>
         ))}
+        {!linksReady && !linksFailed && <span className="text-sm text-ink-500">Loading…</span>}
         {linksReady && links.length === 0 && <span className="text-sm text-ink-500">None.</span>}
       </div>
       <div className="flex gap-2">
         {/* Already-linked specifications are excluded from the picker — a UX nicety on top of
             the service's own "already on this part" 400, not a replacement for it. */}
-        <select value={draft} onChange={(e) => setDraft(e.target.value)}
+        <select ref={addListRef} value={draft} onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => addRowEnter(e, canEdit.disabled || !draft || adding, add)}
                 disabled={!canEdit.allowed || optionsRead !== "ready"}
                 title={optionsSelectTitle(canEdit, optionsRead)}
                 className={`${INPUT_COMPACT} disabled:bg-surface-50`}>

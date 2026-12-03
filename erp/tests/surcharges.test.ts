@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma, truncateAll } from "./helpers/db";
 import { signInWith } from "./helpers/auth";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import { runWithContext } from "@/server/context";
 import {
   listSurcharges, createSurcharge, updateSurcharge, deleteSurcharge,
@@ -47,12 +48,27 @@ describe("surcharges", () => {
   it("creates a percent surcharge and lists it with its GL account name", async () => {
     const gl = await prisma.glAccount.create({ data: { name: "4200", description: "Energy surcharge" } });
     await asSystem(() => createSurcharge({
-      name: "EnergySur", kind: "PERCENT", rate: "0.040000", glAccountId: gl.id, scope: "ALL", position: 1 }));
+      name: "EnergyFee", kind: "PERCENT", rate: "0.040000", glAccountId: gl.id, scope: "ALL", position: 1 }));
     const rows = await listSurcharges();
-    expect(rows[0].name).toBe("EnergySur");
+    expect(rows[0].name).toBe("EnergyFee");
     expect(rows[0].rate).toBe(0.04);
     expect(rows[0].glAccountName).toBe("4200");
     expect(rows[0].needsGlAccount).toBe(false);
+  });
+
+  // Owner ruling 17 of the 2026-11-26 screen review, rows T-149 and T-150. The Add form refuses a
+  // Name past its limit before it sends (SurchargesPage's `add`), and the figure is the one this
+  // schema reads from src/lib/surcharge-boxes.ts. Spelled out here, never read from the leaf. The
+  // schema trims before it measures, so spaces either side are not counted.
+  it("Name is stored at 60 characters, trimmed, one more is refused, and a blank one is refused (ruling 17, T-149, T-150)", async () => {
+    const { id } = await asSystem(() => createSurcharge({ name: ` ${"n".repeat(60)}  `, kind: "FLAT", amount: "5.00", position: 1 }));
+    expect((await prisma.surcharge.findUniqueOrThrow({ where: { id }, select: { name: true } })).name).toBe("n".repeat(60));
+    await refusedTooBig(() => asSystem(() => createSurcharge({ name: "m".repeat(61), kind: "FLAT", amount: "5.00", position: 2 })), ["name"], 60);
+    for (const name of ["", "   "]) {
+      await expect(asSystem(() => createSurcharge({ name, kind: "FLAT", amount: "5.00", position: 2 })))
+        .rejects.toMatchObject({ issues: [{ code: "too_small", path: ["name"] }] });
+    }
+    expect(await prisma.surcharge.count()).toBe(1);
   });
 
   it("requires a rate for PERCENT and an amount for FLAT, and rejects both", async () => {
@@ -72,9 +88,9 @@ describe("surcharges", () => {
   });
 
   it("re-uses a soft-deleted name as a genuinely new row", async () => {
-    const { id: first } = await asSystem(() => createSurcharge({ name: "EnergySur", kind: "FLAT", amount: "5.00", position: 1 }));
+    const { id: first } = await asSystem(() => createSurcharge({ name: "EnergyFee", kind: "FLAT", amount: "5.00", position: 1 }));
     await asSystem(() => deleteSurcharge(first));
-    const { id: second } = await asSystem(() => createSurcharge({ name: "EnergySur", kind: "FLAT", amount: "6.00", position: 1 }));
+    const { id: second } = await asSystem(() => createSurcharge({ name: "EnergyFee", kind: "FLAT", amount: "6.00", position: 1 }));
     expect(second).not.toBe(first);
   });
 
@@ -144,9 +160,9 @@ describe("surcharges", () => {
   // against the pre-fix code; see task-6-report.md's Fix wave 1 for the captured RED output.
   it("updateSurcharge clears rate when a surcharge flips PERCENT to FLAT, and clears amount on the mirror flip", async () => {
     const { id: percentId } = await asSystem(() => createSurcharge({
-      name: "EnergySur", kind: "PERCENT", rate: "0.040000", position: 1 }));
+      name: "EnergyFee", kind: "PERCENT", rate: "0.040000", position: 1 }));
     await asSystem(() => updateSurcharge(percentId, {
-      name: "EnergySur", kind: "FLAT", amount: "5.00", position: 1 }));
+      name: "EnergyFee", kind: "FLAT", amount: "5.00", position: 1 }));
     const flipped = await prisma.surcharge.findUniqueOrThrow({ where: { id: percentId } });
     expect(flipped.kind).toBe("FLAT");
     expect(flipped.rate).toBeNull();
@@ -168,11 +184,11 @@ describe("surcharges", () => {
   it("refuses to delete a step code a surcharge scopes on, naming the surcharge", async () => {
     const code = await prisma.processStepCode.create({ data: { code: "WASH", name: "Hot wash" } });
     const { id } = await asSystem(() => createSurcharge({
-      name: "EnergySur", kind: "FLAT", amount: "1.00", scope: "EXCLUDE", position: 1 }));
+      name: "EnergyFee", kind: "FLAT", amount: "1.00", scope: "EXCLUDE", position: 1 }));
     await asSystem(() => setSurchargeStepCodes(id, [code.id]));
     await expect(asSystem(() => deleteStepCode(code.id))).rejects.toThrow(/still in use by 1 record/);
     const blockers = await findBlockers("processStepCode", code.id);
-    expect(blockers.some((b) => b.name.includes("EnergySur"))).toBe(true);
+    expect(blockers.some((b) => b.name.includes("EnergyFee"))).toBe(true);
     // M1: same regression the sibling test above guards against — a regressed blockerId here
     // would silently produce a 404 link (detailPath ignores its argument).
     expect(blockers[0].id).toBe(id);
@@ -183,11 +199,11 @@ describe("surcharges", () => {
     it("updates scalar fields and clears glAccountId by omission", async () => {
       const gl = await prisma.glAccount.create({ data: { name: "4200", description: "Energy" } });
       const { id } = await asSystem(() => createSurcharge({
-        name: "EnergySur", kind: "PERCENT", rate: "0.040000", glAccountId: gl.id, scope: "ALL", position: 1 }));
+        name: "EnergyFee", kind: "PERCENT", rate: "0.040000", glAccountId: gl.id, scope: "ALL", position: 1 }));
       await asSystem(() => updateSurcharge(id, {
-        name: "EnergySur2", kind: "PERCENT", rate: "0.050000", scope: "INCLUDE", position: 3, active: false }));
+        name: "EnergyFee2", kind: "PERCENT", rate: "0.050000", scope: "INCLUDE", position: 3, active: false }));
       const row = await prisma.surcharge.findUniqueOrThrow({ where: { id } });
-      expect(row.name).toBe("EnergySur2");
+      expect(row.name).toBe("EnergyFee2");
       expect(row.rate?.toNumber()).toBe(0.05);
       expect(row.scope).toBe("INCLUDE");
       expect(row.position).toBe(3);
@@ -204,10 +220,10 @@ describe("surcharges", () => {
     // omitting all three, and assert each one actually reset.
     it("resets minimumAmount, scope, and active to their empty defaults when the update omits them", async () => {
       const { id } = await asSystem(() => createSurcharge({
-        name: "EnergySur", kind: "FLAT", amount: "5.00", minimumAmount: "50.00",
+        name: "EnergyFee", kind: "FLAT", amount: "5.00", minimumAmount: "50.00",
         scope: "EXCLUDE", active: false, position: 1 }));
 
-      await asSystem(() => updateSurcharge(id, { name: "EnergySur", kind: "FLAT", amount: "5.00", position: 1 }));
+      await asSystem(() => updateSurcharge(id, { name: "EnergyFee", kind: "FLAT", amount: "5.00", position: 1 }));
 
       const row = await prisma.surcharge.findUniqueOrThrow({ where: { id } });
       expect(row.minimumAmount).toBeNull();
@@ -367,7 +383,7 @@ describe("surcharges", () => {
     it("lists every active surcharge, folding in the customer's own override where one exists", async () => {
       const customer = await prisma.customer.create({ data: { code: "ACME", name: "Acme" } });
       const { id: overridden } = await asSystem(() => createSurcharge({
-        name: "EnergySur", kind: "PERCENT", rate: "0.040000", position: 1 }));
+        name: "EnergyFee", kind: "PERCENT", rate: "0.040000", position: 1 }));
       const { id: plain } = await asSystem(() => createSurcharge({
         name: "FuelSur", kind: "FLAT", amount: "5.00", position: 2 }));
       // Inactive surcharges are excluded — same as listSurcharges' own default.
@@ -381,7 +397,7 @@ describe("surcharges", () => {
 
       const overriddenRow = rows.find((r) => r.surchargeId === overridden)!;
       expect(overriddenRow).toMatchObject({
-        surchargeName: "EnergySur", kind: "PERCENT", optOut: false, rate: 0.01, amount: null, hasOverride: true,
+        surchargeName: "EnergyFee", kind: "PERCENT", optOut: false, rate: 0.01, amount: null, hasOverride: true,
       });
       const plainRow = rows.find((r) => r.surchargeId === plain)!;
       expect(plainRow).toMatchObject({
@@ -438,7 +454,7 @@ describe("GET/POST /api/admin/surcharges", () => {
   it("GET/POST succeed with admin.view/admin.create, and the created row is listed", async () => {
     const creator = await signInWith(["admin.view", "admin.create"], "surcharges-creator");
     const postRes = await createRoute(bodyReq("http://t/api/admin/surcharges", "POST", creator,
-      { name: "EnergySur", kind: "PERCENT", rate: "0.040000", position: 1 }), noParams);
+      { name: "EnergyFee", kind: "PERCENT", rate: "0.040000", position: 1 }), noParams);
     expect(postRes.status).toBe(200);
     const { id } = await postRes.json();
     expect(typeof id).toBe("string");
@@ -447,7 +463,7 @@ describe("GET/POST /api/admin/surcharges", () => {
     expect(getRes.status).toBe(200);
     const rows = await getRes.json();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id, name: "EnergySur", kind: "PERCENT", rate: 0.04 });
+    expect(rows[0]).toMatchObject({ id, name: "EnergyFee", kind: "PERCENT", rate: 0.04 });
   });
 });
 
@@ -575,7 +591,7 @@ describe("GET /api/admin/surcharges/[id]/blockers(/export)", () => {
   it("model tells a billed invoice line apart from a customer override — both target a surcharge, only one is 'customerSurcharge'", async () => {
     const customer = await prisma.customer.create({ data: { code: "ACME2", name: "Acme Two" } });
     const order = await prisma.order.create({
-      data: { orderNumber: 72088, customerId: customer.id,
+      data: { orderNumber: 58188, customerId: customer.id,
               receivedDate: new Date("2026-08-01"), requestDate: new Date("2026-08-05") },
     });
     const { id: surchargeId } = await asSystem(() => createSurcharge({ name: "S2", kind: "FLAT", amount: "1.00", position: 1 }));

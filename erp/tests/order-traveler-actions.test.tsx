@@ -64,15 +64,15 @@ describe("traveler action scope", () => {
   });
   it("applies denied viewing permission to both all-load and row actions", () => {
     const html = renderToStaticMarkup(<TravelerProvider orderId="order-1" loads={loads}
-      voided={false} viewGate={{allowed:false,disabled:true,title:"Requires orders.view"}} autoPrint={false}>
+      voided={false} viewGate={{allowed:false,disabled:true,title:"Requires the Orders view permission."}} autoPrint={false}>
       <TravelerPrintButton /><TravelerPrintButton loadNumber={1} />
     </TravelerProvider>);
     expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html).toContain("Requires orders.view");
+    expect(html).toContain("Requires the Orders view permission.");
   });
   it.each([
     { voided: true, viewGate: allowed, reason: "Order is voided — stored prints stay available" },
-    { voided: false, viewGate: { allowed: false, disabled: true, title: "Requires orders.view" }, reason: "Requires orders.view" },
+    { voided: false, viewGate: { allowed: false, disabled: true, title: "Requires the Orders view permission." }, reason: "Requires the Orders view permission." },
   ])("prioritizes the order gate over an unsaved row: $reason", ({ voided, viewGate, reason }) => {
     const html = renderToStaticMarkup(<TravelerProvider orderId="order-1" loads={loads}
       voided={voided} viewGate={viewGate} autoPrint={false}>
@@ -104,12 +104,12 @@ describe("traveler action scope", () => {
 
   it("keeps manual print controls disabled while permission readiness is unresolved", () => {
     const html = renderToStaticMarkup(<TravelerProvider orderId="order-1" loads={loads}
-      voided={false} viewGate={{ allowed: false, disabled: true, title: "Requires orders.view" }}
+      voided={false} viewGate={{ allowed: false, disabled: true, title: "Requires the Orders view permission." }}
       permissionsReady={false} autoPrint printIntentKey="pending-intent">
       <TravelerPrintButton /><TravelerPrintButton loadNumber={1} />
     </TravelerProvider>);
     expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html).toContain("Requires orders.view");
+    expect(html).toContain("Requires the Orders view permission.");
   });
 
   it("disables both header and per-load printing before the browser draft store is bound", () => {

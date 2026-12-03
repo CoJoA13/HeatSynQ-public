@@ -110,6 +110,18 @@ export function removeOrderGate(editGate: Gate, refusal: string | null, gridsUns
   return editGate;
 }
 
+/**
+ * The title of every print control on the saved shipment while the page holds unsaved work: an
+ * unsaved Lines, Containers or Serials grid, or a header box marked Not saved (ruling 17, PR 7a;
+ * the owner's answer 10 of 2026-11-27, and the wording approved 2026-11-28, WORDING.md "Five more
+ * rulings", 5). A print archives what the server holds and sends no text from the screen, so the
+ * shipping ticket, the certifications box beside it, the bill of lading and each order panel's own
+ * ticket all wait. Stated once, here: the page builds one gate from it (`printGate`,
+ * ShipmentDetail.tsx) and every one of those controls reads that gate.
+ */
+export const SHIPMENT_PRINT_UNSAVED_TITLE =
+  "Save the changes first, or restore a value marked Not saved — a print archives what the server holds";
+
 // ---- #472, Task 4: true titles in the grids, the blank override reason, the Add order select ----
 
 /** A grid's own title over a retained draft: the page would let this viewer edit, and the grid's

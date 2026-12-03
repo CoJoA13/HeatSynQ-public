@@ -1,17 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/fetcher";
 import { PasteGrid } from "@/components/PasteGrid";
 import { invalidateSetupBanner } from "@/components/SetupBanner";
 import { PageHeader } from "@/components/PageHeader";
 import { ListTabs } from "@/components/ListTabs";
 import { ActionMenu } from "@/components/ActionMenu";
-import { PART_PASTE_COLUMNS } from "@/lib/part-constants";
 import { PART_PRESETS, PART_VIEWS_LABEL, applyPreset, presetFor, type PartPresetKey } from "@/lib/part-list";
 import { yesNo } from "@/lib/format";
-import { decimalRefusal } from "@/lib/decimal-entry";
-import { EACH_WEIGHT } from "@/lib/part-boxes";
+import { addPartRefusal, PART_PASTE_LABELS } from "@/lib/part-boxes";
 import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
 import { useLatest } from "@/lib/use-latest";
@@ -21,6 +20,10 @@ import { BUTTON_NEUTRAL, BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUS
 import { oneShotHold } from "@/lib/single-flight";
 import { Combobox } from "@/components/Combobox";
 import { customerOptions } from "@/lib/menu-options";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { FilteredStateRow } from "@/components/PageStatus";
+import { filteredListState } from "@/lib/list-filters";
+import { partsEmptyWords } from "@/lib/filtered-list-words";
 
 // Local row type mirrors only the columns this list renders — id, partNumber, name,
 // customerCode, customerName, materialName, eachWeight, active. Not imported from
@@ -53,11 +56,15 @@ export default function PartsPage() {
   // as a duplicate part number after the first landed).
   const [adding, setAdding] = useState(false);
   const [addHold] = useState(() => oneShotHold(setAdding));
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   // P6: the list read and the customer picker each own a line. `error` is the Add row's: its
   // success cleared a list-read failure while the table still showed the older rows, and a list
   // read that landed never cleared the failure it had written.
   const [listError, setListError] = useState<string | null>(null);
+  // The query the shown rows were read for (ruling 7, `filteredListState`).
+  const [landedFor, setLandedFor] = useState<string | null>(null);
   const [customersError, setCustomersError] = useState<string | null>(null);
   const { permissions: perms, error: permsError } = usePermissions();
 
@@ -86,6 +93,7 @@ export default function PartsPage() {
     if (!latest.isCurrent(t)) return;
     setRows(data);
     setListError(null);
+    setLandedFor(query);
   }, [query, latest]);
   useEffect(() => { void load(); }, [load]);
 
@@ -121,23 +129,30 @@ export default function PartsPage() {
   }
 
   async function add() {
-    // Each weight is read by its own rule (`part-boxes.ts`) before a request: a refused figure is
-    // named, nothing is posted and the draft keeps what was typed.
-    const refused = decimalRefusal(EACH_WEIGHT.label, draft.eachWeight, EACH_WEIGHT.box, { required: true });
+    // The row is read before a request (`part-boxes.ts`; the customer and Part number since ruling
+    // 17, Each weight by its own decimal rule): the first refused box in the row's order is named
+    // in the Add row's line, which holds one sentence, nothing is posted and the draft keeps what
+    // was typed.
+    const refused = addPartRefusal(draft);
     if (refused) { setError(refused); return; }
     await addHold.run(async () => {
       try {
         // eachWeight is sent as the string the user typed — the service's decimalField zod
         // schema accepts a decimal string directly, no client-side parseFloat needed.
-        await api("/api/parts", { method: "POST", body: JSON.stringify(draft) });
-        // #110: the first part completes a banner readiness step (#124/!131 ordering: before load()).
+        const created = await api<{ id: string }>("/api/parts", { method: "POST", body: JSON.stringify(draft) });
+        // #110: the first part completes a banner readiness step (#124/!131 ordering: before the push).
         invalidateSetupBanner();
-        setDraft({ customerId: "", partNumber: "", eachWeight: "" });
-        setError(null);
-        await loadRef.current();
+        // Ruling 10 of the 2026-11-26 screen review: the new part opens, as New quote and New batch
+        // do. The page is leaving, so the list is not read again, and Add stays closed until it has
+        // gone (the hold clears when this run returns, before the route changes).
+        setLeaving(true);
+        router.push(`/parts/${created.id}`);
       } catch (e) { setError((e as Error).message); }
     });
   }
+
+  // The Add row's button and its Enter share one closed state (ruling 3, `add-row-enter.ts`).
+  const addClosed = canCreate.disabled || adding || leaving;
 
   return (
     <div className="min-w-0 p-3 sm:p-6">
@@ -195,24 +210,26 @@ export default function PartsPage() {
                 <td className={TABLE_CELL}>{yesNo(p.active)}</td>
               </tr>
             ))}
+            <FilteredStateRow state={filteredListState({ landedFor, key: query, failed: listError !== null, count: rows.length })}
+                              words={partsEmptyWords({ showInactive, search: debouncedSearch })} colSpan={6} />
             <tr className="border-t bg-surface-50">
               <td className="p-2">
                 <Combobox ref={customerRef} value={draft.customerId} options={customerOptions(customers, { blank: "Customer…" })}
                           onSelect={(v) => setDraft({ ...draft, customerId: v })}
                           disabled={!customersGate.allowed} title={customersGate.allowed ? undefined : customersGate.title}
-                          ariaLabel="Customer" className="w-full" />
+                          ariaLabel="Customer" className="w-full" onEnter={(e) => addRowEnter(e, addClosed, add)} />
               </td>
               <td className="p-2">
                 <input ref={partNumberRef} value={draft.partNumber} onChange={(e) => setDraft({ ...draft, partNumber: e.target.value })}
-                       placeholder="Part number" className={`${INPUT_COMPACT} w-full`} />
+                       placeholder="Part number" onKeyDown={(e) => addRowEnter(e, addClosed, add)} className={`${INPUT_COMPACT} w-full`} />
               </td>
               <td className="p-2" colSpan={2} />
               <td className="p-2">
                 <input value={draft.eachWeight} onChange={(e) => setDraft({ ...draft, eachWeight: e.target.value })}
-                       placeholder={EACH_WEIGHT_LB} inputMode="decimal" className={`${INPUT_COMPACT} w-full`} />
+                       placeholder={EACH_WEIGHT_LB} inputMode="decimal" onKeyDown={(e) => addRowEnter(e, addClosed, add)} className={`${INPUT_COMPACT} w-full`} />
               </td>
               <td className="p-2 text-right">
-                <button onClick={add} disabled={canCreate.disabled || adding} title={canCreate.title}
+                <button onClick={add} disabled={addClosed} title={canCreate.title}
                         className={BUTTON_PRIMARY_COMPACT}>
                   Add
                 </button>
@@ -225,7 +242,7 @@ export default function PartsPage() {
       {pasting && (
         // #110: PasteGrid fires onDone only after a successful POST.
         <div className="mt-6">
-          <PasteGrid endpoint="/api/parts/paste" columns={[...PART_PASTE_COLUMNS]}
+          <PasteGrid endpoint="/api/parts/paste" columns={[...PART_PASTE_LABELS]}
                      onDone={() => { invalidateSetupBanner(); void loadRef.current(); }} />
         </div>
       )}

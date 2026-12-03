@@ -113,10 +113,10 @@ function holdPage(name: string, pdf: Buffer, expected: Expected): void {
 // 3.2 lb, in 3 Steel Baskets of 252 pieces at 42.5 lb each. Net 1,600, tare 127.5, gross 1,727.5.
 // Order 1032 ships 450 lb with no containers.
 
-const PARTS = [{ number: "DEMO 2001", name: "U Bolt Plate" }, { number: "DEMO 2002", name: "Spring Seat" }];
-const COMPANY = { name: "Example Heat Treating", address: "100 Example Way  Anniston  AL  36207", phone: "256 555 0100" };
-const CUSTOMER = { name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" };
-const DOCK = { name: "Example Coating", street: "88 Dock Rd.", city: "Oxford", state: "AL", zip: "36203" };
+const PARTS = [{ number: "DEMO 2001", name: "Pivot Arm Plate" }, { number: "DEMO 2002", name: "Spring Seat" }];
+const COMPANY = { name: "Example Heat Treating", address: "100 Example Way  Exampleton  ZZ  00112", phone: "202 555 0100" };
+const CUSTOMER = { name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" };
+const DOCK = { name: "Example Finishing", street: "88 Dock Rd.", city: "Exampleton", state: "ZZ", zip: "00142" };
 const BASKET_ROW = ORDER_1031.containers[0];
 const LOAD_1 = pngDataUri(await barcodePng("1031-1"));
 const LOAD_2 = pngDataUri(await barcodePng("1031-2"));
@@ -132,13 +132,13 @@ const storedPastTheBudget = (docType: TemplateDocTypeString, name: string): Temp
 
 function traveler(over: Partial<TravelerData> = {}): TravelerData {
   return {
-    orderNumber: ORDER_1031.number, poNumber: "", customerName: CUSTOMER.name, receivedFrom: ["300 Example Way", "Anniston, AL 36201"],
+    orderNumber: ORDER_1031.number, poNumber: "", customerName: CUSTOMER.name, receivedFrom: ["300 Example Way", "Exampleton, ZZ 00122"],
     customerPhone: "", company: COMPANY,
     lines: ORDER_1031.lines.map((l, i) => ({
       qty: l.qty, partNumber: PARTS[i].number, partName: PARTS[i].name, description: "", eachWeight: l.eachWeight, lineWeight: l.weight,
     })),
     orderQty: 300, containers: ORDER_1031.containers.map((c) => ({ ...c })),
-    materialName: "Ductile Iron", processName: "Austemper", processId: PARTS[0].number, inspections: [], revisionNumber: 1,
+    materialName: "4140 Steel", processName: "Austemper", processId: PARTS[0].number, inspections: [], revisionNumber: 1,
     steps: [{ position: 1, codeName: "Austemper", instruction: "Heat to the specified temperature.", values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }] }],
     sheets: [{ loadNumber: 1, loadQty: 300, loadWeight: 1600, barcodeDataUri: LOAD_1 }],
     ...over,
@@ -151,31 +151,31 @@ const reading = (label: string, value: string, unit = "°F") => ({ label, value,
 
 /** The owner's marked-up form in size: 7 steps, 2 lines, 2 container rows, 2 inspections. The
  *  figures of `formSized()` in tests/process-traveler-layout.test.ts, which a test file cannot
- *  import: 8 drop pans at 367 lb and 12 bins at 319 lb under 60,750 lb of parts. */
+ *  import: 8 drop pans at 351 lb and 12 bins at 307 lb under 53,750 lb of parts. */
 const formSized = (): TravelerData => traveler({
   lines: [
-    { qty: 2500, partNumber: "DEMO 100", partName: "Ring gear", description: "Machined", eachWeight: 13.5, lineWeight: 33750 },
-    { qty: 2000, partNumber: "DEMO 101", partName: "Ring gear, rear", description: "Machined", eachWeight: 13.5, lineWeight: 27000 },
+    { qty: 2600, partNumber: "DEMO 100", partName: "Ring gear", description: "Forged", eachWeight: 12.5, lineWeight: 32500 },
+    { qty: 1700, partNumber: "DEMO 101", partName: "Ring gear, rear", description: "Forged", eachWeight: 12.5, lineWeight: 21250 },
   ],
-  orderQty: 4500,
-  containers: [{ typeName: "Drop pan", count: 8, pieces: null, tareEach: 367 }, { typeName: "Bin", count: 12, pieces: null, tareEach: 319 }],
+  orderQty: 4300,
+  containers: [{ typeName: "Drop pan", count: 8, pieces: null, tareEach: 351 }, { typeName: "Bin", count: 12, pieces: null, tareEach: 307 }],
   inspections: [
-    { code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "" },
+    { code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "" },
     { code: "Mag particle", scale: null, min: null, max: null, sampleQty: "100%", location: "" },
   ],
   steps: [
-    step(1, "Receiving inspection", "Receiving inspection completed when the shop order is issued."),
-    step(2, "Racking", "Load parts lying flat\nX rows of X pieces\nXX layers per basket, XXX pieces per load\n\nJig tag: ________   Quantity: ________"),
-    step(3, "Pre-heat", "Pre-heat for 1 hour minimum.", [reading("Temperature", "1100")]),
-    step(4, "Austemper", "Water flow: 35 mL / 10 s\n\nTime in: ________   Quench in: ________   Quench out: ________", [
+    step(1, "Receiving inspection", "Count the parts against the packing list on arrival."),
+    step(2, "Racking", "Stand parts on end in the fixture\nX columns of X parts\nXX tiers per rack, XXX parts per charge\n\nRack no.: ________   Count: ________"),
+    step(3, "Pre-heat", "Preheat for 30 minutes.", [reading("Temperature", "1000")]),
+    step(4, "Austemper", "Agitator speed: 40 rpm\n\nTime in: ________   Bath in: ________   Bath out: ________", [
       reading("Furnace temp", "1650"), reading("Furnace time", "120", "min"), reading("Carbon potential", "0.85", "%"),
       reading("Quench temp", "690"), reading("Quench time", "120", "min"),
     ]),
-    step(5, "Hot wash", "Wash parts to remove residual salt."),
-    step(6, "Final inspection", "Inspect parts per customer requirements."),
-    step(7, "Pack", "Return parts to the containers they were received in."),
+    step(5, "Hot wash", "Rinse parts in clean water until clear."),
+    step(6, "Final inspection", "Check hardness and finish per the drawing."),
+    step(7, "Pack", "Ship parts in the containers they came in."),
   ],
-  sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: LOAD_1 }],
+  sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: LOAD_1 }],
 });
 
 const travelerPdf = (data: TravelerData, config?: TemplateConfig): Promise<Buffer> =>
@@ -188,7 +188,7 @@ const NO_GROSS = ["Net 1,600 lb", "Tare", "Gross"];
 const QUANTITY_HEADS = ["Order Quantity", "Load Quantity", "Container", "Containers", "Tare"];
 /** Order 1031's part lines and its quantities row, whole, down to the block beneath them. */
 const sheet = (row: string[], heading = { net: "Net weight", totals: "Order totals" }): string[] => [
-  "Each weight", heading.net, "200", "DEMO 2001 / U Bolt Plate", "6.4 lb", "1,280 lb", "100", "DEMO 2002 / Spring Seat", "3.2 lb", "320 lb",
+  "Each weight", heading.net, "200", "DEMO 2001 / Pivot Arm Plate", "6.4 lb", "1,280 lb", "100", "DEMO 2002 / Spring Seat", "3.2 lb", "320 lb",
   ...QUANTITY_HEADS, heading.totals, ...row, "Process:",
 ];
 
@@ -205,9 +205,9 @@ const TWICE = [...ticketBaskets(42.5), ...ticketBaskets(42.5)];
 function ticket(over: Partial<TicketData> = {}): TicketData {
   return {
     company: { name: COMPANY.name, address: "1201 Front St", phone: COMPANY.phone, liabilityText: "FIRST LIABILITY PARAGRAPH.\n\nSECOND LIABILITY PARAGRAPH." },
-    soldTo: { code: "9054", attn: "", ...CUSTOMER }, shipTo: { code: "", attn: "", ...DOCK },
+    soldTo: { code: "5132", attn: "", ...CUSTOMER }, shipTo: { code: "", attn: "", ...DOCK },
     orderLabel: "1031-1", orderNumber: ORDER_1031.number, shipDate: "2026-10-11",
-    poNumber: "PO 24115", packingListNo: 2001, customerJobNo: "JOB 9", route: "South", carrierName: "Customer",
+    poNumber: "PO 60418", packingListNo: 2001, customerJobNo: "JOB 9", route: "South", carrierName: "Customer",
     lines: ticketLines(ORDER_1031.lines), containers: ticketBaskets(BASKET_ROW.tareEach), serials: [], shippedComplete: true, totalQty: 300,
     ...over,
   };
@@ -233,7 +233,7 @@ const ticketPdf = (tickets: TicketData[], docType: TicketDocType = "SHIPPER", co
 
 const HEADS = ["Container Type", "Containers", "Tare", "Cust Cont Id"];
 const TICKET_BASKETS = ["Steel Basket", "3", "127.5 lb", "42.5 lb each", "CC 1"];
-const LINES_1031 = ["200", "DEMO 2001", "U Bolt Plate", "1,280 lb", "100", "DEMO 2002", "Spring Seat", "320 lb"];
+const LINES_1031 = ["200", "DEMO 2001", "Pivot Arm Plate", "1,280 lb", "100", "DEMO 2002", "Spring Seat", "320 lb"];
 const NET_ROW = ["Net weight:", "1,600.00 lb"];
 const GROSS_ROWS = [...NET_ROW, "Tare:", "127.50 lb", "Gross weight:", "1,727.50 lb"];
 /** A ticket's part lines under their weight heading and its container table, down to the liability text. */
@@ -263,33 +263,33 @@ const weights = (order: { lines: { weight: number }[]; containers: { count: numb
 });
 const bolPdf = (orders: BolOrderWeights[], over: Partial<BolData> = {}): Promise<Buffer> => renderPdf(buildBolDefinition({
   company: { name: COMPANY.name, address: COMPANY.address }, bolNumber: 3001, proNumber: "", scacCode: "", carrierName: "Customer",
-  shipDate: "2026-10-11", consignee: DOCK, orderNumbers: [ORDER_1031.number], poNumbers: ["PO 24115"], packageCount: 3,
-  freightDescription: "Manufactured Castings", orders, freightClass: "70", freightTerms: "PREPAID", ...over,
+  shipDate: "2026-10-11", consignee: DOCK, orderNumbers: [ORDER_1031.number], poNumbers: ["PO 60418"], packageCount: 3,
+  freightDescription: "Machined Steel Parts", orders, freightClass: "65", freightTerms: "PREPAID", ...over,
 }));
 /** The weight cell between its neighbours: the figure, and under it the word that says which. */
-const freight = (figure: string, which: string): Expected => one(["Manufactured Castings", figure, which, "70"]);
+const freight = (figure: string, which: string): Expected => one(["Machined Steel Parts", figure, which, "65"]);
 
 // ---- The certification, the invoice, the credit memo and the quote ---------------------------------
 
 const CERT: CertPdfData = {
   company: COMPANY, orderLabel: "1031-1", printDate: "2026-10-11", entryDate: "2026-10-01", to: { attn: "", ...CUSTOMER },
-  poNumber: "PO 24115", packingListNo: 2001, material: "Ductile Iron",
+  poNumber: "PO 60418", packingListNo: 2001, material: "4140 Steel",
   parts: ORDER_1031.lines.map((l, i) => ({ qty: l.qty, partNumber: PARTS[i].number, partName: PARTS[i].name, partDescription: "", pounds: l.weight })),
-  statement: "We certify that the listed parts were heat treated as follows:",
+  statement: "We certify that the parts listed were processed as follows:",
   requirements: [{
     lineIdentity: "line 1", linePosition: 1, partNumber: PARTS[0].number, partName: PARTS[0].name,
-    specification: "Hardness per drawing", scale: "HRC", readings: [28, 30, 29],
+    specification: "Hardness per drawing", scale: "HRC", readings: [30.4, 31.2, 29.6],
   }],
   serialBlocks: [], freeform: "", signer: { name: "Alex Example", title: "", company: COMPANY.name, signatureDataUri: null },
 };
 
-const ADDRESS = "100 Example Way\nAnniston AL 36207";
-const BILL_TO = [CUSTOMER.name, CUSTOMER.street, "Anniston  AL  36201"];
+const ADDRESS = "100 Example Way\nExampleton ZZ 00112";
+const BILL_TO = [CUSTOMER.name, CUSTOMER.street, "Exampleton  ZZ  00122"];
 /** Order 1031's two parts and a light one: 1,000 washers at 0.0049 lb each, 4.9 lb in all. `sign` is -1 for the credit memo. */
 const invoice = (title: string, documentNumber: string, sign: 1 | -1): InvoicePdfData => ({
   company: { name: COMPANY.name, address: ADDRESS, phone: COMPANY.phone }, remitTo: { name: COMPANY.name, lines: ADDRESS.split("\n") },
   billTo: BILL_TO, shipTo: BILL_TO, title, documentNumber, invoiceDate: "2026-10-11", termsName: "Net 30",
-  orderNumber: ORDER_1031.number, poNumber: "PO 24115", materialName: "Ductile Iron", processNames: "Austemper",
+  orderNumber: ORDER_1031.number, poNumber: "PO 60418", materialName: "4140 Steel", processNames: "Austemper",
   parts: [
     ...ORDER_1031.lines.map((l, i) => ({
       qty: l.qty, partNumber: PARTS[i].number, partName: PARTS[i].name, partDescription: "", eachWeight: l.eachWeight, totalWeight: l.weight,
@@ -303,21 +303,21 @@ const invoice = (title: string, documentNumber: string, sign: 1 | -1): InvoicePd
  *  one line on paper (#590), but four columns, which the page draws left to right. That they share
  *  one line is held in tests/invoice-pdf.test.ts, by y, not here. */
 const INVOICE_HEADS = [
-  "Each weight", "Net weight / Price", "Our Order #: 1031", "Your PO #: PO 24115", "Material: Ductile Iron", "Process: Austemper",
+  "Each weight", "Net weight / Price", "Our Order #: 1031", "Your PO #: PO 60418", "Material: 4140 Steel", "Process: Austemper",
 ];
 const INVOICE_PARTS = [
-  "PARTS", "200", "DEMO 2001", "U Bolt Plate", "6.40 lb", "1,280.00 lb", "100", "DEMO 2002", "Spring Seat", "3.20 lb", "320.00 lb",
+  "PARTS", "200", "DEMO 2001", "Pivot Arm Plate", "6.40 lb", "1,280.00 lb", "100", "DEMO 2002", "Spring Seat", "3.20 lb", "320.00 lb",
   "1,000", "DEMO 2003", "Precision washer", "0.00 lb", "4.90 lb", "PRICE",
 ];
 
 const quoteLine = (i: number, price: QuotePdfData["lines"][number]["prices"][number]): QuotePdfData["lines"][number] => ({
   quotedQty: ORDER_1031.lines[i].qty, quotedUnlimited: false, partNumber: PARTS[i].number, partName: PARTS[i].name, partDescription: "",
-  eachWeight: ORDER_1031.lines[i].eachWeight, totalLbs: ORDER_1031.lines[i].weight, material: "Ductile Iron", surcharges: [], prices: [price],
+  eachWeight: ORDER_1031.lines[i].eachWeight, totalLbs: ORDER_1031.lines[i].weight, material: "4140 Steel", surcharges: [], prices: [price],
 });
 const QUOTE: QuotePdfData = {
   company: { name: COMPANY.name, address: ADDRESS, phone: COMPANY.phone }, quoteNumber: 4001, effectiveDate: "2026-10-11",
-  expiryDate: "2026-11-10", termsName: "Net 30", rfqNumber: "RFQ 12", attn: "Casey Example", customerPhone: "256 555 0102",
-  billTo: [CUSTOMER.name, CUSTOMER.street, "Anniston, AL 36201"], introText: "We are pleased to provide you with the following quotation:",
+  expiryDate: "2026-11-10", termsName: "Net 30", rfqNumber: "RFQ 12", attn: "Jordan Example", customerPhone: "202 555 0102",
+  billTo: [CUSTOMER.name, CUSTOMER.street, "Exampleton, ZZ 00122"], introText: "We are pleased to provide you with the following quotation:",
   lines: [
     quoteLine(0, {
       stepName: "Austemper", notes: "", setupCharge: null, unitPrice: 0.36, minimumCharge: 100,
@@ -350,13 +350,13 @@ const PAGES: Page[] = [
     { typeName: "Steel Basket", count: 2, pieces: null, tareEach: null }, { typeName: "Wire Bin", count: 1, pieces: null, tareEach: null },
   )), one(sheet([...LOAD, "Steel Basket", "2", ...NO_GROSS, "Wire Bin", "1"]))),
   page("traveler__form-sized", () => travelerPdf(formSized()), one([
-    "Drop pan", "8", "2,936 lb", "367 lb each", "Net 60,750 lb", "Tare 6,764 lb", "Gross 67,514 lb", "Bin", "12", "3,828 lb", "319 lb each", "Process:",
+    "Drop pan", "8", "2,808 lb", "351 lb each", "Net 53,750 lb", "Tare 6,492 lb", "Gross 60,242 lb", "Bin", "12", "3,684 lb", "307 lb each", "Process:",
   ])),
   page("traveler__sample-preview", () => travelerPdf(traveler({
     sample: true, orderNumber: 0, orderQty: null, containers: [],
     lines: [{ qty: null, partNumber: PARTS[0].number, partName: PARTS[0].name, description: "", eachWeight: 6.4, lineWeight: null }],
     sheets: [{ loadNumber: null, loadQty: null, loadWeight: null, barcodeDataUri: "" }],
-  })), one(["Each weight", "Net weight", "DEMO 2001 / U Bolt Plate", "6.4 lb", ...QUANTITY_HEADS, "Order totals", "Net", "Tare", "Gross", "Process:"])),
+  })), one(["Each weight", "Net weight", "DEMO 2001 / Pivot Arm Plate", "6.4 lb", ...QUANTITY_HEADS, "Order totals", "Net", "Tare", "Gross", "Process:"])),
   page("traveler__typed-labels", () => travelerPdf(traveler(), stored("TRAVELER", "typed-labels")),
     one(sheet([...LOAD, ...BASKETS, ...TOTALS], { net: "Line Wt", totals: "Gross Wt" }))),
   page("traveler__gross-width-50", () => travelerPdf(traveler(), stored("TRAVELER", "gross-width-50")), {
@@ -375,7 +375,7 @@ const PAGES: Page[] = [
   page("ticket__reversal", () => ticketPdf([ticket({
     lines: ticketLines(ORDER_1031.lines.map((l) => ({ qty: -l.qty, weight: -l.weight }))), containers: [], shippedComplete: false, totalQty: -300,
   })]), one(
-    upper([], ["-200", "DEMO 2001", "U Bolt Plate", "-1,280 lb", "-100", "DEMO 2002", "Spring Seat", "-320 lb"]),
+    upper([], ["-200", "DEMO 2001", "Pivot Arm Plate", "-1,280 lb", "-100", "DEMO 2002", "Spring Seat", "-320 lb"]),
     lower("-300", ["Net weight:", "-1,600.00 lb"], "-1,600.00 lb", false),
   )),
   page("ticket__order-with-no-line", () => ticketPdf([ticket({ lines: [], shippedComplete: false, totalQty: 0 })]), one(
@@ -386,7 +386,7 @@ const PAGES: Page[] = [
   page("ticket__second-partial-shipment", () => ticketPdf([ticket({
     orderLabel: "1031-2", lines: ticketLines([{ qty: 125, weight: 800 }]), shippedComplete: false, totalQty: 125,
   })]), one(
-    upper(TICKET_BASKETS, ["125", "DEMO 2001", "U Bolt Plate", "800 lb"]),
+    upper(TICKET_BASKETS, ["125", "DEMO 2001", "Pivot Arm Plate", "800 lb"]),
     lower("125", ["Net weight:", "800.00 lb", "Tare:", "127.50 lb", "Gross weight:", "927.50 lb"], "800.00 lb", false),
   )),
   // Answer 1's second case (issue #493): the order's containers are on the shipment twice.
@@ -453,16 +453,16 @@ const PAGES: Page[] = [
     { ...freight("99,999,999.99 lb", "Gross weight"), baselines: { "99,999,999.99 lb": 2 } }),
 
   page("certification__net-weight", () => renderPdf(buildCertDefinition(CERT)), one([
-    "Net weight", "200", "DEMO 2001", "U Bolt Plate", "1,280 lb", "100", "DEMO 2002", "Spring Seat", "320 lb", CERT.statement,
+    "Net weight", "200", "DEMO 2001", "Pivot Arm Plate", "1,280 lb", "100", "DEMO 2002", "Spring Seat", "320 lb", CERT.statement,
   ])),
-  page("invoice__with-a-light-part", () => renderPdf(buildInvoiceDefinition(invoice("Invoice", "7 - 1031", 1))),
+  page("invoice__with-a-light-part", () => renderPdf(buildInvoiceDefinition(invoice("Invoice", "3 - 1031", 1))),
     one(["Invoice", "Example Heat Treating"], [...INVOICE_HEADS, ...INVOICE_PARTS])),
   page("credit-memo__with-a-light-part", () => renderPdf(buildInvoiceDefinition(invoice("Credit", "1000", -1))),
     one(["Credit", "Example Heat Treating"], [...INVOICE_HEADS, ...INVOICE_PARTS])),
   page("quote__per-lb-and-per-piece-breaks", () => renderPdf(buildQuoteDefinition(QUOTE)), one(
-    ["Each weight", "Net weight / Price", "200", "DEMO 2001", "U Bolt Plate", "6.40 lb", "1,280.00 lb", "Material: Ductile Iron"],
+    ["Each weight", "Net weight / Price", "200", "DEMO 2001", "Pivot Arm Plate", "6.40 lb", "1,280.00 lb", "Material: 4140 Steel"],
     ["1,000 lb or more:  $0.32"],
-    ["100", "DEMO 2002", "Spring Seat", "3.20 lb", "320.00 lb", "Material: Ductile Iron"],
+    ["100", "DEMO 2002", "Spring Seat", "3.20 lb", "320.00 lb", "Material: 4140 Steel"],
     ["100 or more:  $1.10"],
   )),
 ];

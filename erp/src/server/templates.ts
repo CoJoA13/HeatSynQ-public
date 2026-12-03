@@ -7,7 +7,10 @@ import { auditedCreate, auditedUpdate, auditedSoftDelete } from "./audit";
 import { currentActor } from "./context";
 import { findBlockers } from "./reference-blockers";
 import { TARGET_LABELS } from "../lib/reference-links";
-import { IMAGE_UPLOAD_MIME, LOGO_MAX_BYTES, logoSizeError } from "../lib/upload-limits";
+import {
+  IMAGE_UPLOAD_MIME, LOGO_MAX_BYTES, LOGO_TYPE_REFUSAL, imageContentRefusal, isImageUpload, logoSizeError,
+} from "../lib/upload-limits";
+import { TEMPLATE_NAME } from "../lib/template-boxes";
 import { matchesDeclaredImage } from "./image-sniff";
 import {
   validateConfig, normalizeStoredConfig, defaultConfigFor, TemplateConfigError,
@@ -56,7 +59,8 @@ export type TemplateVersionStatus = "DRAFT" | "PUBLISHED" | "DISCARDED";
 export { LOGO_MAX_BYTES };
 export const LOGO_MIME = IMAGE_UPLOAD_MIME;
 
-const NAME = z.string().trim().min(1, "A template name is required").max(200);
+// The limit is `TEMPLATE_NAME`'s (ruling 17): the templates list checks the same box before it sends.
+const NAME = z.string().trim().min(1, "A template name is required").max(TEMPLATE_NAME.max);
 
 /** Prisma's enum values are 1:1 with the contract registry's string union (Task 3's report) —
  *  this is the single sanctioned crossing between the two types. */
@@ -435,14 +439,10 @@ export async function deleteTemplate(id: string, rawReason: string): Promise<voi
 // ------------------------------------------------------------------------------------------------
 
 export async function uploadLogo(id: string, data: Buffer, mimeType: string): Promise<void> {
-  if (!(LOGO_MIME as readonly string[]).includes(mimeType)) {
-    throw new HttpError(400, `Logo images must be one of: ${LOGO_MIME.join(", ")}`);
-  }
+  if (!isImageUpload(mimeType)) throw new HttpError(400, LOGO_TYPE_REFUSAL);
   const sizeError = logoSizeError(data.byteLength, mimeType);
   if (sizeError) throw new HttpError(400, sizeError);
-  if (!matchesDeclaredImage(mimeType, data)) {
-    throw new HttpError(400, `The uploaded file is not a valid ${mimeType} image`);
-  }
+  if (!matchesDeclaredImage(mimeType, data)) throw new HttpError(400, imageContentRefusal(mimeType));
   await withDbErrors({ entity: "Template" }, () =>
     prisma.$transaction(async (tx) => {
       await claimTemplate(tx, id);

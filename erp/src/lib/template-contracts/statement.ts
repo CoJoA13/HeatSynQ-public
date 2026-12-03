@@ -193,7 +193,7 @@ export const STATEMENT_CONTRACT: TemplateContract = {
   textBlocks: [], // the statement carries no standing paragraph
   // `money()` is the invoice's own (SIGN_AFTER_SYMBOL, 2 decimals, grouped thousands) — a credit
   // or on-account payment row prints negative money, so the style knob is on this surface;
-  // `longDate` prints "July 29, 2026" ("MMMM D, YYYY", the full-month token — Task 13 maps it).
+  // `longDate` prints "July 23, 2026" ("MMMM D, YYYY", the full-month token — Task 13 maps it).
   formats: {
     negativeStyle: "SIGN_AFTER_SYMBOL", priceDecimals: 2, thousandsSeparator: true,
     dateFormat: "MMMM D, YYYY",

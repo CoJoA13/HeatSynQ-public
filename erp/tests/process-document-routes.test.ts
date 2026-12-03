@@ -69,4 +69,25 @@ describe("process document routes", () => {
       expect(await snapshot()).toEqual(before);
     }
   });
+  // Owner ruling 17 of the 2026-11-26 screen review, WORDING-TABLE.md rows T-1 and T-2: the page
+  // refuses an unnamed parameter before it sends, and a request that goes around the page is
+  // answered in the same sentences, as they are: no schema path in front, one line each.
+  it("answers an unnamed parameter in the owner's sentences, a 400, and saves nothing", async () => {
+    const customer = await prisma.customer.create({ data: { code: "C", name: "Customer" } });
+    const part = await prisma.part.create({ data: { customerId: customer.id, partNumber: "P", eachWeight: 1 } });
+    const code = await prisma.processStepCode.create({ data: { code: "HT", name: "Heat" } });
+    const cookie = await signInWith(["processes.view", "processes.edit"], "editor");
+    const params = { params: Promise.resolve({ id: part.id }) };
+    const { baselineToken } = await (await GET(new Request("http://t", { headers: { cookie } }), params)).json();
+    const parameter = (label: string) => ({ key: `new:${crypto.randomUUID()}`, label, type: "TEXT", unit: null, value: "" });
+    const step = (parameters: unknown[]) => ({ clientId: `new:${crypto.randomUUID()}`, stepId: null, codeId: code.id, codeSeen: { code: "HT", name: "Heat" }, instruction: "", parameters });
+    const put = (steps: unknown[]) => PUT(new Request("http://t", { method: "PUT", headers: { cookie }, body: JSON.stringify({ expectedBaselineToken: baselineToken, steps }) }), params);
+    const refused = await put([step([parameter("Soak"), parameter("")]), step([parameter("  ")])]);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "Step 1, parameter 2 needs a name.\nStep 2, parameter 1 needs a name." });
+    expect(await prisma.partProcessRevision.count({ where: { partId: part.id } })).toBe(0);
+    // The same steps, named, are saved: the refusal was the names and nothing else.
+    expect((await put([step([parameter("Soak"), parameter("Quench")]), step([parameter("Rinse")])])).status).toBe(200);
+    expect(await prisma.partProcessStep.count({ where: { revision: { partId: part.id } } })).toBe(2);
+  });
 });

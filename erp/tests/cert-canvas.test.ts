@@ -175,12 +175,12 @@ describe("the certification's field families (design 2026-11-10 §4.2)", () => {
     { key: "company_name", oracle: cfg, line: d.company.name },
     { key: "title", oracle: cfg, line: "Certification" },
     { key: "order_no", oracle: cfg, line: `Order No.: ${d.orderLabel}` },
-    { key: "print_date", oracle: cfg, line: "Date: 08/03/2026" },
-    { key: "entry_date", oracle: cfg, line: "Entry Date: 07/29/2026" },
+    { key: "print_date", oracle: cfg, line: "Date: 08/07/2026" },
+    { key: "entry_date", oracle: cfg, line: "Entry Date: 07/23/2026" },
     { key: "po_number", oracle: cfg, line: `Purchase Order No.: ${d.poNumber}` },
-    { key: "packing_list_no", oracle: cfg, line: "Packing List No.: 092826" },
+    { key: "packing_list_no", oracle: cfg, line: "Packing List No.: 061744" },
     { key: "material", oracle: cfg, line: `Material: ${d.material}` },
-    { key: "footer_address", oracle: () => hiding("footer", "footer_phone"), line: "100 Example Way Anniston AL 36207" },
+    { key: "footer_address", oracle: () => hiding("footer", "footer_phone"), line: "100 Example Way Exampleton ZZ 00112" },
     { key: "footer_phone", oracle: () => hiding("footer", "footer_address"), line: `Phone: ${d.company.phone}` },
   ];
 
@@ -208,7 +208,7 @@ describe("the certification's field families (design 2026-11-10 §4.2)", () => {
       certField("entry_date", { box: { x: 24, y: 500, w: 300, h: 12 } }),
     ];
     const lines = await linesOf(renderItems(items, config));
-    expect(lines).toEqual(["Date: August 3, 2026", "Date: August 3, 2026", "Entry Date: July 29, 2026"]);
+    expect(lines).toEqual(["Date: August 7, 2026", "Date: August 7, 2026", "Entry Date: July 23, 2026"]);
     expect(lines.join(" ")).not.toContain(d.printDate);
     expect(lines.join(" ")).not.toContain(d.entryDate);
   });
@@ -387,7 +387,7 @@ function secondPart(readings: number[] = [31, 32, 33]): Pick<CertPdfData, "parts
     parts: [...d.parts, { qty: 40, partNumber: "DEMO02-HT", partName: "Bracket, Mounting", partDescription: "", pounds: 300 }],
     requirements: [...d.requirements, {
       lineIdentity: "line-2", linePosition: 2, partNumber: "DEMO02-HT", partName: "Bracket, Mounting",
-      specification: "Were heat treated as per P.O. 7781", scale: "HRB", readings,
+      specification: "Hardened per customer drawing 7781", scale: "HRB", readings,
     }],
   };
 }
@@ -572,12 +572,12 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
       const rules = horizontals(pdf, 0.8);
       expect(Math.min(...rules.map((h) => h.x))).toBeCloseTo(24, 2);
       expect(Math.max(...rules.map((h) => h.x + h.length))).toBeCloseTo(424, 2);
-      expect(linesOn(pdf).some((l) => l.text.endsWith("4,128 lb"))).toBe(true);
+      expect(linesOn(pdf).some((l) => l.text.endsWith("4,366 lb"))).toBe(true);
     });
 
     it("its heading row repeats on a split, the table at its drawn width on every page", async () => {
       const many = sampleCert({
-        parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Track Shoe", partDescription: "D-001", pounds: 10 })),
+        parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Link Plate", partDescription: "D-001", pounds: 10 })),
       });
       const { pdf } = await renderCert(many, certCfg(narrow));
       expect(pageCount(pdf)).toBeGreaterThanOrEqual(2);
@@ -595,11 +595,11 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
       const WORDS = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu";
       const datasetA = (): CertPdfData => {
         const d = sampleCert({
-          parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Track Shoe, Vehicular", partDescription: "D-001", pounds: 10 })),
+          parts: Array.from({ length: 80 }, (_, i) => ({ qty: i + 1, partNumber: `P-${1000 + i}`, partName: "Link Plate, Conveyor", partDescription: "D-001", pounds: 10 })),
           serialBlocks: [{ partNumber: "P-1000", serials: Array.from({ length: 20 }, (_, i) => ({ serial: `SN-${1000 + i}`, description: "Heat A1" })) }],
           freeform: "Shipped with the customer's own packing list, a freeform line long enough to wrap across the full content width of the page and then some more words.",
         });
-        d.requirements[0] = { ...d.requirements[0], readings: Array.from({ length: 60 }, (_, i) => 28 + (i % 9) / 10) };
+        d.requirements[0] = { ...d.requirements[0], readings: Array.from({ length: 60 }, (_, i) => 40 + (i % 9) / 10) };
         return d;
       };
       const datasetB = (): CertPdfData => {
@@ -696,7 +696,7 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
     it("its first line prints at the block's rendered top (the one-node rule), where a requirement's prints 4 pt under its own (the several-node rule)", async () => {
       const { pdf, group } = await renderCert(wording("First line."), certCfg(layout));
       const statement = runTop(pdf, "First") - blockTop(group, layout, "statement").top;
-      const spec = runTop(pdf, "Were") - blockTop(group, layout, "requirements").top;
+      const spec = runTop(pdf, "Hardened") - blockTop(group, layout, "requirements").top;
       // Both lines 9.5 pt, so their baselines sit equally under their tops: the difference is the
       // requirement's own 4 pt top margin, kept, and none of the statement's 2.
       expect(spec - statement).toBeCloseTo(4, 1);
@@ -709,19 +709,19 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
       const line = runTop(full.pdf, "Second") - runTop(full.pdf, "First");
       const shift = blockTop(three.group, layout, "requirements").top - blockTop(one.group, layout, "requirements").top;
       expect(Math.abs(shift - 2 * line)).toBeLessThan(0.5);
-      expect(Math.abs(runTop(three.pdf, "Were") - runTop(one.pdf, "Were") - 2 * line)).toBeLessThan(0.5);
+      expect(Math.abs(runTop(three.pdf, "Hardened") - runTop(one.pdf, "Hardened") - 2 * line)).toBeLessThan(0.5);
     });
 
     it("an empty statement lays out at the flow's empty statement node's height", async () => {
       // The flow is the oracle: the distance from the part lines' last rule to the specification line,
       // with the statement empty against one line, is what the empty node gives up.
       const lastRule = (pdf: Buffer) => {
-        const spec = runTop(pdf, "Were");
+        const spec = runTop(pdf, "Hardened");
         return Math.max(...strokedLines(pdf)[0].filter((s) => Math.abs(s.y1 - s.y2) < 0.01 && s.y1 < spec).map((s) => s.y1));
       };
       const flowGap = async (statement: string) => {
         const pdf = await renderPdf(buildCertDefinition(wording(statement)));
-        return runTop(pdf, "Were") - lastRule(pdf);
+        return runTop(pdf, "Hardened") - lastRule(pdf);
       };
       const given = (await flowGap("One line.")) - (await flowGap(""));
       const height = async (statement: string) => {
@@ -746,14 +746,14 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
       expect(canvas.map((l) => l.text)).toEqual(flow.map((l) => l.text));
       expect(canvas).toHaveLength(3);
       canvas.forEach((l, i) => expect(lineLeft(pdf, l.top), l.text).toBeCloseTo(lineLeft(flowPdf, flow[i].top) + 36, 2));
-      expect(linesOn(pdf).map((l) => l.text)).toContain("Were heat treated as per P.O. NONE to HRC:");
-      expect(runsOf(pdf, "Were")[0].x).toBeCloseTo(runsOf(flowPdf, "Were")[0].x + 36, 2);
+      expect(linesOn(pdf).map((l) => l.text)).toContain("Hardened per customer drawing to HRC:");
+      expect(runsOf(pdf, "Hardened")[0].x).toBeCloseTo(runsOf(flowPdf, "Hardened")[0].x + 36, 2);
     });
 
     it("on a two-part cert prints the bold part heading before each line group, 6 pt under the block's rendered top", async () => {
       const { pdf, group, def } = await renderCert(sampleCert({ ...secondPart() }), certCfg(layout));
       const lines = linesOn(pdf).map((l) => l.text);
-      expect(lines).toEqual(expect.arrayContaining(["DEMO01-HT — Track Shoe, Vehicular", "DEMO02-HT — Bracket, Mounting"]));
+      expect(lines).toEqual(expect.arrayContaining(["DEMO01-HT — Link Plate, Conveyor", "DEMO02-HT — Bracket, Mounting"]));
       // pdfkit breaks a run at a hyphen, so the heading's first run is "DEMO02-".
       const headingRuns = runFonts(pdf).filter((r) => r.text === "DEMO02-" && r.size === 9.5);
       expect(headingRuns.length).toBeGreaterThan(0);
@@ -773,7 +773,7 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
     it("a hidden specification-line row drops that line and keeps the readings", async () => {
       const { pdf } = await renderCert(sampleCert(), certCfg(rowHidden(layout, "requirements", "spec_line")));
       const lines = linesOn(pdf).map((l) => l.text);
-      expect(lines.some((t) => t.startsWith("Were heat treated"))).toBe(false);
+      expect(lines.some((t) => t.startsWith("Hardened per customer drawing"))).toBe(false);
       expect(lines.filter((t) => /^\d+\.\d+ \| /.test(t))).toHaveLength(3);
     });
   });
@@ -880,7 +880,7 @@ describe("a canvas certification (design 2026-11-10 §4.4, §5.2)", () => {
       serialBlocks: [{ partNumber: "DEMO01-HT", serials: Array.from({ length: 20 }, (_, i) => ({ serial: `SN-${1000 + i}`, description: "" })) }],
       freeform: "Shipped with the customer's own packing list.",
     });
-    long.requirements[0] = { ...long.requirements[0], readings: Array.from({ length: 150 }, (_, i) => 28 + (i % 9) / 10) };
+    long.requirements[0] = { ...long.requirements[0], readings: Array.from({ length: 150 }, (_, i) => 40 + (i % 9) / 10) };
 
     /** The signature rule's y on its page (its drawn x and width), and that page. */
     function signatureRule(pdf: Buffer, page: number): number {
@@ -1060,7 +1060,7 @@ describe("printCert with a canvas template", () => {
     await prisma.customerAddress.create({
       data: {
         customerId: customer.id, kind: "BILL_TO", name: "Accounts payable", street: "300 Example Way",
-        city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+        city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
       },
     });
     return customer;
@@ -1069,22 +1069,22 @@ describe("printCert with a canvas template", () => {
   /** A part with a material and one inspection requirement, the cert suites' shape. */
   async function makeInspectedPart(customerId: string, scope?: "SHIPMENT") {
     seq += 1;
-    const material = await prisma.material.create({ data: { name: `steel ${seq}` } });
+    const material = await prisma.material.create({ data: { name: `carbon steel ${seq}` } });
     const scale = await prisma.inspectionScale.create({ data: { name: `HRC${seq}` } });
     const code = await prisma.inspectionCode.create({
-      data: { name: `Were heat treated as per P.O. NONE (${seq})`, defaultScaleId: scale.id },
+      data: { name: `Hardened per customer drawing (${seq})`, defaultScaleId: scale.id },
     });
     const part = await prisma.part.create({
       data: {
-        customerId, partNumber: `CANVAS-HT-${seq}`, name: `Track Shoe ${seq}`, description: "D-001",
-        eachWeight: "21.5000", materialId: material.id,
+        customerId, partNumber: `CANVAS-HT-${seq}`, name: `Link Plate ${seq}`, description: "D-001",
+        eachWeight: "18.5000", materialId: material.id,
         ...(scope !== undefined ? { certRequired: true, certScope: scope } : {}),
       },
     });
     await prisma.partInspection.create({
       data: {
         partId: part.id, inspectionCodeId: code.id, scaleId: scale.id,
-        min: "28.0000", max: "32.0000", sampleQty: "9", location: "flange OD", sort: 1,
+        min: "40.0000", max: "45.0000", sampleQty: "9", location: "flange OD", sort: 1,
       },
     });
     const stepCode = await prisma.processStepCode.create({ data: { code: `CCV-${seq}`, name: "Austenitize" } });
@@ -1140,19 +1140,19 @@ describe("printCert with a canvas template", () => {
     };
     const inspected = await prisma.part.create({
       data: {
-        customerId: customer.id, partNumber: `TIMING-HT-${seq}`, name: `Track Shoe ${seq}`, description: "D-001",
-        eachWeight: "21.5000", materialId: material.id,
+        customerId: customer.id, partNumber: `TIMING-HT-${seq}`, name: `Link Plate ${seq}`, description: "D-001",
+        eachWeight: "18.5000", materialId: material.id,
       },
     });
     for (let i = 1; i <= 10; i++) {
       const scale = await prisma.inspectionScale.create({ data: { name: `HRC${seq}-${i}` } });
       const code = await prisma.inspectionCode.create({
-        data: { name: `Were heat treated as per P.O. NONE (${seq}-${i})`, defaultScaleId: scale.id },
+        data: { name: `Hardened per customer drawing (${seq}-${i})`, defaultScaleId: scale.id },
       });
       await prisma.partInspection.create({
         data: {
           partId: inspected.id, inspectionCodeId: code.id, scaleId: scale.id,
-          min: "28.0000", max: "32.0000", sampleQty: "9", location: "flange OD", sort: i,
+          min: "40.0000", max: "45.0000", sampleQty: "9", location: "flange OD", sort: i,
         },
       });
     }
@@ -1167,7 +1167,7 @@ describe("printCert with a canvas template", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, poNumber: `TIMING-PO-${seq}`,
       lines: Array.from({ length: size.lines }, (_, i) => (i === 0
-        ? { partId: inspected.id, qty: 192, weight: "4128.00" }
+        ? { partId: inspected.id, qty: 236, weight: "4366.00" }
         : { partId: plain.id, qty: 40, weight: "50.00" })),
     }));
     expect(order.lines).toHaveLength(size.lines);
@@ -1187,7 +1187,7 @@ describe("printCert with a canvas template", () => {
       await asSystem(() => replaceReadings(cert.id, {
         requirements: [{
           id: requirement.id,
-          readings: Array.from({ length: size.readings }, (_, i) => ({ value: (28 + (i % 40) / 10).toFixed(1) })),
+          readings: Array.from({ length: size.readings }, (_, i) => ({ value: (40 + (i % 40) / 10).toFixed(1) })),
         }],
       }, { afterPrint: false }));
     }
@@ -1254,7 +1254,7 @@ describe("printCert with a canvas template", () => {
     const versionId = await publishCanvas(customer);
     const part = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115", lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418", lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
     const signer = await makeSigner();
@@ -1283,7 +1283,7 @@ describe("printCert with a canvas template", () => {
     const lead = await makeInspectedPart(customer.id);
     const rider = await makeInspectedPart(customer.id);
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115",
+      customerId: customer.id, poNumber: "DEMO-PO-60418",
       lines: [{ partId: lead.id, qty: 10, weight: "215.00" }, { partId: rider.id, qty: 5, weight: "107.50" }],
     }));
     const cert = await asSystem(() => createCert({ orderId: order.id, scope: "ORDER" }));
@@ -1313,18 +1313,18 @@ describe("printCert with a canvas template", () => {
     const shipTo = await prisma.customerAddress.create({
       data: {
         customerId: customer.id, kind: "SHIP_TO", name: "Demo Components Corporation", street: "300 Example Way",
-        city: "Anniston", state: "AL", zip: "36201", isDefault: true,
+        city: "Exampleton", state: "ZZ", zip: "00122", isDefault: true,
       },
     });
     const part = await makeInspectedPart(customer.id, "SHIPMENT");
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "DEMO-PO-24115", lines: [{ partId: part.id, qty: 192, weight: "4128.00" }],
+      customerId: customer.id, poNumber: "DEMO-PO-60418", lines: [{ partId: part.id, qty: 236, weight: "4366.00" }],
     }));
     const { shipper } = await asSystem(() => createShipper({
-      customerId: customer.id, shipDate: "2026-07-29", shipToAddressId: shipTo.id,
+      customerId: customer.id, shipDate: "2026-07-23", shipToAddressId: shipTo.id,
       orders: [{
         orderId: order.id,
-        lines: [{ orderLineId: order.lines[0].id, qty: 192, weight: "4128.00", lineComplete: true }],
+        lines: [{ orderLineId: order.lines[0].id, qty: 236, weight: "4366.00", lineComplete: true }],
         containers: [], serials: [],
       }],
     }, { canOverrideCreditHold: false }));

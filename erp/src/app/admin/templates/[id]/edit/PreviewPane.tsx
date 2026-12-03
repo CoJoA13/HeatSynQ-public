@@ -14,6 +14,8 @@
 // (`X-Preview-Measure`, read by `parseMeasure`) and a failed render hands it null, so the stage
 // draws its boxes as placed. Every run, clicked or automatic, takes a latest-gate ticket before it
 // sends, and nothing of a superseded run lands: not its page, its measure, its refusal or its end.
+// A config holding a size or a width outside its bounds is never sent (`boxBoundsError`, the rule
+// that closes Save draft): the run ends on that box's sentence, on the line a refused render uses.
 //
 // The page shows whole and readable (owner ruling 2026-11-20): the frame takes the template's page
 // shape, as tall as the window less a margin and never wider than the pane, and the viewer opens at
@@ -26,12 +28,14 @@ import type { CanvasMeasure } from "@/lib/template-canvas";
 import { parseMeasure, previewListAccess, previewRecordSpec, withArticle, type PreviewRecordKind } from "@/lib/template-editor";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { makeLatestGate } from "@/lib/use-latest";
-import type { TemplateConfig, TemplateDocTypeString } from "@/lib/template-contracts";
+import { contractFor, type TemplateConfig, type TemplateDocTypeString } from "@/lib/template-contracts";
+import { boxBoundsError } from "@/lib/template-boxes";
 import { INPUT_COMPACT } from "@/lib/ui-classes";
 import { pageFrame, viewerSrc } from "@/lib/preview-frame";
 import { canvasPageFor } from "@/lib/template-contracts/canvas";
 import { useMeasuredWidth, useWindowHeight } from "@/lib/use-viewer-size";
 import { Combobox } from "@/components/Combobox";
+import { permissionPhrase } from "@/lib/permission-words";
 
 /** A raw list row — the pane reads only the identity fields it labels, so it mirrors no server
  *  type (the client/server boundary). */
@@ -177,6 +181,17 @@ export function PreviewPane({
   const runPreview = useCallback(async (renderConfig: TemplateConfig) => {
     const ticket = gate.current.next();
     if (!recordId) { setRendering(false); return; }
+    // A size or a width the config schema's bounds refuse (ruling 17, T-166 to T-169) is not sent:
+    // the box's own sentence lands as a refused render does, on this pane's line, the page already
+    // shown kept and the measure dropped. The ticket above is taken first, so a render still out for
+    // the config before this one lands nothing over it; the next run clears the line as it starts.
+    const refused = boxBoundsError(contractFor(docType), renderConfig);
+    if (refused !== null) {
+      setRendering(false);
+      setError(refused);
+      onMeasure?.(null);
+      return;
+    }
     setRendering(true);
     setError(null);
     try {
@@ -207,7 +222,7 @@ export function PreviewPane({
     } finally {
       if (gate.current.isCurrent(ticket)) setRendering(false);
     }
-  }, [recordId, spec.kind, asOf, combineFamily, allLoads, templateId, onMeasure]);
+  }, [recordId, spec.kind, asOf, combineFamily, allLoads, templateId, onMeasure, docType]);
 
   // The live page: the settled config, the record, All loads, the as-of date and Combine family each
   // run it (`runPreview` changes with the last four); a keystroke waits out the debounce.
@@ -239,7 +254,7 @@ export function PreviewPane({
         <p className="text-xs text-ink-500">Loading…</p>
       ) : access === "denied" ? (
         <p className="rounded bg-surface-50 p-2 text-xs text-ink-500">
-          Picking {withArticle(spec.noun)} to preview requires the <code>{spec.listPermission}</code> permission.
+          Picking {withArticle(spec.noun)} to preview requires {permissionPhrase([spec.listPermission])}.
         </p>
       ) : (
         <div className="flex flex-wrap items-end gap-2">

@@ -19,6 +19,12 @@ import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 // not a fresh copy of THIS invoice — applying it here would silently swap the page's content out
 // from under the URL. It navigates to the new credit's own page instead, the orders/new
 // "Save & Print" `router.push` precedent.
+//
+// The header's four text boxes (PO number, Terms, Bill to, Ship to) keep a text that is too long
+// (ruling 17, PR 7a; src/lib/held-texts.ts; `holds` and `headerHold` below): nothing is sent, the
+// box reads Not saved with its sentence under it, and `invoice` goes on holding the stored value
+// until the text is shortened and saved, typed back to the stored value, or restored. A box so
+// marked is unsaved work, and closes Finalize, Recalculate lines and Print here.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelMessage } from "@/components/PanelMessage";
 import { DangerButton } from "@/components/DangerButton";
@@ -49,6 +55,10 @@ import {
 import { newId } from "@/lib/client-id";
 import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { invoiceLineRefusals } from "@/lib/invoice-line-refusals";
+import { INVOICE_HEADER_TEXTS, invoiceDateRefusal, type InvoiceHeaderText } from "@/lib/money-boxes";
+import { heldBoxAttributes, heldBoxes, heldFocus, heldSentenceId, restoreHeld, typeHeld } from "@/lib/held-boxes";
+import { anyHeld, heldSentence, savedUnlessHeld, shownText } from "@/lib/held-texts";
+import { useHeldTexts } from "@/lib/use-held-texts";
 import { openPendingTab, printWarningSentence } from "@/lib/print-tab";
 import { offersStepSuggestions, pickPatch, suggestionsFor, typedPatch } from "@/lib/invoice-step-pick";
 import type { InvoiceStepSuggestions } from "@/lib/invoice-step-suggestions";
@@ -62,11 +72,14 @@ import { PageHeader } from "@/components/PageHeader";
 import { RecordTabs } from "@/components/RecordTabs";
 import { AtAGlance } from "@/components/AtAGlance";
 import { ActionMenu } from "@/components/ActionMenu";
-import { INVOICE_TAB_LABEL, invoiceActionLabels, invoiceTabs, invoiceTitle } from "@/lib/invoice-tabs";
+import { INVOICE_TAB_LABEL, INVOICE_UNSAVED_TITLES, invoiceActionLabels, invoiceTabs, invoiceTitle } from "@/lib/invoice-tabs";
 import { printedSince } from "@/lib/invoice-printed";
 import { SavedMark } from "@/components/SavedMark";
+import { dateBoxes, dateFocus, useDateEdits } from "@/lib/date-boxes";
+import { HeldLine } from "@/components/HeldMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { BADGE_WARNING, BUTTON_NEUTRAL, BUTTON_PRIMARY, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { focusAddedRow } from "@/lib/focus-new-row";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/invoices.ts's InvoiceDetail/InvoiceLineDetail — not imported
@@ -155,7 +168,7 @@ function InvoiceDocumentsList({ documents, viewGate }: { documents: InvoiceDocum
   // sentence before then, and a read that lands clears an earlier failure.
   const { docs, error: err, status } = documents;
 
-  if (status !== "rows") return <ListStatus status={status} denied={viewGate.title} error={err} empty="Nothing printed yet." />;
+  if (status !== "rows") return <ListStatus status={status} gate={viewGate} error={err} empty="Nothing printed yet." />;
   return (
     <table className="w-full text-sm">
       <thead>
@@ -216,7 +229,7 @@ function InvoiceDocumentsList({ documents, viewGate }: { documents: InvoiceDocum
 // ---------------------------------------------------------------------------------------------
 
 /** The §7.5 "every line names its source" label for an OPERATION row: "Part price", "Manual", or
- *  "Quote #1006" — the QUOTE label with the line's FROZEN sourceQuoteNumber appended (never a live
+ *  "Quote #2418" — the QUOTE label with the line's FROZEN sourceQuoteNumber appended (never a live
  *  join; the quote may be long deleted and the label must not blank). */
 function sourceLabel(row: { priceSource: string; sourceQuoteNumber: string }): string | null {
   if (row.priceSource === "") return null;
@@ -362,7 +375,7 @@ export function InvoiceLinesGrid({
   // so unlocking restores the original editable value and save payloads never contain currency.
   function partOpRow(row: ComposedRow<LineFields>, i: number) {
     return (
-      <tr key={row.key} className={row.needsPrice === "true" ? "bg-accent-50" : undefined}>
+      <tr key={row.key} data-row-first={row.key} className={row.needsPrice === "true" ? "bg-accent-50" : undefined}>
         <td className="py-1 pr-2 text-xs text-ink-500">
           {INVOICE_LINE_KIND_LABELS[row.kind as InvoiceLineKindValue] ?? row.kind}
         </td>
@@ -380,7 +393,7 @@ export function InvoiceLinesGrid({
           )}
           {row.partNumber && <div className="text-xs text-ink-500">{row.partNumber} · {row.partName}</div>}
           {row.kind === "OPERATION" && sourceLabel(row) && (
-            // §7.5: every line names its source — "Quote #1006" reads the FROZEN sourceQuoteNumber.
+            // §7.5: every line names its source — "Quote #2418" reads the FROZEN sourceQuoteNumber.
             <div className="text-xs text-ink-500">{sourceLabel(row)}</div>
           )}
         </td>
@@ -482,7 +495,7 @@ export function InvoiceLinesGrid({
 
   function otherRow(row: ComposedRow<LineFields>, i: number) {
     return (
-      <tr key={row.key} className={row.needsPrice === "true" ? "bg-accent-50" : undefined}>
+      <tr key={row.key} data-row-first={row.key} className={row.needsPrice === "true" ? "bg-accent-50" : undefined}>
         <td className="py-1 pr-2 text-xs text-ink-500">
           {INVOICE_LINE_KIND_LABELS[row.kind as InvoiceLineKindValue] ?? row.kind}
         </td>
@@ -585,7 +598,7 @@ export function InvoiceLinesGrid({
 
       {!readOnly && (
         <div className="mt-2 flex items-center gap-3">
-          <button onClick={() => grid.addRow(blankChargeRow())} disabled={!linesGate.allowed} title={linesGate.title}
+          <button onClick={() => { focusAddedRow(grid.addRow(blankChargeRow())); }} disabled={!linesGate.allowed} title={linesGate.title}
                   className={`${LINK} text-sm`}>
             Add charge line
           </button>
@@ -639,6 +652,17 @@ export function InvoiceDetail({ id }: { id: string }) {
   ), [id]);
   const editGuard = useEditGuard();
   const savedMarks = useSavedMarks();
+  // The page's record of whether the Invoice date box has the cursor (src/lib/date-boxes.ts).
+  const dateEdits = useDateEdits();
+  // The texts the four header text boxes hold over the invoice (ruling 17, PR 7a;
+  // src/lib/held-texts.ts): a text past its box's limit is kept here, by the field it would have
+  // PATCHed, and drawn over `invoice`, which goes on holding the stored value. Nothing prunes it
+  // here, and nothing needs to: a held text must never outlive the mark that registers it
+  // (held-texts.ts), and on this page the four boxes and their marks are drawn for as long as the
+  // invoice is (every tab's panel stays mounted, and a finalized or discarded invoice makes a box
+  // read-only without taking it or its Restore away), while page.tsx's `key={id}` remounts the
+  // page, with a new store, for another invoice.
+  const holds = useHeldTexts();
 
   const load = useCallback(async () => {
     // #573 (owner ruling 2026-10-20, the hub's #550 "read now, re-read after"): the GET goes out at
@@ -764,13 +788,31 @@ export function InvoiceDetail({ id }: { id: string }) {
   // finalized status that comes back disables the grid's own Save, so the local overlay is
   // stranded: it can no longer be committed, and the invoice is already issued. Refusing is the
   // only order of events that leaves the operator somewhere they can act from.
+  //
+  // A header box marked Not saved (ruling 17, PR 7a; the owner's answer 10) is unsaved work on the
+  // same registry, read here with no exclusion list, so it closes the same three controls:
+  // Finalize would freeze, and Print would archive, the stored PO number, terms or address under a
+  // box showing another. Each control's title is true of both kinds of unsaved work
+  // (`INVOICE_UNSAVED_TITLES`, invoice-tabs.ts, the owner's words of 2026-11-28, each stated once).
+  // The name is the binding tests/archival-gate-sweep.test.ts proves the three gates by.
   const unsavedLines = useUnsavedPresent();
+  // The same question, asked again AT THE CLICK by Finalize, Recalculate and Print (the review of
+  // PR 7a). A gate's `disabled` reaches the button a few steps after a box is held: the blur's
+  // commit writes the hold store, a render draws the mark, the mark's effect registers the box, and
+  // only the render after that closes the button. A press on Finalize straight from a box whose
+  // text is too long (no Tab first) takes the cursor out of the box at pointer-down, so the blur's
+  // commit has run, and the store holds the text, before the click is delivered; nothing in this
+  // file promises the rest has. So each handler asks the store itself, which is written in the
+  // blur's own run and read here as it stands (`holds.store.get()`, never the render's copy), and
+  // the render's unsaved answer beside it, and refuses in its control's own title sentence before
+  // anything is sent.
+  const unsavedAtClick = () => anyHeld(holds.store.get()) || unsavedLines;
   const finalizeGate: Gate = discarded
     ? { allowed: false, disabled: true, title: "Invoice is discarded" }
     : finalized
       ? { allowed: false, disabled: true, title: "Already finalized" }
       : unsavedLines
-        ? { allowed: false, disabled: true, title: "Save the line changes first — finalize freezes what the server holds" }
+        ? { allowed: false, disabled: true, title: INVOICE_UNSAVED_TITLES.finalize }
         : gate(perms, "invoicing.edit");
   const unlockGate: Gate = !finalized
     ? { allowed: false, disabled: true, title: "That invoice is not finalized — there is nothing to unlock" }
@@ -796,7 +838,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const recalcGate: Gate = invoice && invoice.kind === "CREDIT"
     ? { allowed: false, disabled: true, title: "A credit cannot be recalculated" }
     : unsavedLines
-      ? { allowed: false, disabled: true, title: "Save the line changes first — a recalculate replaces every line" }
+      ? { allowed: false, disabled: true, title: INVOICE_UNSAVED_TITLES.recalculate }
       : moneyGate;
   // Print (Task 19 — the route does not exist yet and 404s until then, per task-18-brief.md's
   // explicit license). Gated on the area's OWN .view permission, locked by "discarded" rather
@@ -812,7 +854,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const printGate: Gate = discarded
     ? { allowed: false, disabled: true, title: "Invoice is discarded — nothing to print" }
     : unsavedLines
-      ? { allowed: false, disabled: true, title: "Save the line changes first — a print archives what the server holds" }
+      ? { allowed: false, disabled: true, title: INVOICE_UNSAVED_TITLES.print }
       : gate(perms, "invoicing.view");
   const docsGate = gate(perms, "invoicing.view");
 
@@ -889,6 +931,84 @@ export function InvoiceDetail({ id }: { id: string }) {
     });
   }
 
+  // The four text boxes commit through the hold (ruling 17, PR 7a; src/lib/held-boxes.ts says how a
+  // held box sits over the guard; the order hub's `headerHold` is the same wiring). A text that
+  // fits is saved by `patchHeader`, as it always was, and every refusal of such a text is
+  // `patchHeader`'s own. A text past its box's limit is refused here, before anything is sent: it
+  // is kept in `holds`, `invoice` is written back to the stored value through `patchDraft`, and the
+  // box reads Not saved with its sentence under it until the text is shortened and saved, typed
+  // back to the stored value, or restored. `UPDATE_INVOICE` trims none of the four, so each is
+  // measured as typed. The Invoice date is not a text with a limit: it keeps `commitInvoiceDate`
+  // below and goes back to the stored date, as before.
+  //
+  // `headerHold` is the two commits, a blur and Enter, and is asked for by each as it runs, never
+  // built in the render: what it closes over, the invoice as this render holds it and this render's
+  // `patchHeader` (which reaches refs), is what a handler of this render should see. `noteFocus` is
+  // the one piece a render builds (`onFocus={noteFocus("poNumber")}`), from the half of the same
+  // wiring that reaches no save. Typing (`typeHeld`) and Restore (`restoreHeld`) are handed the
+  // store alone: neither can send.
+  const heldHeader = {
+    store: holds.store,
+    stored: (key: InvoiceHeaderText) => invoice?.[key] ?? "",
+    focus: (key: InvoiceHeaderText) => editGuard.onFocusField(key),
+  };
+  const headerHold = () => heldBoxes<InvoiceHeaderText>({
+    ...heldHeader,
+    guard: editGuard,
+    box: (key) => INVOICE_HEADER_TEXTS[key].box,
+    putBack: (key, stored) => patchDraft({ [key]: stored }),
+    save: (key, text) => void patchHeader({ [key]: text }),
+  });
+  const noteFocus = heldFocus<InvoiceHeaderText>(heldHeader);
+  function onBlurSave(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>, key: InvoiceHeaderText) {
+    headerHold().onBlur(e, key);
+  }
+  // Enter commits a single-line box as its blur does, the cursor kept in it (owner ruling R7): the
+  // same commit, through the guard. An Enter the hold refuses keeps the cursor in the box too,
+  // over the held text. Bill to and Ship to are textareas, where Enter is a new line.
+  function onEnterSave(e: React.KeyboardEvent<HTMLInputElement>, key: InvoiceHeaderText) {
+    headerHold().onEnter(e, key);
+  }
+
+  // The Invoice date saves when the box is LEFT or on Enter, as every other one-line box here does,
+  // and no longer on each change (the owner's answer 1 of 2026-11-29; the order hub's `commitDate`
+  // says what saving on each change did to a date typed with the keyboard). It is a guard box:
+  // typing writes what the box reports into `invoice` through `patchDraft`, an empty value
+  // included, and sends nothing; the box registers its focus with the guard; and this is its
+  // commit, called on blur and on Enter with the box's value and the last date the box was given,
+  // and only for a value the box was not given. A date picked from the calendar is
+  // saved the same way, when the box is left or on Enter.
+  //
+  // An Invoice date left empty, an incomplete one included (the box reports it as empty), is
+  // refused here, in the box's own sentence (ruling 17, row T55; `invoiceDateRefusal`,
+  // money-boxes.ts), in the page's banner, where this box's refusal already went. Nothing is sent:
+  // `patchHeader`, its queue, the write `applyMutation` registers (#573) and its rollback read never
+  // run. The invoice is written back to the date the box was given, and the commit answers `false`
+  // (the guard's Enter contract). A date the box does hold is saved by `patchHeader`, unedited.
+  function commitInvoiceDate(value: string, atFocus: string): void | false {
+    const refusal = invoiceDateRefusal(value);
+    if (refusal !== null) {
+      setError(refusal);
+      patchDraft({ invoiceDate: atFocus });
+      return false;
+    }
+    void patchHeader({ invoiceDate: value });
+  }
+  // The box's focus, blur and Enter are the guard's, through src/lib/date-boxes.ts (the order hub's
+  // `dateWiring` says what that adds for a date box). A half-typed or impossible Invoice date reads
+  // as empty, so `commitInvoiceDate` refuses it as it refuses an emptied one; a blur that leaves
+  // the cursor in the box while the date is half-typed (the window losing focus) commits nothing,
+  // and the edit goes on. Asked for by each handler as it runs, never built in the render.
+  // `noteDateFocus` is the one piece a render builds, from the half that reaches no save.
+  const dateFocusWiring = { guard: editGuard, edits: dateEdits };
+  const dateWiring = () => dateBoxes<"invoiceDate">({
+    guard: editGuard, edits: dateEdits, active: () => document.activeElement,
+    commit: (_field, value, atFocus) => commitInvoiceDate(value, atFocus),
+  });
+  const noteDateFocus = dateFocus<"invoiceDate">(dateFocusWiring);
+  function onBlurDate(e: React.FocusEvent<HTMLInputElement>, field: "invoiceDate") { dateWiring().onBlur(e, field); }
+  function onEnterDate(e: React.KeyboardEvent<HTMLInputElement>, field: "invoiceDate") { dateWiring().onEnter(e, field); }
+
   // ---- Lifecycle actions ----
 
   // #651 (P11 step 1): the three one-shot writes below hold the page busy while their own request
@@ -915,6 +1035,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [totalsMessage, setTotalsMessage] = useState<string | null>(null);
 
   async function recalculate() {
+    if (unsavedAtClick()) { setTotalsMessage(INVOICE_UNSAVED_TITLES.recalculate); return; }
     if (!hold("recalc")) return;
     try {
       await applyMutation(() => api<InvoiceMutationResult>(`/api/invoices/${id}/recalculate`, { method: "POST" }));
@@ -925,6 +1046,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   }
 
   async function finalize() {
+    if (unsavedAtClick()) { setTotalsMessage(INVOICE_UNSAVED_TITLES.finalize); return; }
     if (!hold("finalize")) return;
     try {
       await applyMutation(() => api<InvoiceMutationResult>(`/api/invoices/${id}/finalize`, { method: "POST" }));
@@ -1068,6 +1190,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   const documents = useStoredDocuments<StoredDoc>(`/api/invoices/${id}/documents`, docsGate.allowed, docsRefresh);
 
   async function printInvoice() {
+    // Before the blank tab is opened: a refused print opens nothing.
+    if (unsavedAtClick()) { setPrintError(INVOICE_UNSAVED_TITLES.print); return; }
     const tab = openPendingTab(window);
     setPrinting(true);
     setPrintError(null);
@@ -1100,6 +1224,8 @@ export function InvoiceDetail({ id }: { id: string }) {
   if (!invoice) return <PageStatus error={error ?? permsError} />;
 
   const labels = invoiceActionLabels(invoice.kind);
+  // What each of the four header text boxes shows: its held text, else the stored value.
+  const boxShows = (key: InvoiceHeaderText) => shownText(holds.held, key, invoice[key]);
   // One string (a credit's own number first, then the status, the customer and the order), so the
   // card's Status row is the page's one node reading exactly "Draft" or "Finalized" (the flows
   // wait on it by that text).
@@ -1198,42 +1324,72 @@ export function InvoiceDetail({ id }: { id: string }) {
               </div>
             </div>
           )}
+          {/* PO number and Terms here, and Bill to and Ship to below: each box's mark, Restore and
+              sentence sit after its <label>, never inside it (HeldLine says why), so the <div>
+              around the two is the grid's item. The line takes no gate: a box that became read-only
+              while it held a text (the invoice finalized or discarded, here or elsewhere) keeps its
+              Restore. The Saved mark reads the text the box shows and is never drawn for a held
+              box (`savedUnlessHeld`), so no box reads Saved and Not saved together. */}
+          <div>
+            <label className="block">
+              PO number<SavedMark label="PO number" show={savedUnlessHeld(holds.held, "poNumber", savedMarks.shows("poNumber", boxShows("poNumber")))} />
+              <input aria-label="PO number" value={boxShows("poNumber")} onFocus={noteFocus("poNumber")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "poNumber", e.target.value)) patchDraft({ poNumber: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "poNumber")}
+                     onKeyDown={(e) => onEnterSave(e, "poNumber")}
+                     {...heldBoxAttributes(holds.held, "poNumber")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("poNumber")} label={INVOICE_HEADER_TEXTS.poNumber.label} sentence={heldSentence(holds.held, "poNumber", INVOICE_HEADER_TEXTS.poNumber.box)}
+                      onRestore={() => restoreHeld(holds.store, "poNumber")} />
+          </div>
+          <div>
+            <label className="block">
+              Terms<SavedMark label="Terms" show={savedUnlessHeld(holds.held, "termsName", savedMarks.shows("termsName", boxShows("termsName")))} />
+              <input aria-label="Terms" value={boxShows("termsName")} onFocus={noteFocus("termsName")} readOnly={!editGate.allowed} title={editGate.title}
+                     onChange={(e) => { if (!typeHeld(holds.store, "termsName", e.target.value)) patchDraft({ termsName: e.target.value }); }}
+                     onBlur={(e) => onBlurSave(e, "termsName")}
+                     onKeyDown={(e) => onEnterSave(e, "termsName")}
+                     {...heldBoxAttributes(holds.held, "termsName")}
+                     className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("termsName")} label={INVOICE_HEADER_TEXTS.termsName.label} sentence={heldSentence(holds.held, "termsName", INVOICE_HEADER_TEXTS.termsName.box)}
+                      onRestore={() => restoreHeld(holds.store, "termsName")} />
+          </div>
+          {/* Saved when the box is left or on Enter, never on a change (`commitInvoiceDate`). The
+              label holds the box's Saved mark, so the box names itself. */}
           <label className="block">
-            PO number<SavedMark label="PO number" show={savedMarks.shows("poNumber", invoice.poNumber)} />
-            <input aria-label="PO number" value={invoice.poNumber} onFocus={editGuard.onFocusField("poNumber")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ poNumber: e.target.value })}
-                   onBlur={(e) => editGuard.onBlurSave(e, (poNumber) => void patchHeader({ poNumber }))}
-                   onKeyDown={(e) => editGuard.onEnterCommit(e, (poNumber) => void patchHeader({ poNumber }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            Terms<SavedMark label="Terms" show={savedMarks.shows("termsName", invoice.termsName)} />
-            <input aria-label="Terms" value={invoice.termsName} onFocus={editGuard.onFocusField("termsName")} readOnly={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => patchDraft({ termsName: e.target.value })}
-                   onBlur={(e) => editGuard.onBlurSave(e, (termsName) => void patchHeader({ termsName }))}
-                   onKeyDown={(e) => editGuard.onEnterCommit(e, (termsName) => void patchHeader({ termsName }))}
-                   className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            Invoice date
-            <input type="date" value={invoice.invoiceDate} disabled={!editGate.allowed} title={editGate.title}
-                   onChange={(e) => void patchHeader({ invoiceDate: e.target.value })}
+            Invoice date<SavedMark label="Invoice date" show={savedMarks.shows("invoiceDate", invoice.invoiceDate)} />
+            <input type="date" aria-label="Invoice date" value={invoice.invoiceDate} onFocus={noteDateFocus("invoiceDate")} disabled={!editGate.allowed} title={editGate.title}
+                   onChange={(e) => patchDraft({ invoiceDate: e.target.value })}
+                   onBlur={(e) => onBlurDate(e, "invoiceDate")}
+                   onKeyDown={(e) => onEnterDate(e, "invoiceDate")}
                    className={`${INPUT_COMPACT} mt-1 w-full disabled:bg-surface-50`} />
           </label>
-          <label className="block">
-            Bill to
-            <textarea value={invoice.billTo} rows={3} onFocus={editGuard.onFocusField("billTo")} readOnly={!editGate.allowed} title={editGate.title}
-                      onChange={(e) => patchDraft({ billTo: e.target.value })}
-                      onBlur={(e) => editGuard.onBlurSave(e, (billTo) => void patchHeader({ billTo }))}
-                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
-          <label className="block">
-            Ship to
-            <textarea value={invoice.shipTo} rows={3} onFocus={editGuard.onFocusField("shipTo")} readOnly={!editGate.allowed} title={editGate.title}
-                      onChange={(e) => patchDraft({ shipTo: e.target.value })}
-                      onBlur={(e) => editGuard.onBlurSave(e, (shipTo) => void patchHeader({ shipTo }))}
-                      className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
-          </label>
+          <div>
+            <label className="block">
+              Bill to
+              <textarea value={boxShows("billTo")} rows={3} onFocus={noteFocus("billTo")} readOnly={!editGate.allowed} title={editGate.title}
+                        onChange={(e) => { if (!typeHeld(holds.store, "billTo", e.target.value)) patchDraft({ billTo: e.target.value }); }}
+                        onBlur={(e) => onBlurSave(e, "billTo")}
+                        {...heldBoxAttributes(holds.held, "billTo")}
+                        className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("billTo")} label={INVOICE_HEADER_TEXTS.billTo.label} sentence={heldSentence(holds.held, "billTo", INVOICE_HEADER_TEXTS.billTo.box)}
+                      onRestore={() => restoreHeld(holds.store, "billTo")} />
+          </div>
+          <div>
+            <label className="block">
+              Ship to
+              <textarea value={boxShows("shipTo")} rows={3} onFocus={noteFocus("shipTo")} readOnly={!editGate.allowed} title={editGate.title}
+                        onChange={(e) => { if (!typeHeld(holds.store, "shipTo", e.target.value)) patchDraft({ shipTo: e.target.value }); }}
+                        onBlur={(e) => onBlurSave(e, "shipTo")}
+                        {...heldBoxAttributes(holds.held, "shipTo")}
+                        className={`${INPUT_COMPACT} mt-1 w-full read-only:bg-surface-50`} />
+            </label>
+            <HeldLine id={heldSentenceId("shipTo")} label={INVOICE_HEADER_TEXTS.shipTo.label} sentence={heldSentence(holds.held, "shipTo", INVOICE_HEADER_TEXTS.shipTo.box)}
+                      onRestore={() => restoreHeld(holds.store, "shipTo")} />
+          </div>
           <div className="block">
             Material / process
             <div className="mt-1 rounded border bg-surface-50 px-2 py-1 text-ink-500">

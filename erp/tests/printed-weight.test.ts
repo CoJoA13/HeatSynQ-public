@@ -49,12 +49,12 @@ function printedLines(pdf: Buffer): string[] {
 }
 
 const [first, second] = ORDER_1031.lines; // 200 at 6.4 lb is 1,280; 100 at 3.2 lb is 320
-const company = { name: "Example Heat Treating - Alabama, LLC", address: "100 Example Way, Anniston AL 36207", phone: "256-555-0100" };
+const company = { name: "Example Heat Treating - Midland, LLC", address: "100 Example Way, Exampleton ZZ 00112", phone: "202-555-0100" };
 
 const cert: CertPdfData = {
-  company, orderLabel: String(ORDER_1031.number), printDate: "2026-08-03", entryDate: "2026-07-29",
-  to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Anniston", state: "AL", zip: "36201" },
-  poNumber: "DEMO-PO-24115", packingListNo: null, material: "steel",
+  company, orderLabel: String(ORDER_1031.number), printDate: "2026-08-07", entryDate: "2026-07-23",
+  to: { attn: "", name: "Demo Components Corporation", street: "300 Example Way", city: "Exampleton", state: "ZZ", zip: "00122" },
+  poNumber: "DEMO-PO-60418", packingListNo: null, material: "carbon steel",
   parts: [
     { qty: first.qty, partNumber: "BRACKET-A", partName: "Bracket", partDescription: "", pounds: first.weight },
     { qty: second.qty, partNumber: "BRACKET-B", partName: "Bracket", partDescription: "", pounds: second.weight },
@@ -64,21 +64,21 @@ const cert: CertPdfData = {
 };
 
 const invoice: InvoicePdfData = {
-  company, remitTo: { name: company.name, lines: ["100 Example Way", "Anniston AL 36207"] },
-  billTo: ["Demo Foundry - Columbus LLC"], shipTo: ["Demo Foundry - Columbus LLC"],
-  title: "Invoice", documentNumber: `7 - ${ORDER_1031.number}`, invoiceDate: "2026-07-29", termsName: "30 days",
-  orderNumber: ORDER_1031.number, poNumber: "89499", materialName: "Ductile Iron", processNames: "Austemper",
+  company, remitTo: { name: company.name, lines: ["100 Example Way", "Exampleton ZZ 00112"] },
+  billTo: ["Demo Foundry - Eastside LLC"], shipTo: ["Demo Foundry - Eastside LLC"],
+  title: "Invoice", documentNumber: `3 - ${ORDER_1031.number}`, invoiceDate: "2026-07-23", termsName: "30 days",
+  orderNumber: ORDER_1031.number, poNumber: "61372", materialName: "4140 Steel", processNames: "Austemper",
   parts: [
     { qty: first.qty, partNumber: "BRACKET-A", partName: "Bracket", partDescription: "", eachWeight: first.eachWeight, totalWeight: first.weight },
     { qty: second.qty, partNumber: "BRACKET-B", partName: "Bracket", partDescription: "", eachWeight: second.eachWeight, totalWeight: second.weight },
   ],
-  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 6.51, minimumCharge: 600, setupCharge: null, amount: 1953, partIndex: 0 }],
-  subtotal: 1953, surchargeRows: [], chargeRows: [], certRow: null, freightRow: null, taxRow: null, total: 1953,
+  priceRows: [{ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, setupCharge: null, amount: 1707, partIndex: 0 }],
+  subtotal: 1707, surchargeRows: [], chargeRows: [], certRow: null, freightRow: null, taxRow: null, total: 1707,
 };
 
 const quote: QuotePdfData = {
-  company, quoteNumber: 1006, effectiveDate: "2026-06-30", expiryDate: "2026-07-10", termsName: "30 days",
-  rfqNumber: "12345", attn: "", customerPhone: "", billTo: ["Demo Tractor Parts"],
+  company, quoteNumber: 2418, effectiveDate: "2026-06-23", expiryDate: "2026-07-03", termsName: "30 days",
+  rfqNumber: "48213", attn: "", customerPhone: "", billTo: ["Demo Harvester Supply"],
   introText: "We are pleased to provide you with the following quotation:",
   lines: [{
     quotedQty: first.qty, quotedUnlimited: false, partNumber: "BRACKET-A", partName: "Bracket", partDescription: "",
@@ -88,7 +88,7 @@ const quote: QuotePdfData = {
       pricePerLabel: "Per lb", pricedPerLb: true, breaks: [], amount: 70.4,
     }],
   }],
-  endingStatementText: "", notes: "", liabilityText: "", signer: { name: "Mr. Johnathen Smith", title: "" },
+  endingStatementText: "", notes: "", liabilityText: "", signer: { name: "Morgan Example", title: "" },
 };
 
 describe("the unit fits its cell (measured)", () => {

@@ -607,12 +607,15 @@ describe("cert: the rollback drains and the registry do not interact (#573)", ()
 // Green on the page before #573 by design: it pins the print's read to be `load`, whose rule the
 // cases above prove.
 describe("cert: the print's follow-up read is the page's load (#573)", () => {
-  it("printCertAction's try calls load() exactly once, after invalidateHistory(), and depends on [id, load]", () => {
+  it("printCertAction's try calls load() exactly once, after invalidateHistory(), and depends on id and load", () => {
     const file = source(PAGE);
     const wrapped = declaredCallback(file, "printCertAction");
     const [callback, deps] = wrapped.arguments;
     if (!deps || !ts.isArrayLiteralExpression(deps)) throw new Error("printCertAction has no dependency array");
-    expect(deps.elements.map((e) => e.getText(file))).toEqual(["id", "load"]);
+    // `id` and `load`, and since the review of ruling 17's PR 7a the two things its click-time
+    // refusal reads: the page's hold store and the render's unsaved answer
+    // (tests/cert-held-boxes.test.ts runs that refusal).
+    expect(deps.elements.map((e) => e.getText(file))).toEqual(["id", "load", "holds.store", "unsavedReadings"]);
     // The outer try: its block holds the print, the tell and the follow-up read; its catch shows
     // the print's own failure.
     const tries = all(callback, ts.isTryStatement);

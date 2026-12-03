@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/fetcher";
 import type { Gate } from "@/lib/permission-ui";
@@ -7,6 +7,10 @@ import { useLatest } from "@/lib/use-latest";
 import { CERT_SCOPE_LABELS, type CertScopeValue } from "@/lib/cert-constants";
 import type { OrderLoad } from "./page";
 import { BUTTON_PRIMARY_COMPACT, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
+import { addRowEnter } from "@/lib/add-row-enter";
+import { focusWhenShown } from "@/lib/focus-when-shown";
+import { permissionPhrase } from "@/lib/permission-words";
+import { PermissionNotice } from "@/components/PermissionNotice";
 
 /** Local mirror of src/server/certs.ts's `CertRow`, narrowed to what this section renders — not
  *  imported from src/server/** (CLAUDE.md; the CertList.tsx precedent). Dates cross the wire as
@@ -114,7 +118,7 @@ export function coverageNotice(covering: CertRow): string {
  *  (every cert here belongs to THIS order). */
 function subject(row: CertRow): string {
   if (row.scope === "LOAD") return row.loadNumber !== null ? `Load ${row.loadNumber}` : "";
-  if (row.scope === "SHIPMENT") return row.shipperNumber !== null ? `Shipper #${row.shipperNumber}` : "";
+  if (row.scope === "SHIPMENT") return row.shipperNumber !== null ? `Packing List ${row.shipperNumber}` : "";
   return "";
 }
 
@@ -236,9 +240,9 @@ export function CertificationsSection({
     let stale = false;
     api<ShipmentOption[]>(`/api/orders/${orderId}/shipments`).then((data) => {
       if (stale) return;
-      // Live, NON-REVERSAL shipments only. A voided one is refused by `createCert` ("that shipment
-      // does not exist or has been voided") and a reversal by #183 ("a reversing shipment cannot be
-      // certified"), so listing either would offer a choice that cannot succeed. Both are facts off
+      // Live, NON-REVERSAL shipments only. A voided one is refused by `createCert` ("That shipment
+      // does not exist or has been voided.") and a reversal by #183 ("A reversing shipment cannot be
+      // certified …"), so listing either would offer a choice that cannot succeed. Both are facts off
       // the shipment's own row, not uniqueness judgements, which this component never makes.
       setShipments(data.filter((s) => s.deletedAt === null && s.reversesShipperNumber === null));
       setShipmentsError(null);
@@ -274,7 +278,8 @@ export function CertificationsSection({
    * FOUR-edit change CLAUDE.md's audit paragraph describes, and it reverses this ruling; do not do
    * it as a one-liner.
    */
-  async function createCertFor(target: CertTarget) {
+  // Answers whether the certification was created.
+  async function createCertFor(target: CertTarget): Promise<boolean> {
     setCreating(targetKey(target));
     try {
       if (target.scope === "ORDER") {
@@ -289,13 +294,22 @@ export function CertificationsSection({
       setError(null);
       setAttempt(null);
       await load();
+      return true;
     } catch (e) {
       setError((e as Error).message);
       setAttempt(target);
       await load();
+      return false;
     } finally {
       setCreating(null);
     }
+  }
+  // The Raise a certification row's add. A new certification is a listed link with no box, so the
+  // cursor goes back to the row's list, as after a spec or a payment (ruling 3; the owner's answer
+  // for rows with no box, applied here by the lane).
+  const raiseListRef = useRef<HTMLSelectElement>(null);
+  async function raisePicked() {
+    if (pickedTarget && (await createCertFor(pickedTarget))) focusWhenShown(() => raiseListRef.current);
   }
 
   // §5.16: a caller without certs.view sees the section saying why, never a silently empty one.
@@ -303,7 +317,7 @@ export function CertificationsSection({
     return (
       <section className={`${CARD} mb-6`}>
         <h2 className="mb-2 font-medium">Certifications</h2>
-        <p className="text-sm text-ink-500">{viewGate.title ?? "You do not have permission to view certifications."}</p>
+        <PermissionNotice gate={viewGate} />
       </section>
     );
   }
@@ -381,7 +395,8 @@ export function CertificationsSection({
       <div className="mb-3 border-t pt-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="cert-raise-target" className="text-ink-500">Raise a certification</label>
-          <select id="cert-raise-target" value={picked} onChange={(e) => setPicked(e.target.value)}
+          <select ref={raiseListRef} id="cert-raise-target" value={picked} onChange={(e) => setPicked(e.target.value)}
+                  onKeyDown={(e) => addRowEnter(e, createGate.disabled || creating !== null || pickedTarget === null, () => void raisePicked())}
                   disabled={createGate.disabled}
                   title={createGate.title}
                   className={`${INPUT_COMPACT} disabled:cursor-not-allowed disabled:bg-surface-50`}>
@@ -393,12 +408,12 @@ export function CertificationsSection({
             ))}
             {shipments.map((s) => (
               <option key={s.id} value={targetKey({ scope: "SHIPMENT", shipperId: s.id })}>
-                By shipment — Shipper #{s.shipperNumber}
+                By shipment — Packing List {s.shipperNumber}
               </option>
             ))}
           </select>
           <button type="button"
-                  onClick={() => { if (pickedTarget) void createCertFor(pickedTarget); }}
+                  onClick={() => void raisePicked()}
                   disabled={createGate.disabled || creating !== null || pickedTarget === null}
                   title={createGate.title}
                   className={BUTTON_PRIMARY_COMPACT}>
@@ -407,9 +422,11 @@ export function CertificationsSection({
         </div>
         {/* §5.16 again, one level down: the shipment options are ABSENT for a reason, and the
             picker says which rather than looking like this order has never shipped. */}
-        {!shipmentsGate.allowed ? (
+        {shipmentsGate.unread !== undefined ? (
+          <PermissionNotice gate={shipmentsGate} />
+        ) : !shipmentsGate.allowed ? (
           <p className="mt-1 text-xs text-ink-500">
-            Shipment-scope targets are not listed — {shipmentsGate.title ?? "you do not have permission to view shipments"}.
+            Shipment-scope targets are not listed — they require {permissionPhrase(["shipping.view"])}.
           </p>
         ) : shipmentsError !== null ? (
           <p className="mt-1 text-xs text-accent-600">
@@ -418,7 +435,9 @@ export function CertificationsSection({
         ) : null}
       </div>
 
-      {loaded && !loadError && rows.length === 0 ? (
+      {!loaded ? (
+        <p className="text-sm text-ink-500">Loading…</p>
+      ) : !loadError && rows.length === 0 ? (
         <p className="text-sm text-ink-500">
           {certRequired ? "No certifications yet." : "None — this order does not require a certification."}
         </p>

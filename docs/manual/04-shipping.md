@@ -130,9 +130,9 @@ line on the shipment reads a Net of 0.00 and a Gross equal to its Tare.
 When a grid has nothing left to add, its picker is disabled and the reason stands as plain text
 beside it: *"Every order line is on this shipment"*, and the same for containers and serials. On a
 saved shipment the pickers are filled from the order, which takes permission to view orders.
-Without it the text reads *"Requires orders.view"* instead, and the **Add order** list is greyed
+Without it the text reads *"Requires the Orders view permission."* instead, and the **Add order** list is greyed
 out with the same words. While a grid on a saved shipment is still checking your access and reading
-its saved record, the text beside its picker reads *"Checking access to this editor…"*, and so do
+its saved record, the text beside its picker reads *"Loading…"*, and so do
 the tooltips on its controls when nothing else stops you editing. If that read fails, both read
 *"This editor is unavailable."*; if what it read, or the changes retained in this tab, cannot be
 used, both read *"This editor could not be loaded."*, as the notice above the grid does.
@@ -165,19 +165,20 @@ When you save, you may get an amber list. None of it blocks the save:
 The title row reads **Packing list #N**, with the customer and, once printed, the BOL number
 under it, and holds **Print shipping ticket**, **Also print certifications**, **Print BOL**,
 **Reverse shipment** and **Void shipment**. Four tabs hold the sections, and a tab with unsaved
-grid edits says so on its name: **Orders & quantities** has the **Add order** card, then one
+grid edits, or a header box marked Not saved, says so on its name: **Orders & quantities** has the **Add order** card, then one
 panel per order, each with its own **Save lines** / **Save containers** / **Save serials**
 buttons and its own totals, then **Shipment totals**; **Header & freight** has the header fields,
 which save as you leave each one, or when you press **Enter** in a single-line box, which keeps
 the cursor there — a green **Saved** shows beside a box while it holds what was saved, and there
 is no Save button up here; **Documents** and **History** are their own tabs. The **At a glance**
-card beside the tabs shows the orders on the shipment and its net, tare and gross as the grids
-stand, and carries the print messages.
+card beside the tabs shows the shipment's pieces shipped (every line's ship-now quantity added up)
+and its net, tare and gross, all as the grids stand, and carries the print messages. While a
+ship-now box holds something that is not a whole number, pieces shipped reads *Incomplete*.
 
 **Ship-to address** always shows the address the shipment has, even one since made inactive or
 deleted, and *Ships to:* under the header fields spells it out. Picking a different one needs
 permission to view customers: without it the list holds only the shipment's address and *— none —*,
-with *"Requires customers.view"* beside it, so you can clear the address but only someone who can
+with *"Requires the Customers view permission."* beside it, so you can clear the address but only someone who can
 view customers can set one again.
 
 Each unsaved grid also offers **Discard**, which restores only that grid's saved values and
@@ -194,8 +195,23 @@ container rows shows an empty **Tare each (lb)** box until you type a figure and
 its own check, the reason shows in red under that grid's Save button. The message goes when that
 grid's changes are saved or discarded, or when no unsaved change is left in it. A refused
 **Remove order** shows under that button, in the panel's heading. The red line at the top of the
-page is for the page's own controls: the header fields, **Add order**, **Void shipment** and
-**Reverse**. A print reports in the At a glance card, a single order's ticket included.
+page is for the page's own controls: the header fields (but for a text that is too long, which
+says so under its box), **Add order**, **Void shipment** and **Reverse**. A print reports in the At a glance card, a single order's ticket included.
+
+**Ship date** saves when you leave the box or press **Enter**, not while you type, so it can
+be typed part by part or picked from the calendar first. It may not be blank: a date emptied, or
+left half-typed or impossible, is refused in the red line at the top of the page (*"Enter a ship
+date."*) and the box goes back to the saved date.
+
+**A header text that is too long stays in its box.** **Route**, **Comments**, **Freight class**,
+**Freight description**, **Pro number** and **SCAC** each have a limit. A text past it is not
+sent: it stays in the box, marked **Not saved**, with the reason in red under the box (*"Route
+must be at most 200 characters."*) and a **Restore** button that puts the saved value back.
+Shorten it and leave the box and it saves (in a one-line box **Enter** saves too). While one
+stands, **Header &
+freight** shows **Unsaved changes**, the app asks before you leave the page, and every print
+control is disabled with the reason *"Save the changes first, or restore a value marked Not saved
+— a print archives what the server holds"*.
 
 **Add order** adds another order to an existing shipment. It must be the same customer —
 otherwise you get *"Order #1042 does not belong to the same customer as this shipment"* — and it
@@ -342,7 +358,7 @@ Void is refused, with the button greyed out and the reason in its tooltip, when:
 
 ## Reversals
 
-**Reverse shipment** sits beside Void in the title row; it asks about unsaved grid edits first, then
+**Reverse shipment** sits beside Void in the title row; it asks about unsaved grid edits, or a header box marked Not saved, first, then
 for a reason, each in a dialog. A **reversal** is the correction for a shipment you cannot simply void — typically because the
 order has already been invoiced and finalized. Rather than erase anything, it creates a **second,
 paired document**: its own packing list number, its own shipment sequence on each order, and the

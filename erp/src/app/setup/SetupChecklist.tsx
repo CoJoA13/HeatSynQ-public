@@ -57,7 +57,7 @@ export function DismissChecklistView({ dismissed, busy, editGate, onDismiss }: {
 }
 
 export function SetupChecklist() {
-  const { permissions: perms, error: permsError } = usePermissions();
+  const { permissions: perms } = usePermissions();
   const viewGate = gate(perms, "admin.view");
   // The page is viewable with admin.view, but the confirm/dismiss controls PUT /api/setup/state
   // (admin.edit) — disable them for a read-only admin so they never see a control that 403s (Codex).
@@ -102,13 +102,11 @@ export function SetupChecklist() {
     }
   }
 
-  if (permsError || perms === undefined || !viewGate.allowed) {
+  if (!viewGate.allowed) {
     return (
       <GateNotice
         header={<PageHeader title="Setup checklist" />}
-        permsError={permsError}
-        loading={perms === undefined}
-        deniedMessage={viewGate.title ?? "You do not have permission to view setup."}
+        gate={viewGate}
       />
     );
   }

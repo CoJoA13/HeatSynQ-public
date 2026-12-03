@@ -40,7 +40,8 @@ describe("tsv parser", () => {
   it("overflowError tolerates trailing empties but rejects real extra content", () => {
     expect(overflowError(["a", "b", ""], ["one", "two"])).toBeNull();
     expect(overflowError(["a", "b", "   "], ["one", "two"])).toBeNull();
-    expect(overflowError(["a", "b", "c"], ["one", "two"])).toMatch(/Too many columns/);
+    // Ruling 17 (T-60, T-108, T-140): the sentence names the columns by the labels it is handed.
+    expect(overflowError(["a", "b", "c"], ["One", "Two"])).toBe("too many columns: expected 2 (One, Two) but got 3.");
     expect(overflowError(["a"], ["one", "two"])).toBeNull();
   });
 });

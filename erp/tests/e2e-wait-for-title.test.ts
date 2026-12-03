@@ -37,14 +37,14 @@ const FROZEN =
 
 describe("waitForTitle (e2e/lib/ui.mjs)", () => {
   it("waits past the titles a gate shows first, for the string it was asked for", async () => {
-    const control = titles("Requires shipping.edit", "Resolve draft recovery before editing.", FROZEN);
+    const control = titles("Requires the Shipping edit permission.", "Resolve draft recovery before editing.", FROZEN);
     await waitForTitle(control, FROZEN, "a Lines input");
     // Three reads. A helper that returned on either title a gate shows first would have made fewer.
     expect(control.asked).toHaveLength(3);
   });
 
   it("reads the `title` attribute on every poll, and no other", async () => {
-    const control = titles("Requires shipping.edit", FROZEN);
+    const control = titles("Requires the Shipping edit permission.", FROZEN);
     await waitForTitle(control, FROZEN, "a Lines input");
     expect(control.asked.map(([name]) => name)).toEqual(["title", "title"]);
     // A wait for no title is the one a wrong name would pass in a browser: an attribute the
@@ -55,7 +55,7 @@ describe("waitForTitle (e2e/lib/ui.mjs)", () => {
   });
 
   it("takes a RegExp, and a title that never matches it fails", async () => {
-    await waitForTitle(titles("Requires shipping.edit", FROZEN), /^This shipment cannot be changed — Invoice 300 /, "a Lines input");
+    await waitForTitle(titles("Requires the Shipping edit permission.", FROZEN), /^This shipment cannot be changed — Invoice 300 /, "a Lines input");
     await expect(waitForTitle(titles(null), /Invoice/, "a Lines input", 300)).rejects.toMatchObject({
       code: "ERR_ASSERTION",
       message: "Timed out waiting for a Lines input to carry the title /Invoice/; last read null",
@@ -63,17 +63,17 @@ describe("waitForTitle (e2e/lib/ui.mjs)", () => {
   });
 
   it("fails through node:assert, naming the control and the last title read", async () => {
-    await expect(waitForTitle(titles("Requires shipping.edit"), FROZEN, "a Lines input", 300)).rejects.toMatchObject({
+    await expect(waitForTitle(titles("Requires the Shipping edit permission."), FROZEN, "a Lines input", 300)).rejects.toMatchObject({
       code: "ERR_ASSERTION",
-      message: `Timed out waiting for a Lines input to carry the title ${FROZEN}; last read "Requires shipping.edit"`,
+      message: `Timed out waiting for a Lines input to carry the title ${FROZEN}; last read "Requires the Shipping edit permission."`,
     });
   });
 
   it("takes null for no title: an element that carries none, never an element that is missing", async () => {
-    await waitForTitle(titles(notAttached(), "Requires shipping.edit", null), null, "Route");
-    await expect(waitForTitle(titles("Requires shipping.edit"), null, "Route", 300)).rejects.toMatchObject({
+    await waitForTitle(titles(notAttached(), "Requires the Shipping edit permission.", null), null, "Route");
+    await expect(waitForTitle(titles("Requires the Shipping edit permission."), null, "Route", 300)).rejects.toMatchObject({
       code: "ERR_ASSERTION",
-      message: 'Timed out waiting for Route to carry no title; last read "Requires shipping.edit"',
+      message: 'Timed out waiting for Route to carry no title; last read "Requires the Shipping edit permission."',
     });
     await expect(waitForTitle(titles(notAttached()), null, "Route", 300)).rejects.toMatchObject({
       code: "ERR_ASSERTION",
@@ -93,9 +93,9 @@ describe("waitForTitle (e2e/lib/ui.mjs)", () => {
       message: `Timed out waiting for Remove order to carry no title; last read nothing (the read was rejected: ${TWO_MATCH})`,
     });
     // The cause named is the last read's: a rejection the page got past is not blamed.
-    await expect(waitForTitle(titles(new Error(TWO_MATCH), "Requires shipping.edit"), FROZEN, "Remove order", 300))
+    await expect(waitForTitle(titles(new Error(TWO_MATCH), "Requires the Shipping edit permission."), FROZEN, "Remove order", 300))
       .rejects.toMatchObject({
-        message: `Timed out waiting for Remove order to carry the title ${FROZEN}; last read "Requires shipping.edit"`,
+        message: `Timed out waiting for Remove order to carry the title ${FROZEN}; last read "Requires the Shipping edit permission."`,
       });
   });
 

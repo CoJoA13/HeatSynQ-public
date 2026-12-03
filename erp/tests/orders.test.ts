@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { ZodError } from "zod";
+import { refusedTooBig } from "./helpers/zod-too-big";
 import { prisma, truncateAll, seedOrderGatePrereqs } from "./helpers/db";
 import { readXlsx } from "./helpers/xlsx";
 import { runWithContext } from "@/server/context";
@@ -51,7 +52,7 @@ async function giveSteps(partId: string, codeId: string, revisionNumber = 1) {
 }
 
 /**
- * ACME with a lead part (DEMO-RG-1001, loadQty 336) and a sibling rider (DEMO-RG-1002). Only the lead
+ * ACME with a lead part (DEMO-RG-1001, loadQty 320) and a sibling rider (DEMO-RG-1002). Only the lead
  * carries a step-bearing revision — riders are deliberately exempt from the orderability check
  * (spec §12.4), and leaving the rider without one keeps that exemption under test on every
  * happy-path save rather than in a single dedicated case.
@@ -61,20 +62,20 @@ async function fixture() {
   const code = await prisma.processStepCode.create({ data: { code: "HT-01", name: "Austenitize" } });
   const lead = await prisma.part.create({
     data: { customerId: customer.id, partNumber: "DEMO-RG-1001", name: "Ring gear",
-      eachWeight: "13.5000", loadQty: 336 },
+      eachWeight: "12.5000", loadQty: 320 },
   });
   const rider = await prisma.part.create({
-    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "13.5000" },
+    data: { customerId: customer.id, partNumber: "DEMO-RG-1002", name: "Ring gear B", eachWeight: "12.5000" },
   });
   const leadRev = await giveSteps(lead.id, code.id);
   const containerType = await prisma.containerType.create({ data: { name: "Basket" } });
   return { customer, code, lead, rider, leadRev, containerType };
 }
 
-/** The mockup order (spec §12.2): two sibling lines totalling 4,500 pcs / 60,750 lb. */
+/** The fixture order (spec §12.2): two sibling lines totalling 4,300 pcs / 53,750 lb. */
 const mockupLines = (leadId: string, riderId: string) => [
-  { partId: leadId, qty: 3000, weight: "40500.00" },
-  { partId: riderId, qty: 1500, weight: "20250.00" },
+  { partId: leadId, qty: 3000, weight: "37500.00" },
+  { partId: riderId, qty: 1300, weight: "16250.00" },
 ];
 
 /**
@@ -167,11 +168,11 @@ describe("createOrder: the two-line sibling order", () => {
 
     expect(order.lines).toHaveLength(2);
     expect(order.lines[0]).toMatchObject({ position: 1, partId: lead.id, revisionNumber: 1, qty: 3000 });
-    expect(order.lines[0].weight).toBe(40500);
+    expect(order.lines[0].weight).toBe(37500);
     expect(order.lines[0].part).toMatchObject({
       id: lead.id, partNumber: "DEMO-RG-1001", name: "Ring gear", customer: { code: "ACME" },
     });
-    expect(order.lines[1]).toMatchObject({ position: 2, partId: rider.id, revisionNumber: null, qty: 1500 });
+    expect(order.lines[1]).toMatchObject({ position: 2, partId: rider.id, revisionNumber: null, qty: 1300 });
 
     // The lock is the point: the revision the order quotes is now frozen.
     const locked = await prisma.partProcessRevision.findFirstOrThrow({ where: { id: leadRev.id } });
@@ -219,11 +220,11 @@ describe("createOrder: the two-line sibling order", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, lines: mockupLines(lead.id, rider.id),
     }));
-    expect(onTheWire(order)).toEqual([13.5, 1.2345]);
-    expect(onTheWire(await getOrder(order.id))).toEqual([13.5, 1.2345]);
+    expect(onTheWire(order)).toEqual([12.5, 1.2345]);
+    expect(onTheWire(await getOrder(order.id))).toEqual([12.5, 1.2345]);
     const leadLineId = order.lines[0].id;
     const saved = await asSystem(() => updateLine(order.id, leadLineId, { qty: 2999 }));
-    expect(onTheWire(saved)).toEqual([13.5, 1.2345]);
+    expect(onTheWire(saved)).toEqual([12.5, 1.2345]);
 
     // The part's each weight is corrected after the order exists.
     await prisma.part.update({ where: { id: lead.id }, data: { eachWeight: "2.5000" } });
@@ -283,24 +284,24 @@ describe("createOrder: the two-line sibling order", () => {
     expect(order.containers[0].customerContainerId).toBe("");
   });
 
-  it("auto-splits the mockup order into 14 loads whose weights sum exactly", async () => {
+  it("auto-splits the fixture order into 14 loads whose weights sum exactly", async () => {
     const { customer, lead, rider } = await fixture();
 
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, lines: mockupLines(lead.id, rider.id),
     }));
 
-    // 4,500 pcs under the lead's 336/load cap: 13 full loads + a 132-piece remainder.
+    // 4,300 pcs under the lead's 320/load cap: 13 full loads + a 140-piece remainder.
     expect(order.loads).toHaveLength(14);
     expect(order.loads.map((l) => l.loadNumber)).toEqual([...Array(14)].map((_, i) => i + 1));
-    expect(order.loads.slice(0, 13).every((l) => l.qty === 336)).toBe(true);
-    expect(order.loads[13].qty).toBe(132);
-    expect(order.loads[0].weight).toBe(4536);
-    expect(order.loads[13].weight).toBe(1782);
+    expect(order.loads.slice(0, 13).every((l) => l.qty === 320)).toBe(true);
+    expect(order.loads[13].qty).toBe(140);
+    expect(order.loads[0].weight).toBe(4000);
+    expect(order.loads[13].weight).toBe(1750);
 
     // Exact to the cent — the last load absorbs the rounding (load-split.ts's contract).
-    expect(order.loads.reduce((s, l) => s + Math.round((l.weight ?? 0) * 100), 0)).toBe(6_075_000);
-    expect(order.loads.reduce((s, l) => s + (l.qty ?? 0), 0)).toBe(4500);
+    expect(order.loads.reduce((s, l) => s + Math.round((l.weight ?? 0) * 100), 0)).toBe(5_375_000);
+    expect(order.loads.reduce((s, l) => s + (l.qty ?? 0), 0)).toBe(4300);
   });
 
   it("passes the lead part's weight cap through as a number, not a Decimal", async () => {
@@ -325,11 +326,11 @@ describe("createOrder: the two-line sibling order", () => {
     await giveSteps(rider.id, code.id); // the rider has no loadQty/loadWeight
 
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: rider.id, qty: 40, weight: "540.00" }],
+      customerId: customer.id, lines: [{ partId: rider.id, qty: 40, weight: "500.00" }],
     }));
 
     expect(order.loads).toHaveLength(1);
-    expect(order.loads[0]).toMatchObject({ loadNumber: 1, qty: 40, weight: 540 });
+    expect(order.loads[0]).toMatchObject({ loadNumber: 1, qty: 40, weight: 500 });
   });
 
   // Fix-wave R2 finding 3: nothing used to stop a huge qty under a tiny loadQty cap from
@@ -366,7 +367,7 @@ describe("createOrder: the two-line sibling order", () => {
 
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 10, weight: "135.00" }],
+      lines: [{ partId: lead.id, qty: 10, weight: "125.00" }],
       containers: [
         { typeId: containerType.id, count: 3, pieces: 100, tareEach: "42.50", scaleGross: "980.00" },
         { typeId: crate.id, count: 1 },
@@ -413,7 +414,7 @@ describe("createOrder: numbering", () => {
 
   it("two concurrent saves get distinct, consecutive numbers and never share one", async () => {
     const { customer, lead } = await fixture();
-    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }] };
+    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }] };
 
     const numbers = await createConcurrently([input, input]);
 
@@ -429,7 +430,7 @@ describe("createOrder: numbering", () => {
     await asSystem(() => setSetting("order_number_next", 5200));
 
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     expect(order.orderNumber).toBe(5200);
@@ -440,7 +441,7 @@ describe("createOrder: numbering", () => {
     const { customer, lead, rider } = await fixture(); // the rider has no process steps
 
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({ status: 400 });
 
     expect(await prisma.order.count()).toBe(0);
@@ -449,7 +450,7 @@ describe("createOrder: numbering", () => {
 
     // The next good save still gets the first number — nothing was burned.
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.orderNumber).toBe(1000);
   });
@@ -478,7 +479,7 @@ describe("createOrder: clientRequestId idempotency", () => {
     const { customer, lead } = await fixture();
     const input = {
       customerId: customer.id, clientRequestId: NONCE,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     };
 
     const first = await asSystem(() => createOrder(input));
@@ -500,7 +501,7 @@ describe("createOrder: clientRequestId idempotency", () => {
     const { customer, lead } = await fixture();
     const result = await asSystem(() => createOrder({
       customerId: customer.id, clientRequestId: NONCE,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(result.deduped).toBeUndefined();
     expect(Object.keys(result).sort()).toEqual(["order", "printExpectation", "warnings"]);
@@ -509,7 +510,7 @@ describe("createOrder: clientRequestId idempotency", () => {
 
   it("different clientRequestIds are different intents — two orders, two numbers", async () => {
     const { customer, lead } = await fixture();
-    const base = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }] };
+    const base = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }] };
 
     const a = await asSystem(() => createOrder({ ...base, clientRequestId: NONCE }));
     const b = await asSystem(() => createOrder({
@@ -523,7 +524,7 @@ describe("createOrder: clientRequestId idempotency", () => {
 
   it("omitting clientRequestId keeps the old behaviour exactly — nothing dedupes", async () => {
     const { customer, lead } = await fixture();
-    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }] };
+    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }] };
 
     const a = await asSystem(() => createOrder(input));
     const b = await asSystem(() => createOrder(input));
@@ -541,7 +542,7 @@ describe("createOrder: clientRequestId idempotency", () => {
     const { customer, lead } = await fixture();
     const input = {
       customerId: customer.id, clientRequestId: NONCE,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     };
 
     const settled = await Promise.allSettled([
@@ -566,7 +567,7 @@ describe("createOrder: clientRequestId idempotency", () => {
     const { customer, lead } = await fixture();
     await expect(asSystem(() => createOrder({
       customerId: customer.id, clientRequestId: "not-a-uuid",
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }))).rejects.toBeInstanceOf(ZodError);
   });
 
@@ -577,7 +578,7 @@ describe("createOrder: clientRequestId idempotency", () => {
     const { customer, lead } = await fixture();
     const input = {
       customerId: customer.id, clientRequestId: NONCE,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     };
     const first = await asSystem(() => createOrder(input));
     await asSystem(() => voidOrder(first.order.id, "wrong customer"));
@@ -596,7 +597,7 @@ describe("createOrder: dates", () => {
   it("defaults receivedDate to today", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.receivedDate).toBe(formatDateOnly(todayDateOnly()));
   });
@@ -607,7 +608,7 @@ describe("createOrder: dates", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, receivedDate: "2026-08-07",
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.requestDate).toBe("2026-08-14"); // plant default 5, Friday → Friday
     expect(order.requestDate).toBe(formatDateOnly(addBusinessDays(parseDateOnly("2026-08-07"), 5)));
@@ -619,7 +620,7 @@ describe("createOrder: dates", () => {
 
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, receivedDate: "2026-08-07",
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.requestDate).toBe(formatDateOnly(addBusinessDays(parseDateOnly("2026-08-07"), 7)));
   });
@@ -642,7 +643,7 @@ describe("createOrder: dates", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, receivedDate: "2026-08-07", requestDate: "2026-09-01",
-      targetDate: "2026-09-03", lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      targetDate: "2026-09-03", lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order).toMatchObject({
       receivedDate: "2026-08-07", requestDate: "2026-09-01", targetDate: "2026-09-03",
@@ -650,14 +651,14 @@ describe("createOrder: dates", () => {
 
     const { order: noTarget } = await asSystem(() => createOrder({
       customerId: customer.id, targetDate: null,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(noTarget.targetDate).toBeNull();
   });
 
   it("rejects a malformed or non-existent date, naming the field", async () => {
     const { customer, lead } = await fixture();
-    const lines = [{ partId: lead.id, qty: 1, weight: "13.50" }];
+    const lines = [{ partId: lead.id, qty: 1, weight: "12.50" }];
 
     await expect(asSystem(() => createOrder({ customerId: customer.id, receivedDate: "2026-02-30", lines })))
       .rejects.toMatchObject({
@@ -677,7 +678,7 @@ describe("createOrder: rejections", () => {
 
   it("rejects an unknown or soft-deleted customer", async () => {
     const { customer, lead } = await fixture();
-    const lines = [{ partId: lead.id, qty: 1, weight: "13.50" }];
+    const lines = [{ partId: lead.id, qty: 1, weight: "12.50" }];
 
     await expect(asSystem(() => createOrder({ customerId: "nope", lines })))
       .rejects.toMatchObject({ status: 400, message: "That customer does not exist" });
@@ -692,7 +693,7 @@ describe("createOrder: rejections", () => {
     await prisma.customer.update({ where: { id: customer.id }, data: { active: false } });
 
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({ status: 400, message: "That customer is inactive" });
   });
 
@@ -706,7 +707,7 @@ describe("createOrder: rejections", () => {
 
     await expect(asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }, { partId: theirs.id, qty: 1, weight: "1.00" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }, { partId: theirs.id, qty: 1, weight: "1.00" }],
     }))).rejects.toMatchObject({
       status: 400, message: "Line 2 (OTHR · X-9): that part belongs to another customer",
     });
@@ -717,7 +718,7 @@ describe("createOrder: rejections", () => {
     await prisma.part.update({ where: { id: lead.id }, data: { active: false } });
 
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({
       status: 400, message: "Line 1 (ACME · DEMO-RG-1001): that part is inactive",
     });
@@ -732,7 +733,7 @@ describe("createOrder: rejections", () => {
 
     await prisma.part.update({ where: { id: lead.id }, data: { deletedAt: new Date() } });
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({ status: 400, message: "Line 1: that part does not exist" });
   });
 
@@ -747,7 +748,7 @@ describe("createOrder: rejections", () => {
 
     // Lead second: the same part in position 1 is refused.
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({ status: 400, message: "This part has no process steps" });
   });
 
@@ -767,7 +768,7 @@ describe("createOrder: rejections", () => {
     const { customer, lead } = await fixture();
 
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: "nope", count: 1 }],
     }))).rejects.toMatchObject({ status: 400, message: "That container type does not exist" });
 
@@ -780,7 +781,7 @@ describe("createOrder: rejections", () => {
     await prisma.containerType.update({ where: { id: containerType.id }, data: { deletedAt: new Date() } });
 
     await expect(asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: containerType.id, count: 1 }],
     }))).rejects.toMatchObject({ status: 400, message: "That container type does not exist" });
   });
@@ -792,7 +793,7 @@ describe("createOrder: rejections", () => {
   // capped to the Int4 max, so the rejection happens at zod, before the transaction ever opens.
   it("rejects container count/pieces above the Postgres Int4 range with a field-anchored 400, not a 500", async () => {
     const { customer, lead, containerType } = await fixture();
-    const base = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }] };
+    const base = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }] };
 
     let overCount: unknown;
     try {
@@ -892,9 +893,9 @@ describe("createOrder: serials", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 2, weight: "27.00",
+        { partId: lead.id, qty: 2, weight: "25.00",
           serials: [{ serial: "EC001", description: "heat 44A" }, { serial: "EC002" }] },
-        { partId: rider.id, qty: 1, weight: "13.50", serials: [{ serial: "EC003" }] },
+        { partId: rider.id, qty: 1, weight: "12.50", serials: [{ serial: "EC003" }] },
       ],
     }));
 
@@ -910,7 +911,7 @@ describe("createOrder: serials", () => {
 
     await expect(asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 3, weight: "40.50",
+      lines: [{ partId: lead.id, qty: 3, weight: "37.50",
         serials: [{ serial: "EC001" }, { serial: "EC002" }, { serial: "EC001" }] }],
     }))).rejects.toMatchObject({
       status: 400, message: 'Line 1 (ACME · DEMO-RG-1001): serial "EC001" is entered twice',
@@ -926,8 +927,8 @@ describe("createOrder: serials", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 1, weight: "13.50", serials: [{ serial: "EC001" }] },
-        { partId: rider.id, qty: 1, weight: "13.50", serials: [{ serial: "EC001" }] },
+        { partId: lead.id, qty: 1, weight: "12.50", serials: [{ serial: "EC001" }] },
+        { partId: rider.id, qty: 1, weight: "12.50", serials: [{ serial: "EC001" }] },
       ],
     }));
 
@@ -960,7 +961,7 @@ describe("createOrder: warnings", () => {
 
     const { warnings } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50", serials: [{ serial: "EC001" }] }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50", serials: [{ serial: "EC001" }] }],
     }));
     expect(warnings).toEqual([]);
   });
@@ -970,7 +971,7 @@ describe("createOrder: warnings", () => {
     await prisma.customer.update({ where: { id: customer.id }, data: { creditHold: true } });
 
     const { order, warnings } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     expect(warnings).toEqual(["ACME · Acme Gear is on credit hold"]);
@@ -983,7 +984,7 @@ describe("createOrder: warnings", () => {
     await prisma.part.update({ where: { id: lead.id }, data: { serializationRequired: true } });
 
     const { warnings } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     expect(warnings).toEqual([
@@ -1026,7 +1027,7 @@ describe("createOrder: audit", () => {
     // SNAPSHOT_INCLUDE's update snapshots.
     const lines = after.lines as Record<string, unknown>[];
     expect(lines.map((l) => l.position)).toEqual([1, 2]);
-    expect(lines[0]).toMatchObject({ partNumber: "DEMO-RG-1001", revisionNumber: 1, qty: 3000, weight: 40500 });
+    expect(lines[0]).toMatchObject({ partNumber: "DEMO-RG-1001", revisionNumber: 1, qty: 3000, weight: 37500 });
     expect(lines[1]).toMatchObject({ partNumber: "DEMO-RG-1002", revisionNumber: null });
 
     // A name beside the id, never a cuid alone: `typeName` rides with `typeId`, the rule
@@ -1090,7 +1091,7 @@ describe("createOrder: audit", () => {
   it("still carries the customerContainerId key (as \"\") in the create audit entry when the container omits it", async () => {
     const { customer, lead, containerType } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: containerType.id, count: 1 }], // no customerContainerId
     }));
 
@@ -1105,7 +1106,7 @@ describe("createOrder: audit", () => {
   it("puts no fileData-shaped key anywhere in the create snapshot", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await prisma.storedDocument.create({
       data: { orderId: order.id, kind: "TRAVELER", fileData: Buffer.from("pdf") },
@@ -1131,7 +1132,7 @@ describe("createOrder: draft", () => {
     await prisma.orderDraft.create({ data: { userId: other.id, payload: { customerId: customer.id } } });
 
     await asUser(user.id, () => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     expect((await prisma.orderDraft.findFirstOrThrow({ where: { userId: user.id } })).payload).toBeNull();
@@ -1148,7 +1149,7 @@ describe("createOrder: draft", () => {
     await prisma.orderDraft.create({ data: { userId: user.id, payload: { customerId: customer.id } } });
 
     await expect(asUser(user.id, () => createOrder({
-      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: rider.id, qty: 1, weight: "12.50" }],
     }))).rejects.toMatchObject({ status: 400 });
 
     expect((await prisma.orderDraft.findFirstOrThrow({ where: { userId: user.id } })).payload)
@@ -1158,7 +1159,7 @@ describe("createOrder: draft", () => {
   it("saves fine for an actor with no user row at all (system actor)", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.orderNumber).toBe(1000);
   });
@@ -1172,7 +1173,7 @@ describe("createOrder + step edits: the locked revision (spec §12.3)", () => {
     const step = await prisma.partProcessStep.findFirstOrThrow({ where: { revision: { partId: lead.id } } });
 
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.lines[0].revisionNumber).toBe(1);
     const lockedBefore = await getRevision(lead.id, 1);
@@ -1205,7 +1206,7 @@ describe("createOrder + step edits: the locked revision (spec §12.3)", () => {
   it("racing a step edit still leaves the order quoting a LOCKED, frozen revision", async () => {
     const { customer, lead } = await fixture();
     const step = await prisma.partProcessStep.findFirstOrThrow({ where: { revision: { partId: lead.id } } });
-    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }] };
+    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }] };
 
     const savePromise = asSystem(() => createOrder(input));
     const editPromise = asSystem(() => saveProcessEdit(lead.id, setInstruction(step.id, "after")));
@@ -1234,7 +1235,7 @@ describe("createOrder + step edits: the locked revision (spec §12.3)", () => {
 
   it("a second order quoting the same part re-locks the same revision without cutting a new one", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
 
     const first = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const second = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -1272,7 +1273,7 @@ describe("getOrder", () => {
   it("reports travelerPrinted once any stored document exists", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     await prisma.storedDocument.create({
@@ -1284,12 +1285,12 @@ describe("getOrder", () => {
   it("does not report travelerPrinted for a shipping ticket that names the order (Phase 4)", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     // A one-order shipping ticket stores SHIPPER + this order's id — a traveler it is not.
     const shipper = await prisma.shipper.create({
-      data: { shipperNumber: 90001, customerId: customer.id, shipDate: new Date("2026-07-29") },
+      data: { shipperNumber: 90001, customerId: customer.id, shipDate: new Date("2026-07-23") },
     });
     await prisma.storedDocument.create({
       data: { orderId: order.id, shipperId: shipper.id, kind: "SHIPPER", fileData: Buffer.from("pdf") },
@@ -1300,7 +1301,7 @@ describe("getOrder", () => {
   it("returns a voided order — the hub renders it read-only rather than 404ing", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await prisma.order.update({ where: { id: order.id }, data: { deletedAt: new Date() } });
 
@@ -1311,7 +1312,7 @@ describe("getOrder", () => {
 
   it("lists the other orders in the link group, excluding itself", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const c = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -1345,7 +1346,7 @@ async function board() {
   const acmeLate = await asSystem(() => createOrder({
     customerId: customer.id, poNumber: "PO-222",
     receivedDate: dayFromToday(-2), requestDate: dayFromToday(30),
-    lines: [{ partId: lead.id, qty: 10, weight: "135.00" }],
+    lines: [{ partId: lead.id, qty: 10, weight: "125.00" }],
   }));
   const betaMid = await asSystem(() => createOrder({
     customerId: other.id, poNumber: "PO-333",
@@ -1370,7 +1371,7 @@ describe("listOrders", () => {
     expect(row).toMatchObject({
       orderNumber: 1000, customerCode: "ACME", customerName: "Acme Gear",
       leadPartNumber: "DEMO-RG-1001", poNumber: "PO-111", vsOrderNumber: "VS-900",
-      qty: 4500, weight: 60750, status: "OPEN", voided: false, loadCount: 14, linked: false,
+      qty: 4300, weight: 53750, status: "OPEN", voided: false, loadCount: 14, linked: false,
       light: "did_miss", // request date was yesterday
     });
     expect(row.receivedDate).toBe(dayFromToday(-10));
@@ -1508,7 +1509,7 @@ describe("exportOrders", () => {
 
     const cells = (n: number) => sheet.cell(2, n);
     expect([1, 2, 3, 4, 5, 6, 7].map(cells))
-      .toEqual([1000, "ACME", "Acme Gear", "DEMO-RG-1001", "PO-111", 4500, 60750]);
+      .toEqual([1000, "ACME", "Acme Gear", "DEMO-RG-1001", "PO-111", 4300, 53750]);
     expect([8, 9].map(cells)).toEqual([dayFromToday(-10), dayFromToday(-1)]);
     expect(cells(10)).toBeNull(); // no target date
     expect([11, 12, 13, 14, 15, 16].map(cells))
@@ -1544,7 +1545,7 @@ describe("updateOrder", () => {
   it("PATCHes poNumber/vsOrderNumber/dates/notes and audits a real diff", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, poNumber: "PO-OLD", lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, poNumber: "PO-OLD", lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     const after = await asSystem(() => updateOrder(order.id, {
@@ -1575,7 +1576,7 @@ describe("updateOrder", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, customerJobNo: "JOB-1",
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(order.certRequired).toBe(false);
     expect(order.certScope).toBe("ORDER");
@@ -1595,7 +1596,7 @@ describe("updateOrder", () => {
   it("creates the ORDER-scope cert when an update transitions the order to certRequired + ORDER", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect(await prisma.cert.count({ where: { orderId: order.id } })).toBe(0);
 
@@ -1617,7 +1618,7 @@ describe("updateOrder", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id, targetDate: "2026-09-01",
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     const untouched = await asSystem(() => updateOrder(order.id, { poNumber: "X" }));
@@ -1630,7 +1631,7 @@ describe("updateOrder", () => {
   it("rejects an unrecognized key — customerId and status have no input path", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => updateOrder(order.id, { customerId: "nope" }))).rejects.toBeInstanceOf(ZodError);
     await expect(asSystem(() => updateOrder(order.id, { status: "SHIPPED" }))).rejects.toBeInstanceOf(ZodError);
@@ -1639,7 +1640,7 @@ describe("updateOrder", () => {
   it("rejects a malformed date, naming the field", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => updateOrder(order.id, { requestDate: "13/2026" })))
       .rejects.toMatchObject({ status: 400, message: expect.stringContaining("Request date") });
@@ -1660,16 +1661,16 @@ describe("addLine", () => {
       customerId: customer.id, lines: mockupLines(lead.id, rider.id),
     }));
     const rider2 = await prisma.part.create({
-      data: { customerId: customer.id, partNumber: "DEMO-RG-1004", name: "Ring gear D", eachWeight: "13.5000" },
+      data: { customerId: customer.id, partNumber: "DEMO-RG-1004", name: "Ring gear D", eachWeight: "12.5000" },
     });
 
     const after = await asSystem(() => addLine(order.id, {
-      partId: rider2.id, qty: 7, weight: "94.50", serials: [{ serial: "EC900" }],
+      partId: rider2.id, qty: 7, weight: "87.50", serials: [{ serial: "EC900" }],
     }));
 
     expect(after.lines).toHaveLength(3);
     expect(after.lines[2]).toMatchObject({ position: 3, partId: rider2.id, revisionNumber: null, qty: 7 });
-    expect(after.lines[2].weight).toBe(94.5);
+    expect(after.lines[2].weight).toBe(87.5);
     expect(after.serials.filter((s) => s.lineId === after.lines[2].id).map((s) => s.serial)).toEqual(["EC900"]);
     // The new rider's qty/weight are not reflected in the loads split made at create time: no
     // line mutator re-splits, and the answer carries the loads as they were.
@@ -1679,7 +1680,7 @@ describe("addLine", () => {
   it("rejects a rider belonging to another customer, and writes nothing", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const other = await prisma.customer.create({ data: { code: "OTHR", name: "Other Co" } });
     const theirs = await prisma.part.create({
@@ -1700,7 +1701,7 @@ describe("addLine", () => {
   it("shows the new line in the audit entry's after snapshot", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const rider = await prisma.part.create({
       data: { customerId: customer.id, partNumber: "R-1", eachWeight: "1.0000" },
@@ -1729,9 +1730,9 @@ describe("updateLine", () => {
     }));
     const leadLineId = order.lines[0].id;
 
-    const after = await asSystem(() => updateLine(order.id, leadLineId, { qty: 3500, weight: "47250.00" }));
+    const after = await asSystem(() => updateLine(order.id, leadLineId, { qty: 3500, weight: "43750.00" }));
     expect(after.lines[0]).toMatchObject({ qty: 3500, partId: lead.id, revisionNumber: 1 });
-    expect(after.lines[0].weight).toBe(47250);
+    expect(after.lines[0].weight).toBe(43750);
 
     await expect(asSystem(() => updateLine(order.id, leadLineId, { partId: rider.id })))
       .rejects.toBeInstanceOf(ZodError);
@@ -1782,20 +1783,20 @@ describe("updateLine", () => {
   it("leaves the loads as they were after a qty edit: nothing re-splits them", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 100, weight: "1350.00" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 100, weight: "1250.00" }],
     }));
     const lineId = order.lines[0].id;
-    expect(order.loads).toEqual([{ id: expect.any(String), loadNumber: 1, qty: 100, weight: 1350 }]);
+    expect(order.loads).toEqual([{ id: expect.any(String), loadNumber: 1, qty: 100, weight: 1250 }]);
 
-    const edited = await asSystem(() => updateLine(order.id, lineId, { qty: 150, weight: "2025.00" }));
-    expect(edited.lines[0]).toMatchObject({ qty: 150, weight: 2025 });
+    const edited = await asSystem(() => updateLine(order.id, lineId, { qty: 150, weight: "1875.00" }));
+    expect(edited.lines[0]).toMatchObject({ qty: 150, weight: 1875 });
     expect(edited.loads).toEqual(order.loads);
   });
 
   it("404s an unknown line id", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => updateLine(order.id, "nope", { qty: 2 })))
       .rejects.toMatchObject({ status: 404, message: "Order line not found" });
@@ -1819,14 +1820,14 @@ describe("removeLine", () => {
   it("closes the position gap when a rider is removed, ascending per-row updates", async () => {
     const { customer, lead, rider } = await fixture();
     const rider2 = await prisma.part.create({
-      data: { customerId: customer.id, partNumber: "DEMO-RG-1003", name: "Ring gear C", eachWeight: "13.5000" },
+      data: { customerId: customer.id, partNumber: "DEMO-RG-1003", name: "Ring gear C", eachWeight: "12.5000" },
     });
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 10, weight: "135.00" },
-        { partId: rider.id, qty: 5, weight: "67.50" },
-        { partId: rider2.id, qty: 3, weight: "40.50" },
+        { partId: lead.id, qty: 10, weight: "125.00" },
+        { partId: rider.id, qty: 5, weight: "62.50" },
+        { partId: rider2.id, qty: 3, weight: "37.50" },
       ],
     }));
     const middleLineId = order.lines[1].id;
@@ -1844,8 +1845,8 @@ describe("removeLine", () => {
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 1, weight: "13.50" },
-        { partId: rider.id, qty: 1, weight: "13.50", serials: [{ serial: "EC001" }] },
+        { partId: lead.id, qty: 1, weight: "12.50" },
+        { partId: rider.id, qty: 1, weight: "12.50", serials: [{ serial: "EC001" }] },
       ],
     }));
     const riderLineId = order.lines[1].id;
@@ -1858,7 +1859,7 @@ describe("removeLine", () => {
   it("404s an unknown line id", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => removeLine(order.id, "nope")))
       .rejects.toMatchObject({ status: 404, message: "Order line not found" });
@@ -1904,7 +1905,7 @@ describe("replaceContainers", () => {
     const { customer, lead, containerType } = await fixture();
     const crate = await prisma.containerType.create({ data: { name: "Crate" } });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: containerType.id, count: 1 }],
     }));
 
@@ -1925,7 +1926,7 @@ describe("replaceContainers", () => {
   it("carries customerContainerId through a bulk replace (§3.22)", async () => {
     const { customer, lead, containerType } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     const after = await asSystem(() => replaceContainers(order.id, [
@@ -1937,7 +1938,7 @@ describe("replaceContainers", () => {
   it("rejects an unknown container type and writes nothing", async () => {
     const { customer, lead, containerType } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: containerType.id, count: 1 }],
     }));
 
@@ -1949,7 +1950,7 @@ describe("replaceContainers", () => {
   it("clears every container with an empty list", async () => {
     const { customer, lead, containerType } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: containerType.id, count: 1 }],
     }));
     const after = await asSystem(() => replaceContainers(order.id, []));
@@ -1970,7 +1971,7 @@ describe("replaceContainers saves in place (#493)", () => {
     const { customer, lead, containerType } = await fixture();
     const crate = await prisma.containerType.create({ data: { name: "Crate" } });
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [
         { typeId: containerType.id, count: 2, customerContainerId: "BIN-A" },
         { typeId: crate.id, count: 5, tareEach: "12.00", customerContainerId: "BIN-B" },
@@ -2054,7 +2055,7 @@ describe("replaceContainers saves in place (#493)", () => {
   ])("refuses %s with a 409 and changes nothing", async (_label, ids) => {
     const { order, basket, a, customer, lead } = await twoRows();
     const { order: other } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       containers: [{ typeId: basket.id, count: 9 }],
     }));
     const before = await stored(order.id);
@@ -2098,7 +2099,7 @@ describe("replaceContainers saves in place (#493)", () => {
     let refused: unknown;
     try {
       await asSystem(() => createOrder({
-        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
         containers: [{ id: "x", typeId: containerType.id, count: 1 }],
       }));
     } catch (e) { refused = e; }
@@ -2123,7 +2124,7 @@ describe("an order container under its old key names", () => {
       let refused: unknown;
       try {
         await asSystem(() => createOrder({
-          customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+          customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
           containers: [{ typeId: containerType.id, count: 1, [oldKey]: value }],
         }));
       } catch (e) { refused = e; }
@@ -2138,7 +2139,7 @@ describe("an order container under its old key names", () => {
     "replaceContainers refuses %s as an unrecognized key and leaves the rows alone", async (oldKey, value) => {
       const { customer, lead, containerType } = await fixture();
       const { order } = await asSystem(() => createOrder({
-        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
         containers: [{ typeId: containerType.id, count: 4 }],
       }));
       let refused: unknown;
@@ -2171,7 +2172,7 @@ describe("replaceContainers: races a concurrent containerType delete", () => {
       const { customer, lead } = await fixture();
       const type = await prisma.containerType.create({ data: { name: `Basket ${i}` } });
       const { order } = await asSystem(() => createOrder({
-        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+        customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       }));
 
       const results = await Promise.allSettled([
@@ -2202,7 +2203,7 @@ describe("replaceSerials", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 2, weight: "27.00", serials: [{ serial: "OLD1" }, { serial: "OLD2" }] }],
+      lines: [{ partId: lead.id, qty: 2, weight: "25.00", serials: [{ serial: "OLD1" }, { serial: "OLD2" }] }],
     }));
     const lineId = order.lines[0].id;
 
@@ -2220,7 +2221,7 @@ describe("replaceSerials", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50", serials: [{ serial: "KEEP" }] }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50", serials: [{ serial: "KEEP" }] }],
     }));
     const lineId = order.lines[0].id;
 
@@ -2234,7 +2235,7 @@ describe("replaceSerials", () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 1, weight: "13.50", serials: [{ serial: "KEEP" }] }],
+      lines: [{ partId: lead.id, qty: 1, weight: "12.50", serials: [{ serial: "KEEP" }] }],
     }));
     const after = await asSystem(() => replaceSerials(order.id, order.lines[0].id, []));
     expect(after.serials).toEqual([]);
@@ -2243,7 +2244,7 @@ describe("replaceSerials", () => {
   it("404s an unknown line id", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => replaceSerials(order.id, "nope", [])))
       .rejects.toMatchObject({ status: 404, message: "Order line not found" });
@@ -2288,18 +2289,18 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
   it("refuses addLine, naming the invoice and linking to it", async () => {
     const { customer, lead, rider } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const invoice = await finalize(order.id, customer.id);
 
-    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 2, weight: "27.00" })))
+    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 2, weight: "25.00" })))
       .rejects.toMatchObject({
         status: 400,
         message: expect.stringMatching(
           new RegExp(`A line cannot be added — Invoice ${order.orderNumber} is finalized`)),
       });
     // §5.14: the refusal links to the blocker, not just names it.
-    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 2, weight: "27.00" })))
+    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 2, weight: "25.00" })))
       .rejects.toThrow(new RegExp(`/invoicing/${invoice.id}`));
 
     expect((await getOrder(order.id)).lines).toHaveLength(1); // refused, nothing written
@@ -2308,7 +2309,7 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
   it("refuses updateLine on the same terms", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await finalize(order.id, customer.id);
 
@@ -2324,7 +2325,7 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
   it("a DRAFT invoice freezes nothing — only finalized paper does", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await prisma.invoice.create({
       data: {
@@ -2342,7 +2343,7 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
   it("getOrder carries the finalized invoice's id, and null for none, a draft, a credit or an unlocked invoice", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     expect((await getOrder(order.id)).finalizedInvoiceId).toBeNull();
 
@@ -2378,7 +2379,7 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
   it("unlock -> edit -> re-finalize is the correction route, and it still works", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const invoice = await finalize(order.id, customer.id);
 
@@ -2402,8 +2403,8 @@ describe("addLine / updateLine / removeLine freeze once a finalized invoice cove
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 1, weight: "13.50" },
-        { partId: rider.id, qty: 1, weight: "13.50" },
+        { partId: lead.id, qty: 1, weight: "12.50" },
+        { partId: rider.id, qty: 1, weight: "12.50" },
       ],
     }));
     return { customer, order };
@@ -2468,7 +2469,7 @@ describe("replaceCharges", () => {
   it("bulk-replaces the order's charges, renumbered from 1", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       charges: [{ description: "Freight", amount: "50.00" }],
     }));
 
@@ -2485,11 +2486,118 @@ describe("replaceCharges", () => {
   it("clears every charge with an empty list", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
       charges: [{ description: "Freight", amount: "50.00" }],
     }));
     const after = await asSystem(() => replaceCharges(order.id, []));
     expect(after.charges).toEqual([]);
+  });
+});
+
+// Owner ruling 17 of the 2026-11-26 screen review (sentences approved 2026-11-27, rows T7 to T15).
+// The saved order's sections state a box's ceiling in their own refusal, and that figure is one
+// the schemas here read from src/lib/order-boxes.ts. Every figure below is spelled out, never read
+// from the leaf: a limit moved there reds these cases as it reds the screens' (containers-section,
+// duplicate-serials, charges-section, lines-section-wiring, line-field-saves). At its limit a value
+// is stored and read back; one past it is refused by the schema, at that field's path, before any
+// transaction opens. A box whose schema trims is measured trimmed; the others as sent.
+describe("the saved order's boxes: the server's limits are the ones the screens state (ruling 17)", () => {
+  beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
+
+  /** One order of two lines, the lead and a rider. */
+  async function twoLines() {
+    const made = await fixture();
+    const { order } = await asSystem(() => createOrder({
+      customerId: made.customer.id, lines: mockupLines(made.lead.id, made.rider.id),
+    }));
+    return { ...made, order };
+  }
+
+  it("a line's quantity (T7): 10,000,000 is stored, 10,000,001 refused", async () => {
+    const { order } = await twoLines();
+    const lineId = order.lines[1].id;
+    const after = await asSystem(() => updateLine(order.id, lineId, { qty: 10_000_000 }));
+    expect(after.lines[1].qty).toBe(10_000_000);
+    await refusedTooBig(() => asSystem(() => updateLine(order.id, lineId, { qty: 10_000_001 })), ["qty"], 10_000_000);
+    expect((await getOrder(order.id)).lines[1].qty).toBe(10_000_000);
+  });
+
+  it("an added rider's quantity (T8): 10,000,000 is stored, 10,000,001 refused", async () => {
+    const { order, rider } = await twoLines();
+    const after = await asSystem(() => addLine(order.id, { partId: rider.id, qty: 10_000_000, weight: "1.00" }));
+    expect(after.lines[2].qty).toBe(10_000_000);
+    await refusedTooBig(() => asSystem(() => addLine(order.id, { partId: rider.id, qty: 10_000_001, weight: "1.00" })), ["qty"], 10_000_000);
+    expect((await getOrder(order.id)).lines).toHaveLength(3);
+  });
+
+  it("a container row's Containers and Pieces (T9, T10): 2,147,483,647 is stored, one more refused", async () => {
+    const { order, containerType } = await twoLines();
+    const row = { typeId: containerType.id, count: 1 };
+    const after = await asSystem(() => replaceContainers(order.id, [{ ...row, count: 2_147_483_647, pieces: 2_147_483_647 }]));
+    expect(after.containers[0]).toMatchObject({ count: 2_147_483_647, pieces: 2_147_483_647 });
+    await refusedTooBig(() => asSystem(() => replaceContainers(order.id, [{ ...row, count: 2_147_483_648 }])), [0, "count"], 2_147_483_647);
+    await refusedTooBig(() => asSystem(() => replaceContainers(order.id, [{ ...row, pieces: 2_147_483_648 }])), [0, "pieces"], 2_147_483_647);
+    expect((await getOrder(order.id)).containers[0]).toMatchObject({ count: 2_147_483_647, pieces: 2_147_483_647 });
+  });
+
+  it("a container row's Cust Cont Id (T11): 60 characters are stored as sent, 61 refused, and it is not trimmed", async () => {
+    const { order, containerType } = await twoLines();
+    const row = { typeId: containerType.id, count: 1 };
+    const id = ` ${"B".repeat(59)}`;
+    const after = await asSystem(() => replaceContainers(order.id, [{ ...row, customerContainerId: id }]));
+    expect(after.containers[0].customerContainerId).toBe(id);
+    await refusedTooBig(() => asSystem(() => replaceContainers(order.id, [{ ...row, customerContainerId: "B".repeat(61) }])),
+      [0, "customerContainerId"], 60);
+    await refusedTooBig(() => asSystem(() => replaceContainers(order.id, [{ ...row, customerContainerId: `${"B".repeat(60)} ` }])),
+      [0, "customerContainerId"], 60);
+    expect((await getOrder(order.id)).containers[0].customerContainerId).toBe(id);
+  });
+
+  it("a serial (T12): 120 characters are stored, measured trimmed, and 121 refused", async () => {
+    const { order } = await twoLines();
+    const lineId = order.lines[0].id;
+    const serial = "S".repeat(120);
+    const after = await asSystem(() => replaceSerials(order.id, lineId, [{ serial: `  ${serial} ` }]));
+    expect(after.serials.map((s) => s.serial)).toEqual([serial]);
+    await refusedTooBig(() => asSystem(() => replaceSerials(order.id, lineId, [{ serial: "S".repeat(121) }])), [0, "serial"], 120);
+    expect((await getOrder(order.id)).serials.map((s) => s.serial)).toEqual([serial]);
+  });
+
+  it("a serial's description (T13): 500 characters are stored as sent, 501 refused, and it is not trimmed", async () => {
+    const { order } = await twoLines();
+    const lineId = order.lines[0].id;
+    const description = ` ${"d".repeat(499)}`;
+    const after = await asSystem(() => replaceSerials(order.id, lineId, [{ serial: "A", description }]));
+    expect(after.serials.map((s) => s.description)).toEqual([description]);
+    await refusedTooBig(() => asSystem(() => replaceSerials(order.id, lineId, [{ serial: "A", description: "d".repeat(501) }])),
+      [0, "description"], 500);
+    await refusedTooBig(() => asSystem(() => replaceSerials(order.id, lineId, [{ serial: "A", description: `${"d".repeat(500)} ` }])),
+      [0, "description"], 500);
+    expect((await getOrder(order.id)).serials.map((s) => s.description)).toEqual([description]);
+  });
+
+  it("a line's serials (T14): 10,000 are stored by Save serials, 10,001 refused there and on a new order's line", async () => {
+    const { order, customer, lead } = await twoLines();
+    const lineId = order.lines[0].id;
+    const serials = (count: number) => Array.from({ length: count }, (_, i) => ({ serial: `S${i + 1}` }));
+    const after = await asSystem(() => replaceSerials(order.id, lineId, serials(10_000)));
+    expect(after.serials).toHaveLength(10_000);
+    await refusedTooBig(() => asSystem(() => replaceSerials(order.id, lineId, serials(10_001))), [], 10_000);
+    expect((await getOrder(order.id)).serials).toHaveLength(10_000);
+    // The same figure bounds a line's serials where an order is created (`LINE.serials`).
+    await refusedTooBig(() => asSystem(() => createOrder({
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50", serials: serials(10_001) }],
+    })), ["lines", 0, "serials"], 10_000);
+  });
+
+  it("a charge's Description (T15): 500 characters are stored, measured trimmed, and 501 refused", async () => {
+    const { order } = await twoLines();
+    const description = "d".repeat(500);
+    const after = await asSystem(() => replaceCharges(order.id, [{ description: `  ${description} `, amount: null }]));
+    expect(after.charges.map((c) => c.description)).toEqual([description]);
+    await refusedTooBig(() => asSystem(() => replaceCharges(order.id, [{ description: "d".repeat(501), amount: null }])),
+      [0, "description"], 500);
+    expect((await getOrder(order.id)).charges.map((c) => c.description)).toEqual([description]);
   });
 });
 
@@ -2499,7 +2607,7 @@ describe("voidOrder", () => {
   it("requires a non-blank reason", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => voidOrder(order.id, ""))).rejects.toMatchObject({
       status: 400, message: "A reason is required to void an order",
@@ -2513,7 +2621,7 @@ describe("voidOrder", () => {
   it("soft-deletes with the trimmed reason on the audit entry, and never frees the order number", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
 
     await asSystem(() => voidOrder(order.id, "  wrong part keyed  "));
@@ -2546,7 +2654,7 @@ describe("voidOrder", () => {
   it("refuses to void an order whose invoice has a payment applied, then re-permits once cleared", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     // A finalized invoice on the order, raw-built (the orders service must not depend on invoices.ts
     // to construct its own fixtures — the part-process-steps precedent).
@@ -2596,7 +2704,7 @@ describe("voidOrder", () => {
   it("refuses to void an order whose finalized CREDIT has a live cross-order application, even after its invoice is unlocked", async () => {
     const { customer, lead } = await fixture();
     const { order: orderO } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     // inv_O: a finalized INVOICE on order O with one OPERATION line, so `createCredit` copies a
     // non-zero amount (only OPERATION/SURCHARGE/CHARGE/CERT/FREIGHT/TAX lines feed the total).
@@ -2614,7 +2722,7 @@ describe("voidOrder", () => {
 
     // inv_X on a DIFFERENT order — the cross-order target the credit is applied to.
     const { order: orderX } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const invX = await prisma.invoice.create({
       data: {
@@ -2660,7 +2768,7 @@ describe("linkOrder / unlinkOrder", () => {
     await giveSteps(theirPart.id, code.id);
 
     const a = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const b = await asSystem(() => createOrder({
       customerId: other.id, lines: [{ partId: theirPart.id, qty: 1, weight: "1.00" }],
@@ -2674,14 +2782,14 @@ describe("linkOrder / unlinkOrder", () => {
   it("refuses linking an order to itself", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => linkOrder(order.id, order.id))).rejects.toMatchObject({ status: 400 });
   });
 
   it("404s when the other side of a link is voided", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     await asSystem(() => voidOrder(b.order.id, "test"));
@@ -2697,7 +2805,7 @@ describe("linkOrder / unlinkOrder", () => {
 
   it("mints a fresh group for two groupless orders", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
 
@@ -2708,7 +2816,7 @@ describe("linkOrder / unlinkOrder", () => {
 
   it("audits both sides of a simple link with the real before/after linkGroupId", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
 
@@ -2730,7 +2838,7 @@ describe("linkOrder / unlinkOrder", () => {
   // children-free (R5; R26, #711 step 5).
   it("audits Link and Unlink, the survivor's clear included, with children-free pairs", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     await asSystem(() => linkOrder(a.order.id, b.order.id));
@@ -2750,7 +2858,7 @@ describe("linkOrder / unlinkOrder", () => {
 
   it("the groupless side joins the OTHER side's existing group — both directions — without orphaning its groupmates", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const c = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -2775,7 +2883,7 @@ describe("linkOrder / unlinkOrder", () => {
 
   it("merges two distinct groups into one when both sides are already grouped", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const c = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -2801,7 +2909,7 @@ describe("linkOrder / unlinkOrder", () => {
   // order must stay untouched by ANY mutator, merges included.
   it("excludes a voided member of the absorbed group from the merge — it keeps its old groupId and gets no new audit entry", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const c = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -2833,7 +2941,7 @@ describe("linkOrder / unlinkOrder", () => {
 
   it("400s re-linking two orders already in the same group, in either direction", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     await asSystem(() => linkOrder(a.order.id, b.order.id));
@@ -2850,7 +2958,7 @@ describe("linkOrder / unlinkOrder", () => {
   // leaves them untouched — only the singleton case (below) needs the cascade.
   it("unlink from a trio leaves two linked: the remaining pair keeps its shared groupId untouched", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const c = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
@@ -2875,7 +2983,7 @@ describe("linkOrder / unlinkOrder", () => {
   // membership must collapse right along with the order that just left it.
   it("unlinking a PAIR clears both sides — a lone survivor is not left wearing a linked badge over an empty panel", async () => {
     const { customer, lead } = await fixture();
-    const line = { partId: lead.id, qty: 1, weight: "13.50" };
+    const line = { partId: lead.id, qty: 1, weight: "12.50" };
     const a = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     const b = await asSystem(() => createOrder({ customerId: customer.id, lines: [line] }));
     await asSystem(() => linkOrder(a.order.id, b.order.id));
@@ -2897,7 +3005,7 @@ describe("linkOrder / unlinkOrder", () => {
   it("404s an unknown order on either side", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     await expect(asSystem(() => linkOrder("nope", order.id)))
       .rejects.toMatchObject({ status: 404, message: "Order not found" });
@@ -2915,11 +3023,11 @@ describe("every mutator refuses a voided order", () => {
     const { customer, lead, rider, containerType } = await fixture();
     const { order } = await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 10, weight: "135.00" }, { partId: rider.id, qty: 5, weight: "67.50" }],
+      lines: [{ partId: lead.id, qty: 10, weight: "125.00" }, { partId: rider.id, qty: 5, weight: "62.50" }],
       containers: [{ typeId: containerType.id, count: 1 }],
     }));
     const other = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "13.50" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 1, weight: "12.50" }],
     }));
     const lineId = order.lines[0].id;
 
@@ -2927,7 +3035,7 @@ describe("every mutator refuses a voided order", () => {
 
     const notFound = { status: 404, message: "Order not found" };
     await expect(asSystem(() => updateOrder(order.id, { poNumber: "X" }))).rejects.toMatchObject(notFound);
-    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 1, weight: "13.50" })))
+    await expect(asSystem(() => addLine(order.id, { partId: rider.id, qty: 1, weight: "12.50" })))
       .rejects.toMatchObject(notFound);
     await expect(asSystem(() => updateLine(order.id, lineId, { qty: 2 }))).rejects.toMatchObject(notFound);
     await expect(asSystem(() => removeLine(order.id, lineId))).rejects.toMatchObject(notFound);
@@ -2955,7 +3063,7 @@ describe("getLockedRevision", () => {
   it("returns the same content getRevision itself would, for a normal (non-voided) order", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 10, weight: "135.00" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 10, weight: "125.00" }],
     }));
 
     const viaOrder = await asSystem(() => getLockedRevision(order.id));
@@ -2968,7 +3076,7 @@ describe("getLockedRevision", () => {
   it("stays readable (200 with the locked content) after the order is voided AND the lead part is later soft-deleted", async () => {
     const { customer, lead } = await fixture();
     const { order } = await asSystem(() => createOrder({
-      customerId: customer.id, lines: [{ partId: lead.id, qty: 10, weight: "135.00" }],
+      customerId: customer.id, lines: [{ partId: lead.id, qty: 10, weight: "125.00" }],
     }));
 
     await asSystem(() => voidOrder(order.id, "wrong customer"));

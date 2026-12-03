@@ -26,7 +26,6 @@ import { LIST_WINDOW, cutToWindow, type ListWindow } from "../lib/list-window";
 import { parseDateOnly, formatDateOnly } from "../lib/business-days";
 import { FREIGHT_TERMS, type FreightTermsValue, type CertScopeValue } from "../lib/cert-constants";
 import { formatNumber } from "../lib/format";
-import { INT4_MAX } from "../lib/order-constants";
 import { lineIsComplete } from "../lib/line-completion";
 import { INVOICE_FREEZE, type InvoicedOrder } from "../lib/invoice-freeze";
 import {
@@ -34,7 +33,12 @@ import {
 } from "../lib/shipment-remove-order";
 import type { ShipToAddress } from "../lib/shipment-ship-to";
 import { NET_WEIGHT_LB } from "../lib/weight-terms";
-import { FREIGHT_AMOUNT, SHIPMENT_TARE_EACH, SHIP_NOW_NET_WEIGHT } from "../lib/shipment-boxes";
+import { creditHoldRefusal } from "../lib/credit-hold-refusal";
+import {
+  CREDIT_HOLD_OVERRIDE_REASON, FREIGHT_AMOUNT, PACKAGE_COUNT, REVERSE_REASON, SHIPMENT_COMMENTS, SHIPMENT_CONTAINER_COUNT,
+  SHIPMENT_FREIGHT_CLASS, SHIPMENT_FREIGHT_DESCRIPTION, SHIPMENT_PRO_NUMBER, SHIPMENT_ROUTE, SHIPMENT_SCAC, SHIPMENT_TARE_EACH,
+  SHIP_NOW_NET_WEIGHT, SHIP_NOW_QUANTITY,
+} from "../lib/shipment-boxes";
 
 // -------------------------------------------------------------------------------------------
 // Task 8: the shipment save — `Shipper -> ShipperOrder -> lines/containers/serials` (spec §4.2,
@@ -139,11 +143,15 @@ function parseDate(value: string, field: string): Date {
 // exercises a plain string ("nonce-1"). `freightClass`/`proNumber`/`scacCode` are `.max(30)` per
 // the brief; other display-text fields follow the 2C-2 §4 "max(n) text defaulting """ convention
 // with reasonable bounds, since the brief does not pin them individually.
+//
+// Every whole-number bound and text limit below is read from src/lib/shipment-boxes.ts, which both
+// shipment pages read too (owner ruling 17 of the 2026-11-26 screen review): a page's refusal
+// states the figure this file enforces. No text here is trimmed before it is measured.
 // -------------------------------------------------------------------------------------------
 
 const SHIP_LINE = z.object({
   orderLineId: z.string().min(1),
-  qty: z.number().int().min(0).max(INT4_MAX),
+  qty: z.number().int().min(SHIP_NOW_QUANTITY.min).max(SHIP_NOW_QUANTITY.max),
   weight: decimalBoxField(SHIP_NOW_NET_WEIGHT.box, { required: true }),
   lineComplete: z.boolean(),
 }).strict();
@@ -154,7 +162,7 @@ const SHIP_LINE = z.object({
 // where it stores the row, what a row with no key gets.
 const SHIP_CONTAINER = z.object({
   orderContainerId: z.string().min(1),
-  count: z.number().int().min(1).max(INT4_MAX),
+  count: z.number().int().min(SHIPMENT_CONTAINER_COUNT.min).max(SHIPMENT_CONTAINER_COUNT.max),
   tareEach: decimalBoxField(SHIPMENT_TARE_EACH.box),
 }).strict();
 
@@ -182,20 +190,20 @@ const CREATE_SHIPPER = z.object({
   shipToAddressId: z.string().min(1).nullable().optional(),
   shipDate: z.string().min(1),
   carrierId: z.string().min(1).nullable().optional(),
-  route: z.string().max(200).default(""),
-  comments: z.string().max(4000).default(""),
+  route: z.string().max(SHIPMENT_ROUTE.max).default(""),
+  comments: z.string().max(SHIPMENT_COMMENTS.max).default(""),
   billFreight: z.boolean().default(false),
   freightAmount: decimalBoxField(FREIGHT_AMOUNT.box),
   freightTerms: z.enum(FREIGHT_TERMS).default("PREPAID"),
-  freightClass: z.string().max(30).default(""),
-  freightDescription: z.string().max(200).default(""),
-  packageCount: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
-  proNumber: z.string().max(30).default(""),
-  scacCode: z.string().max(30).default(""),
+  freightClass: z.string().max(SHIPMENT_FREIGHT_CLASS.max).default(""),
+  freightDescription: z.string().max(SHIPMENT_FREIGHT_DESCRIPTION.max).default(""),
+  packageCount: z.number().int().min(PACKAGE_COUNT.min).max(PACKAGE_COUNT.max).nullable().optional(),
+  proNumber: z.string().max(SHIPMENT_PRO_NUMBER.max).default(""),
+  scacCode: z.string().max(SHIPMENT_SCAC.max).default(""),
   // Required and trimmed IN THE SERVICE below (spec §5.4's shape), not enforced by zod here — a
   // non-blank string is not, by itself, "a real reason", and the same field is legal (and
   // ignored) when the customer is not actually on hold.
-  creditHoldReason: z.string().max(1000).optional(),
+  creditHoldReason: z.string().max(CREDIT_HOLD_OVERRIDE_REASON.max).optional(),
   orders: z.array(SHIP_ORDER).min(1),
 }).strict();
 
@@ -986,16 +994,16 @@ const UPDATE_SHIPPER = z.object({
   shipToAddressId: z.string().min(1).nullable().optional(),
   shipDate: z.string().min(1).optional(),
   carrierId: z.string().min(1).nullable().optional(),
-  route: z.string().max(200).optional(),
-  comments: z.string().max(4000).optional(),
+  route: z.string().max(SHIPMENT_ROUTE.max).optional(),
+  comments: z.string().max(SHIPMENT_COMMENTS.max).optional(),
   billFreight: z.boolean().optional(),
   freightAmount: decimalBoxField(FREIGHT_AMOUNT.box),
   freightTerms: z.enum(FREIGHT_TERMS).optional(),
-  freightClass: z.string().max(30).optional(),
-  freightDescription: z.string().max(200).optional(),
-  packageCount: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
-  proNumber: z.string().max(30).optional(),
-  scacCode: z.string().max(30).optional(),
+  freightClass: z.string().max(SHIPMENT_FREIGHT_CLASS.max).optional(),
+  freightDescription: z.string().max(SHIPMENT_FREIGHT_DESCRIPTION.max).optional(),
+  packageCount: z.number().int().min(PACKAGE_COUNT.min).max(PACKAGE_COUNT.max).nullable().optional(),
+  proNumber: z.string().max(SHIPMENT_PRO_NUMBER.max).optional(),
+  scacCode: z.string().max(SHIPMENT_SCAC.max).optional(),
 }).strict();
 
 export async function updateShipper(id: string, input: unknown): Promise<ShipperDetail> {
@@ -1069,13 +1077,19 @@ async function creditHoldGate(
   });
   if (!customer || !customer.creditHold) return undefined;
   if (!opts.canOverrideCreditHold) {
-    throw new HttpError(400,
-      `${customer.code} · ${customer.name} is on credit hold — see /customers/${customer.id} to lift it`);
+    // The sentence is the leaf's: the pages read it back and show the record as a link (R5).
+    throw new HttpError(400, creditHoldRefusal(customer));
   }
   const trimmed = (reason ?? "").trim();
   if (!trimmed) throw new HttpError(400, "A reason is required to override a credit hold");
   return trimmed;
 }
+
+// The override reason Add order may carry, held to the limit the other two doors hold it to
+// (`CREATE_SHIPPER`, Save lines' wrapped body): owner ruling 17 and the owner's answer of
+// 2026-11-27. An object, so a refusal names its field (`creditHoldReason: …`) as theirs does.
+// Measured as received; `creditHoldGate` trims it afterwards, where it also refuses a blank one.
+const ADD_ORDER_REASON = z.object({ creditHoldReason: z.string().max(CREDIT_HOLD_OVERRIDE_REASON.max).optional() });
 
 /**
  * Attaches one more order of the SAME customer to the shipment (spec §4.2's emergent multi-order
@@ -1102,6 +1116,7 @@ export async function addOrderToShipper(
   opts: { canOverrideCreditHold: boolean } = { canOverrideCreditHold: false },
   creditHoldReason?: string,
 ): Promise<ShipperDetail> {
+  ADD_ORDER_REASON.parse({ creditHoldReason }); // before the transaction, as every schema here is
   return withDbErrors({ entity: "Shipper" }, () => prisma.$transaction(async (tx) => {
     const { shipper, claimed } = await claimLiveShipper(tx, id, [orderId]);
     const overrideReason = await creditHoldGate(tx, shipper.customerId, opts, creditHoldReason);
@@ -1652,7 +1667,7 @@ export async function replaceShipperLines(
   // the top of the body, "body: Invalid input", with no field named (#511).
   const parsed = Array.isArray(input)
     ? { lines: z.array(SHIP_LINE).parse(input), creditHoldReason: undefined }
-    : z.object({ lines: z.array(SHIP_LINE), creditHoldReason: z.string().max(1000).optional() }).strict().parse(input);
+    : z.object({ lines: z.array(SHIP_LINE), creditHoldReason: z.string().max(CREDIT_HOLD_OVERRIDE_REASON.max).optional() }).strict().parse(input);
   const data = parsed.lines;
   const creditHoldReason = parsed.creditHoldReason;
 
@@ -2146,7 +2161,7 @@ export async function voidShipper(id: string, reason: string): Promise<void> {
 const REVERSE_SHIPPER = z.object({
   // Non-blank-checked and trimmed IN THE SERVICE below (the voidShipper/discardInvoice precedent) —
   // zod only pins the shape; a string of spaces is not a reason.
-  reason: z.string().max(1000),
+  reason: z.string().max(REVERSE_REASON.max),
   // Defaults to the original shipment's ship date when omitted (spec §5.6).
   shipDate: z.string().min(1).optional(),
 }).strict();
@@ -2441,7 +2456,7 @@ export async function ticketSettings(): Promise<TicketSettings> {
  *    parts read, same reasoning). Its `name` is the destination's name (spec §3's closing note:
  *    a third-party consignee IS a named SHIP_TO address); blank name falls back to the customer.
  *    Its corner code prints empty — a `CustomerAddress` has no short code in this system, and a
- *    cuid is not paper (the sample's "93753" is Visual Shop's internal row id).
+ *    cuid is not paper (the sample's corner showed an internal row id).
  */
 export async function readShippingTicketData(
   db: Db, shipperId: string, settings: TicketSettings, orderId?: string,
@@ -2732,7 +2747,7 @@ export async function readBolData(
     shipDate: detail.shipDate,
     consignee,
     // Ticket print order (`ShipperOrder.position`, already how readShipperDetail sorts) — the
-    // sample's own "TRV NO. 91955,91957,91959,91960,91961" list (§3.20).
+    // paper's "TRV NO." list, e.g. "TRV NO. 40311,40314,40319,40322,40326" (§3.20).
     orderNumbers: detail.orders.map((o) => o.orderNumber),
     poNumbers: detail.orders.map((o) => o.poNumber),
     // A stored null means "track the containers" (both shipment forms promise "Blank uses the
@@ -2922,7 +2937,7 @@ async function resolveShipmentCerts(
 
 export type ShipperFilter = { customerId?: string; from?: string; to?: string; includeVoided?: boolean; search?: string };
 /** One `ShipperOrder`'s slice of a row (Task 17, additive): the order hub's Shipments section
- *  shows THIS order's own label (`92036-3`), its own quantities, and whether its lines shipped
+ *  shows THIS order's own label (`58217-3`), its own quantities, and whether its lines shipped
  *  complete — none of which the shipment-wide totals can answer once a shipment carries several
  *  orders. `complete` is the ledger's completion rule's answer (`completionOfTargets`, over the
  *  rows the hub's own select read, #628): every line on this order-on-shipment stood complete once

@@ -7,6 +7,9 @@ import { OrderLineCard, findDuplicateSerials } from "../src/app/orders/new/Order
 import type { SerialDraft } from "../src/app/orders/new/order-draft";
 import { ApiError } from "../src/lib/fetcher";
 import { newId } from "../src/lib/client-id";
+import { SERIAL_DESCRIPTION, SERIAL_TEXT, SERIALS_PER_LINE } from "../src/lib/order-boxes";
+import { countText } from "../src/lib/text-entry";
+import { boundText } from "../src/lib/whole-number-entry";
 import { declared, jsxTags } from "./helpers/jsx-source";
 import { all, run } from "./helpers/source-lift";
 
@@ -101,20 +104,28 @@ describe("the saved order's Serials grid", () => {
    *  `settle`), so a `save` that refuses nothing goes on to `applyMutation` and the PUT, and
    *  "sent nothing" can fail. The stub proves nothing about capture or settle themselves:
    *  order-recovery-lifecycle.test.ts runs this `save` against a real binding. */
-  async function save(...values: string[]) {
-    const rows = gridRows(...values);
+  async function saveRows(rows: Row[], position = 1) {
     const onError = vi.fn();
-    const api = vi.fn(async () => ({}));
+    const api = vi.fn<(url: string, init: { method: string; body: string }) => Promise<unknown>>(async () => ({}));
     const applyMutation = vi.fn(async (mutate: () => Promise<unknown>) => { await mutate(); });
     const binding = { capture: () => ({ submitted: { baseline: [] } }), dispatched: () => true, settle: () => {} };
     const saveNow = run<() => Promise<void>>(lifted("save"), {
       dupes: dupesOf(rows), rows, onError, api, applyMutation,
-      line: { id: "line-1", position: 1 }, lineLabel: run(lifted("lineLabel"), {}),
+      line: { id: "line-1", position }, lineLabel: run(lifted("lineLabel"), {}),
       grid: { binding, canEdit: true }, editGate: { allowed: true }, orderId: "order-1",
       projectSerials: () => ({ baseline: [] }), orderAckSnapshot: vi.fn(), ApiError, newId,
+      SERIAL_TEXT, SERIAL_DESCRIPTION, SERIALS_PER_LINE, countText, boundText,
     });
     await saveNow();
-    return { errors: onError.mock.calls.map(call => call[0]), sent: api.mock.calls.length + applyMutation.mock.calls.length };
+    return {
+      errors: onError.mock.calls.map(call => call[0]), sent: api.mock.calls.length + applyMutation.mock.calls.length,
+      /** What each request carried, parsed. */
+      bodies: api.mock.calls.map(call => JSON.parse(call[1].body) as { serial: string; description: string }[]),
+    };
+  }
+  async function save(...values: string[]) {
+    const { errors, sent } = await saveRows(gridRows(...values));
+    return { errors, sent };
   }
 
   it("sends clean rows: the PUT goes out and nothing is refused", async () => {
@@ -128,6 +139,72 @@ describe("the saved order's Serials grid", () => {
   it("refuses two blank serials as blank, never as a duplicate, and sends nothing", async () => {
     expect(await save("", "  ")).toEqual({ errors: ["Lead: serial 1 cannot be blank."], sent: 0 });
     expect(await save("", "")).toEqual({ errors: ["Lead: serial 1 cannot be blank."], sent: 0 });
+  });
+
+  // Ruling 17 (sentences approved 2026-11-27), rows T12 to T14. Each limit is the server's own,
+  // read from order-boxes.ts, and each sentence is New order's for the same box under this screen's
+  // row name. The grid still says one thing at a time, the first refusal it meets: a repeat, then
+  // the count, then each row in turn (blank, too long, its description).
+  describe("a serial, its description and the count past the server's limits", () => {
+    const one = (over: Partial<Row> = {}): Row => ({ key: "r1", isNew: false, serial: "A", description: "", ...over });
+    const LONG = "Lead: serial 1 must be 1–120 characters.";
+
+    it("refuses a serial of 121 characters in New order's sentence, and sends nothing", async () => {
+      expect(await saveRows([one({ serial: "S".repeat(121) })])).toEqual({ errors: [LONG], sent: 0, bodies: [] });
+    });
+
+    it("measures a serial trimmed, as the server does: 120 characters inside spaces is sent trimmed", async () => {
+      const serial = "S".repeat(120);
+      expect(await saveRows([one({ serial: `  ${serial} ` })])).toEqual({ errors: [null], sent: 2, bodies: [[{ serial, description: "" }]] });
+    });
+
+    it("names the serial by its place in the grid and the line by its number", async () => {
+      const rows = [one(), one({ key: "r2", serial: "T".repeat(121) })];
+      expect((await saveRows(rows)).errors).toEqual(["Lead: serial 2 must be 1–120 characters."]);
+      expect((await saveRows(rows, 3)).errors).toEqual(["Line 3: serial 2 must be 1–120 characters."]);
+    });
+
+    it("a blank serial keeps its own sentence, whatever else its row holds", async () => {
+      expect((await saveRows([one({ serial: "  ", description: "d".repeat(501) })])).errors).toEqual(["Lead: serial 1 cannot be blank."]);
+    });
+
+    it("refuses a description of 501 characters, and one of 500 and a space: it is measured as typed", async () => {
+      const sentence = "Lead: serial 1 description must be at most 500 characters.";
+      expect(await saveRows([one({ description: "d".repeat(501) })])).toEqual({ errors: [sentence], sent: 0, bodies: [] });
+      expect(await saveRows([one({ description: `${"d".repeat(500)} ` })])).toEqual({ errors: [sentence], sent: 0, bodies: [] });
+      expect((await saveRows([one({ description: "d".repeat(501) })], 2)).errors).toEqual(["Line 2: serial 1 description must be at most 500 characters."]);
+    });
+
+    it("sends a description of exactly 500 characters as typed", async () => {
+      const description = ` ${"d".repeat(499)}`;
+      expect(await saveRows([one({ description })])).toEqual({ errors: [null], sent: 2, bodies: [[{ serial: "A", description }]] });
+    });
+
+    it("says one thing at a time: a row's serial before its description, an earlier row before a later one", async () => {
+      expect((await saveRows([one({ serial: "S".repeat(121), description: "d".repeat(501) })])).errors).toEqual([LONG]);
+      expect((await saveRows([one({ description: "d".repeat(501) }), one({ key: "r2", serial: "" })])).errors)
+        .toEqual(["Lead: serial 1 description must be at most 500 characters."]);
+    });
+
+    const many = (count: number): Row[] => Array.from({ length: count }, (_, i) => one({ key: `r${i + 1}`, serial: `S${i + 1}` }));
+
+    it("refuses 10,001 serials in New order's sentence, and sends nothing", async () => {
+      expect(await saveRows(many(10_001))).toEqual({ errors: ["Lead: use at most 10,000 serials."], sent: 0, bodies: [] });
+      expect((await saveRows(many(10_001), 2)).errors).toEqual(["Line 2: use at most 10,000 serials."]);
+    });
+
+    it("sends exactly 10,000 serials", async () => {
+      const result = await saveRows(many(10_000));
+      expect(result.errors).toEqual([null]);
+      expect(result.bodies[0]).toHaveLength(10_000);
+    });
+
+    it("a repeat is said before the count, and the count before any row's own refusal", async () => {
+      const repeated = many(10_001); repeated[1] = { ...repeated[1], serial: "S1" };
+      expect((await saveRows(repeated)).errors).toEqual(['Lead: duplicate serial "S1".']);
+      const long = many(10_001); long[0] = { ...long[0], serial: "S".repeat(121) };
+      expect((await saveRows(long)).errors).toEqual(["Lead: use at most 10,000 serials."]);
+    });
   });
 
   it("marks both rows of a serial repeated once trimmed", () => {

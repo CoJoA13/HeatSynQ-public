@@ -119,10 +119,12 @@ function hasExplicitSaveGate(source: string): boolean {
   // (`{saving ? "Saving…" : "Save shipment"}`, `label="Save containers"`).
   //
   // The string arm matches a LABEL, not prose. A tooltip beginning "Save the readings first — a
-  // print archives…" is a sentence explaining why a control is disabled, and counting it flagged
-  // CertDetail — a file with no editor of its own — as an unregistered editor. Allowlisting that
-  // would have recorded something false; the detector was simply wrong, and this sweep caught it
-  // on the very commit that introduced it. A label is short and carries no sentence punctuation.
+  // print archives…" (CertDetail's Print title as it then read; since ruling 17, PR 7a it begins
+  // "Save the changes first, …" and is stated in src/lib/cert-tabs.ts) is a sentence explaining
+  // why a control is disabled, and counting it flagged CertDetail — a file with no editor of its
+  // own — as an unregistered editor. Allowlisting that would have recorded something false; the
+  // detector was simply wrong, and this sweep caught it on the very commit that introduced it. A
+  // label is short and carries no sentence punctuation.
   return />\s*Save\b/.test(body)
     || [...body.matchAll(/["'`](Save [A-Za-z][^"'`]*)["'`]/g)]
       .some(([, label]) => label.length <= 24 && !/[.,—;:]/.test(label));

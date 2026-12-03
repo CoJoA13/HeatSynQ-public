@@ -86,7 +86,7 @@ async function draftInvoiceDated(dateStr: string): Promise<string> {
   const customer = await prisma.customer.create({ data: { code: `PC${seq}`, name: `Period Customer ${seq}` } });
   const order = await prisma.order.create({
     data: {
-      orderNumber: 720000 + seq, customerId: customer.id, status: "SHIPPED",
+      orderNumber: 830000 + seq, customerId: customer.id, status: "SHIPPED",
       receivedDate: parseDateOnly("2026-07-01"), requestDate: parseDateOnly("2026-07-01"),
     },
   });

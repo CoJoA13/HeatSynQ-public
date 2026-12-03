@@ -21,7 +21,7 @@ import { declared, jsxTags } from "./helpers/jsx-source";
 
 const OPEN: Gate = { allowed: true, disabled: false, title: undefined };
 const VOIDED: Gate = { allowed: false, disabled: true, title: "Order is voided" };
-const NO_PERMISSION: Gate = { allowed: false, disabled: true, title: "Requires orders.edit" };
+const NO_PERMISSION: Gate = { allowed: false, disabled: true, title: "Requires the Orders edit permission." };
 /** The invoice as the server's sentence names it: by its own id and its order's number. */
 const INVOICE = { invoiceId: "inv-1", orderNumber: 1031 };
 

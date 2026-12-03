@@ -5,7 +5,7 @@
 // four the ruling covers: a part's Load quantity and Request days override, a customer's Request days
 // override (the same box), and Terms' Net days and Discount days.
 import { describe, expect, it } from "vitest";
-import { readWholeNumber, wholeNumberRefusal, wholeNumberSentence } from "@/lib/whole-number-entry";
+import { boundText, readWholeNumber, wholeNumberRefusal, wholeNumberSentence } from "@/lib/whole-number-entry";
 import { DISCOUNT_DAYS, LOAD_QTY, NET_DAYS, REQUEST_DAYS_OVERRIDE } from "@/lib/whole-number-boxes";
 
 describe("readWholeNumber", () => {
@@ -40,6 +40,25 @@ describe("wholeNumberSentence", () => {
     expect(wholeNumberSentence(DISCOUNT_DAYS)).toBe("Discount days must be a whole number of at least 1.");
     // The owner's sentence for the one ceiling (2026-10-24).
     expect(wholeNumberSentence(REQUEST_DAYS_OVERRIDE)).toBe("Request days override must be a whole number from 0 to 3650.");
+  });
+
+  // The number format stated to the owner with the 2026-11-27 approval (WORDING.md): a bound under
+  // 10,000 is written bare, as the owner's own `from 0 to 3650`, and one of 10,000 or more takes commas.
+  it("writes a bound under 10,000 bare and a larger one with commas", () => {
+    expect(boundText(0)).toBe("0");
+    expect(boundText(3650)).toBe("3650");
+    expect(boundText(9999)).toBe("9999");
+    expect(boundText(10000)).toBe("10,000");
+    expect(boundText(2147483647)).toBe("2,147,483,647");
+    expect(wholeNumberSentence({ label: "Package count", min: 0, max: 2147483647 }))
+      .toBe("Package count must be a whole number from 0 to 2,147,483,647.");
+    expect(wholeNumberSentence({ label: "Big floor", min: 10000 })).toBe("Big floor must be a whole number of at least 10,000.");
+  });
+
+  it("leads with a row's place and a colon when it is handed one", () => {
+    expect(wholeNumberSentence({ label: "quoted quantity", min: 1, max: 2147483647 }, "Line 1"))
+      .toBe("Line 1: quoted quantity must be a whole number from 1 to 2,147,483,647.");
+    expect(wholeNumberSentence(LOAD_QTY, "Row 3")).toBe("Row 3: Load quantity must be a whole number of at least 1.");
   });
 });
 

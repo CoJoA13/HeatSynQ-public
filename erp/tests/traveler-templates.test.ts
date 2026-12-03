@@ -115,36 +115,36 @@ describe("storeDocument — the templateVersionId stamp", () => {
 
 // Real barcodes (pdfkit parses image data, so even definition-only fixtures carry genuine PNGs);
 // the LOGO uri is distinct from the barcode's so placement assertions can tell them apart.
-const BARCODE = pngDataUri(await barcodePng("91246"));
+const BARCODE = pngDataUri(await barcodePng("63508"));
 const LOGO_URI = pngDataUri(await barcodePng("LOGO"));
 
 /** A hand-built, DB-free TravelerData — `buildTravelerDefinition` is pure, so the config tests
- *  need no database at all. Shapes mirror tests/traveler.test.ts's mockup fixture. */
+ *  need no database at all. Shapes mirror tests/traveler.test.ts's order fixture. */
 function travelerData(overrides: Partial<TravelerData> = {}): TravelerData {
   return {
-    orderNumber: 91246,
+    orderNumber: 63508,
     poNumber: "",
     customerName: "Demo Castings Group",
-    receivedFrom: ["200 Demo Drive", "Anniston, AL 36206"],
+    receivedFrom: ["200 Demo Drive", "Exampleton, ZZ 00132"],
     customerPhone: "",
-    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "256-555-0101" },
+    company: { name: "Example Heat Treating", address: "1 Furnace Rd", phone: "202-555-0101" },
     lines: [{
-      qty: 4500, partNumber: "DEMO-PL-2001", partName: "U Bolt Rear Spr Plate",
-      description: "Machined", eachWeight: 13.5, lineWeight: 60750,
+      qty: 4300, partNumber: "DEMO-PL-2001", partName: "Pivot Arm Rear Bracket",
+      description: "Forged", eachWeight: 12.5, lineWeight: 53750,
     }],
-    orderQty: 4500,
-    // The mockup's 8 drop pans as a row now reads: 320 pieces in all (the 40 a pan this fixture
-    // used to state), and 367 lb each empty. 8 × 367 is the mockup's 2,936 lb of tare.
-    containers: [{ typeName: "Drop Pan", count: 8, pieces: 320, tareEach: 367 }],
-    materialName: "Ductile Iron",
+    orderQty: 4300,
+    // The fixture's 8 drop pans as one row: 480 pieces in all, and 351 lb each empty. 8 × 351 is
+    // 2,808 lb of tare.
+    containers: [{ typeName: "Drop Pan", count: 8, pieces: 480, tareEach: 351 }],
+    materialName: "4140 Steel",
     processId: "DEMO-PL-2001",
-    inspections: [{ code: "Hardness", scale: "HBW", min: 269, max: 341, sampleQty: "8", location: "flange OD" }],
+    inspections: [{ code: "Hardness", scale: "HBW", min: 255, max: 321, sampleQty: "6", location: "flange OD" }],
     revisionNumber: 1,
     steps: [{
-      position: 1, codeName: "Austemper", instruction: "Pre-heat to 1100F.",
+      position: 1, codeName: "Austemper", instruction: "Preheat to 1000F.",
       values: [{ label: "Furnace Temp", value: "1650", unit: "°F" }],
     }],
-    sheets: [{ loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE }],
+    sheets: [{ loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE }],
     processName: "",
     ...overrides,
   };
@@ -211,7 +211,7 @@ function exampleSheet(overrides: Partial<TravelerData> = {}): TravelerData {
   return travelerData({
     orderNumber: ORDER_1031.number,
     lines: ORDER_1031.lines.map((l, i) => ({
-      qty: l.qty, partNumber: `DEMO-${i + 1}`, partName: "Ring gear", description: "Machined",
+      qty: l.qty, partNumber: `DEMO-${i + 1}`, partName: "Ring gear", description: "Forged",
       eachWeight: l.eachWeight, lineWeight: l.weight,
     })),
     orderQty: 300,
@@ -290,18 +290,18 @@ describe("buildTravelerDefinition — config-driven sections, fields, labels, wi
     const c = cfg();
     c.formats.thousandsSeparator = false;
     const plain = buildTravelerDefinition(travelerData(), checked(c));
-    expect(textOf(plain)).toContain("4500");
-    expect(textOf(plain)).not.toContain("4,500");
+    expect(textOf(plain)).toContain("4300");
+    expect(textOf(plain)).not.toContain("4,300");
     const dflt = buildTravelerDefinition(travelerData(), cfg());
-    expect(textOf(dflt)).toContain("4,500");
+    expect(textOf(dflt)).toContain("4,300");
     // Every weight takes the same knob, each read as a whole cell: the line's net weight, the
     // row's tare total and the order's three lines. No cell has a number format of its own.
     const weights = (def: unknown) => {
       const [row] = quantityRows(def); // its fifth and sixth cells: tare_weight, gross_weight
       return [cellTexts(tableHeaded(def, "Part Quantity").body[1][3]), cellTexts(row[4]), cellTexts(row[5])];
     };
-    expect(weights(plain)).toEqual([["60750 lb"], ["2936 lb", "367 lb each"], ["Net 60750 lb", "Tare 2936 lb", "Gross 63686 lb"]]);
-    expect(weights(dflt)).toEqual([["60,750 lb"], ["2,936 lb", "367 lb each"], ["Net 60,750 lb", "Tare 2,936 lb", "Gross 63,686 lb"]]);
+    expect(weights(plain)).toEqual([["53750 lb"], ["2808 lb", "351 lb each"], ["Net 53750 lb", "Tare 2808 lb", "Gross 56558 lb"]]);
+    expect(weights(dflt)).toEqual([["53,750 lb"], ["2,808 lb", "351 lb each"], ["Net 53,750 lb", "Tare 2,808 lb", "Gross 56,558 lb"]]);
   });
 });
 
@@ -359,18 +359,18 @@ describe("buildTravelerDefinition: the container cells of the quantities row (we
 
   it("prints the row's two small lines in the sheet's number format: grouped by the thousands knob, plain without it", () => {
     // Pieces and the tare each are both 1,000 or more, so each of the four figures shows the knob.
-    // 2 bins at 1,250.5 lb are 2,501 lb, and 60,750 + 2,501 is 63,251.
-    const data = travelerData({ containers: [{ typeName: "Bin", count: 2, pieces: 4500, tareEach: 1250.5 }] });
+    // 2 bins at 1,250.5 lb are 2,501 lb, and 53,750 + 2,501 is 56,251.
+    const data = travelerData({ containers: [{ typeName: "Bin", count: 2, pieces: 4300, tareEach: 1250.5 }] });
     const grouped = quantityRows(buildTravelerDefinition(data, cfg()));
-    expect(cellTexts(grouped[0][CONTAINER])).toEqual(["Bin", "4,500 pcs"]);
+    expect(cellTexts(grouped[0][CONTAINER])).toEqual(["Bin", "4,300 pcs"]);
     expect(cellTexts(grouped[0][TARE])).toEqual(["2,501 lb", "1,250.5 lb each"]);
-    expect(cellTexts(grouped[0][GROSS])).toEqual(["Net 60,750 lb", "Tare 2,501 lb", "Gross 63,251 lb"]);
+    expect(cellTexts(grouped[0][GROSS])).toEqual(["Net 53,750 lb", "Tare 2,501 lb", "Gross 56,251 lb"]);
     const ungrouped = cfg();
     ungrouped.formats.thousandsSeparator = false;
     const plain = quantityRows(buildTravelerDefinition(data, checked(ungrouped)));
-    expect(cellTexts(plain[0][CONTAINER])).toEqual(["Bin", "4500 pcs"]);
+    expect(cellTexts(plain[0][CONTAINER])).toEqual(["Bin", "4300 pcs"]);
     expect(cellTexts(plain[0][TARE])).toEqual(["2501 lb", "1250.5 lb each"]);
-    expect(cellTexts(plain[0][GROSS])).toEqual(["Net 60750 lb", "Tare 2501 lb", "Gross 63251 lb"]);
+    expect(cellTexts(plain[0][GROSS])).toEqual(["Net 53750 lb", "Tare 2501 lb", "Gross 56251 lb"]);
   });
 
   it("prints the type and the count alone for a row with no pieces and no tare each, and no order tare or gross", () => {
@@ -380,21 +380,21 @@ describe("buildTravelerDefinition: the container cells of the quantities row (we
     expect(cellTexts(rows[0][CONTAINER])).toEqual(["Skid"]);
     expect(cellTexts(rows[0][COUNT])).toEqual(["3"]);
     expect(cellTexts(rows[0][TARE])).toEqual([""]);
-    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 60,750 lb", "Tare", "Gross"]);
+    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 53,750 lb", "Tare", "Gross"]);
   });
 
   it("prints a tare total on the row that has a tare each, and no order tare or gross while another row has none", () => {
-    // 14 bins at 310 lb are 4,340 lb. The basket has no tare each, so the order has no gross:
-    // 60,750 + 4,340 would be a partial sum.
+    // 14 bins at 295 lb are 4,130 lb. The basket has no tare each, so the order has no gross:
+    // 53,750 + 4,130 would be a partial sum.
     const rows = quantityRows(buildTravelerDefinition(travelerData({
       containers: [
-        { typeName: "Bin", count: 14, pieces: null, tareEach: 310 },
+        { typeName: "Bin", count: 14, pieces: null, tareEach: 295 },
         { typeName: "Wire Basket", count: 1, pieces: 15, tareEach: null },
       ],
     })));
     expect(rows).toHaveLength(2);
-    expect(cellTexts(rows[0][TARE])).toEqual(["4,340 lb", "310 lb each"]);
-    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 60,750 lb", "Tare", "Gross"]);
+    expect(cellTexts(rows[0][TARE])).toEqual(["4,130 lb", "295 lb each"]);
+    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 53,750 lb", "Tare", "Gross"]);
     expect(cellTexts(rows[1][CONTAINER])).toEqual(["Wire Basket", "15 pcs"]);
     expect(cellTexts(rows[1][TARE])).toEqual([""]);
     // The gross cell spans the rows from the first, so the second row's own cell is empty.
@@ -407,7 +407,7 @@ describe("buildTravelerDefinition: the container cells of the quantities row (we
     for (const column of [CONTAINER, COUNT, TARE]) {
       expect(cellTexts(rows[0][column]), `column ${column}`).toEqual([""]);
     }
-    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 60,750 lb", "Tare", "Gross"]);
+    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 53,750 lb", "Tare", "Gross"]);
   });
 
   it("counts a tare each of 0 as a tare each: 0 lb over 0 lb each, and a gross equal to net", () => {
@@ -415,7 +415,7 @@ describe("buildTravelerDefinition: the container cells of the quantities row (we
       containers: [{ typeName: "Rack", count: 2, pieces: null, tareEach: 0 }],
     })));
     expect(cellTexts(rows[0][TARE])).toEqual(["0 lb", "0 lb each"]);
-    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 60,750 lb", "Tare 0 lb", "Gross 60,750 lb"]);
+    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 53,750 lb", "Tare 0 lb", "Gross 53,750 lb"]);
   });
 
   it("prints an empty first line over the tare each, and no order tare or gross, when the row's tare total is past the ceiling", () => {
@@ -424,7 +424,7 @@ describe("buildTravelerDefinition: the container cells of the quantities row (we
       containers: [{ typeName: "Drop Pan", count: 2, pieces: null, tareEach: 9_999_999_999.99 }],
     })));
     expect(cellTexts(rows[0][TARE])).toEqual(["", "9,999,999,999.99 lb each"]);
-    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 60,750 lb", "Tare", "Gross"]);
+    expect(cellTexts(rows[0][GROSS])).toEqual(["Net 53,750 lb", "Tare", "Gross"]);
   });
 
   it("builds the Order totals cell whole: centred, in the sheet's ordinary type, spanned over the container rows, with an empty cell under it", () => {
@@ -569,7 +569,7 @@ describe("buildTravelerDefinition — the §5.6 builder-side belt (locked elemen
     const text = textOf(buildTravelerDefinition(travelerData(), c));
     expect(text).toContain("PROCESS STEPS:");
     expect(text).toContain("Austemper");
-    expect(text).toContain("Pre-heat to 1100F.");
+    expect(text).toContain("Preheat to 1000F.");
     expect(text).toContain("Furnace Temp: 1650 °F");
   });
 
@@ -581,7 +581,7 @@ describe("buildTravelerDefinition — the §5.6 builder-side belt (locked elemen
     const text = textOf(def);
     // The instruction column (and the locked typed-value rendering inside it) is back on paper —
     // appended after the config's own run, so presence is the assertion, not position.
-    expect(text).toContain("Pre-heat to 1100F.");
+    expect(text).toContain("Preheat to 1000F.");
     expect(text).toContain("Furnace Temp: 1650 °F");
     const stepsWidths = allWidths(def).find((w) => w.includes(16) && w.includes(62))!;
     expect(stepsWidths).toContain("*");
@@ -825,8 +825,8 @@ describe("printTraveler — template resolution and the version stamp", () => {
 describe("buildTravelerDefinitions — one definition per load (pure)", () => {
   const twoSheetData = () => travelerData({
     sheets: [
-      { loadNumber: 1, loadQty: 336, loadWeight: 4536, barcodeDataUri: BARCODE },
-      { loadNumber: 2, loadQty: 164, loadWeight: 2214, barcodeDataUri: BARCODE },
+      { loadNumber: 1, loadQty: 320, loadWeight: 4000, barcodeDataUri: BARCODE },
+      { loadNumber: 2, loadQty: 180, loadWeight: 2250, barcodeDataUri: BARCODE },
     ],
   });
 
@@ -845,7 +845,7 @@ describe("buildTravelerDefinitions — one definition per load (pure)", () => {
       const spec = def.continuationHeaderSpec!;
       expect(spec.overflowTopMargin).toBeGreaterThanOrEqual(54); // the 44pt barcode + its offset must fit
       const bandText = allText(spec.content).join("\n");
-      expect(bandText).toContain("Order Number 91246");
+      expect(bandText).toContain("Order Number 63508");
       expect(bandText).toContain(`Load ${i + 1}`);
       expect(bandText).toContain("(continued)");
       expect(JSON.stringify(spec.content)).toContain(BARCODE);
@@ -860,7 +860,7 @@ describe("buildTravelerDefinitions — one definition per load (pure)", () => {
     const defs = buildTravelerDefinitions(
       travelerData({ sheets: [{ loadNumber: null, loadQty: null, loadWeight: null, barcodeDataUri: BARCODE }] }), checked(c));
     const bandText = allText(defs[0].continuationHeaderSpec!.content).join("\n");
-    expect(bandText).toContain("WO# 91246");
+    expect(bandText).toContain("WO# 63508");
     expect(bandText).not.toContain("Load");
   });
 
@@ -873,7 +873,7 @@ describe("buildTravelerDefinitions — one definition per load (pure)", () => {
     fieldOf(c, "header", "load_number").visible = false;
     const defs = buildTravelerDefinitions(twoSheetData(), checked(c));
     const bandText = allText(defs[1].continuationHeaderSpec!.content).join("\n");
-    expect(bandText).toContain("Order Number 91246");
+    expect(bandText).toContain("Order Number 63508");
     expect(bandText).toContain("Load 2");
     expect(JSON.stringify(defs[1].continuationHeaderSpec!.content)).toContain(BARCODE);
     // …and the sheet body itself did honour the flags.

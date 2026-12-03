@@ -4,6 +4,7 @@ import { contractFor, type TemplateConfig, type TemplateDocTypeString } from "./
 import { canvasLayoutSchema } from "./template-contracts/canvas";
 import { LABEL_SIZES } from "./template-contracts/types";
 import { canvasSaveBlock, resolveSaveError, resolveSaveSettle, STALE_DRAFT_MESSAGE, widthBudgetError } from "./template-editor";
+import { boxBoundsError } from "./template-boxes";
 
 export type DocumentTemplateDetail = Readonly<{ id: string; docType: TemplateDocTypeString; name: string;
   draft: Readonly<{ versionNumber: number; config: TemplateConfig; updatedAt: string; logoMimeType: string | null }> | null }>;
@@ -82,7 +83,10 @@ export function reapplyDocumentTemplate(data: DocumentTemplateDraft): DocumentTe
 }
 export function prepareDocumentTemplate(binding: DocumentTemplateBinding, requestId: string): DocumentTemplateSubmission | null {
   const view = binding.getSnapshot(); const current = view.current;
+  // The three rules that close Save draft's button (`saveBlock`, TemplateEditor.tsx), in its order:
+  // a size or a width the schema's bounds refuse (ruling 17), the width budget, the canvas rules.
   if (view.mode !== "editing" || !current || current.baseline.source !== "open" || !validData(current.data)
+    || boxBoundsError(contractFor(current.baseline.docType), current.data.config)
     || widthBudgetError(contractFor(current.baseline.docType), current.data.config)
     || canvasSaveBlock(contractFor(current.baseline.docType), current.data.config)) return null;
   binding.change(data => ({ ...data, epoch: data.epoch + 1 }));

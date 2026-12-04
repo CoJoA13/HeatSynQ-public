@@ -1,0 +1,2390 @@
+{
+ "TRAVELER standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "d399e1a8160592a4ef168935c3d1da967427105274da7f848fe496564e5a21c7"
+  ],
+  "positions": "185bce70f788a0550f5e54d109f48b34ce45776527b54a7ea961ade8854ef3eb",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "4aa241f2202d1b1a399e530f131676e340dfb90972de9730446d1224055d1f62"
+  ],
+  "positions": "185bce70f788a0550f5e54d109f48b34ce45776527b54a7ea961ade8854ef3eb",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, 40 steps [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "1c601620382791d3fce7770f60ec25fc859b1b36507ab021595445395a460729",
+   "0376c6b80123552a9c9599fcd56b89212bf6f05e4f27893420a726545781264e"
+  ],
+  "positions": "5f6e13ac5d4ad22755ef1dd4cded591c108e6048bdf403552da50eb97fe6cbe8",
+  "measure": "62fc4d4398db2c5c29a86ba6d4d9f0bb4a151f30483b9da3e45e9209c62f04d5"
+ },
+ "TRAVELER standard, 40 steps [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "33b39f447a354d61cb87979909f42f9e6ba9e2062eb3d88aaf2528d0af212169",
+   "26f835c2ef93f17fa714298c9012c97a6ec650baa3aa779e107f3a64f0a65cc8"
+  ],
+  "positions": "25bfa40031c9ea35879b1cc8b96ea0b9ec09f259c840f9f9c50274fea8605a4b",
+  "measure": "d319e984a003b9b4e8bc96a832025c6817fea04848c12bfbc4187e1e473488a9"
+ },
+ "TRAVELER standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "8725fdf1260e8a2e5877a05b3824d45b557ad271d09d3e05a8f42f358c3a2ee9"
+  ],
+  "positions": "ab9e17d709ebd6cad3146069d799b327b61d92b8ce74edcd574baf5323a1a854",
+  "measure": "9996f61d5288d3c4b8609919b0cd4aea447b79d69dda6be1a37889f012653a80"
+ },
+ "TRAVELER standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "90d9645b4898ce249a10eabc8e46dbe70a1c628c1a1bdba5b1283dad899b5106"
+  ],
+  "positions": "ab9e17d709ebd6cad3146069d799b327b61d92b8ce74edcd574baf5323a1a854",
+  "measure": "9996f61d5288d3c4b8609919b0cd4aea447b79d69dda6be1a37889f012653a80"
+ },
+ "TRAVELER standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "aba84b751cccbd5fba65725c271ea988a270c1eee158bf0f19b9af6ebcf5229f"
+  ],
+  "positions": "52c0632c78c6192f66f556905a95ddbe1d8734e6e96958c843fbf694e3ebe6ac",
+  "measure": "0bb60f425d74c05a982a333e25ee4ec750f1e1952c759029a11e43fe20173e9f"
+ },
+ "TRAVELER standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "28a68be6ef3d5ce9313f000a5b87d326e111b3ccc9542a6bfdd56412aad7c399"
+  ],
+  "positions": "52c0632c78c6192f66f556905a95ddbe1d8734e6e96958c843fbf694e3ebe6ac",
+  "measure": "0bb60f425d74c05a982a333e25ee4ec750f1e1952c759029a11e43fe20173e9f"
+ },
+ "TRAVELER standard, two loads [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "c480b8b083d259ca4c80023bf487d044e53a3cecf5c6d82de352aad2a84fbe51",
+   "33d726f8d317215e1bf549c2196c10dbb0110b44dc0e5e66b9643d303b303137"
+  ],
+  "positions": "fc2c234ac60afb99865d029d5e1200e11f05e004300e559b5c2efa825d97c251",
+  "measure": "ba95fe9ab8f94b931b18086a51ae1e90908787ac538e9fff9a52d9a893654f31"
+ },
+ "TRAVELER standard, two loads [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "1ac2da0d39a909fe24cad615a35326d0279450e806acaa4669f8b92af8c01747",
+   "20e768d395d1dbb7ae965c500e532b69132171aa2fc899cd05848f9c78490d0b"
+  ],
+  "positions": "fc2c234ac60afb99865d029d5e1200e11f05e004300e559b5c2efa825d97c251",
+  "measure": "ba95fe9ab8f94b931b18086a51ae1e90908787ac538e9fff9a52d9a893654f31"
+ },
+ "TRAVELER standard, oversized row 3 + tall + 5 [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "1c990688f0fd283e5107f3a3b0f9a229245f542c9ac35c9c5eb29fc07b69353e",
+   "9f084e3e6a6b43ca5de097b95facbf64ecf8364e2efba425d7d2954f1f6e0d10",
+   "3690b93016b9c2cb0618e7fd237aea8fac93adda00104c3cee4f710ffa7564f5"
+  ],
+  "positions": "7faaab905e837b1e26d011ffa2cc041c1205f3779716b30f8d62e35849e2fa78",
+  "measure": "192817a1bb3015eed4acf93da8233f6bb35659c45d7c54db80a6c5adec3abb7a"
+ },
+ "TRAVELER standard, oversized row 3 + tall + 5 [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "221ed86c2e810b9f40283277521ab1f01d913f943b89e6d3acc5bfb1ed9d4d5e",
+   "2ceaf8df5ba1ecf6e3a62c46c84022f18bbf939b241936de0622dae826f95068",
+   "a7590a17794efb70c02f11720b08b28a46e40795c1f731e93c33d86b98d6b89c"
+  ],
+  "positions": "5fbf94f6863b89a909f8a488e59759fc9c6ab020f781fbd9168bd315f81edeaf",
+  "measure": "558043ee5330ac7c39fb1fa2224a8abf0e222b443b1c875b3f9accf89785735d"
+ },
+ "TRAVELER standard, oversized row 3 + tall + 40 [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "1c990688f0fd283e5107f3a3b0f9a229245f542c9ac35c9c5eb29fc07b69353e",
+   "9f084e3e6a6b43ca5de097b95facbf64ecf8364e2efba425d7d2954f1f6e0d10",
+   "ee3db36c9e0d85b227b2515fb42d402f99f4c7d2dd2983e14bc278e7eee2d4c4",
+   "ff813096392d91f311280f5a266882c33f943635ba1842cebc59a8eac245db40"
+  ],
+  "positions": "0bae6d53ea4641bc3981b7608712936455f0a921d1d914039e9d07bfdf03128f",
+  "measure": "1fe2bdce3774f09942de167db9832886a5c7d336f9880f20df932e14279367a1"
+ },
+ "TRAVELER standard, oversized row 3 + tall + 40 [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "cb182925d95d09e939b6ace4b3afd231bb96ba475621ebc1f5d97677d01c1b86",
+   "c1a7e45bae1da99f8184717ed06377439270b0cc7f5dae6ff03b1a1c2dbfbdd5",
+   "6291d1c7368c4b504e70eae9f859382d6d8e009867ee7822d9816fc808964c8f",
+   "8214706c80271afc550e3fb2a3275945770520763eec0b31f357219131ef7580",
+   "2b2ae2d40418e97131b8527bd7dc5128ae7483f83a786fb56bae6e30c680326f"
+  ],
+  "positions": "3d4460c317a41aae804e832334a6e2050d934e8d39857feb34cfbfb0d3f94d43",
+  "measure": "bc2accf195065ac2d6e589e691bfc527d2bf65e2317f8e786cc54519080df584"
+ },
+ "TRAVELER standard, oversized row 80 parameters [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "24a40997778bcc58ed6a282c9cc56809d943b0d5ea33f02870d72bf2ed760a9a",
+   "854c38c25f1ef2f6edb8beacfb2e3c625bf6343b35ebb0ef30ff463cf36fa422"
+  ],
+  "positions": "9006edd3b3a1c4fcd8dd5f0be956bf1979f4da2280044e66ff6a885125ff8bee",
+  "measure": "73a7473300bea47f75a417614c5fe2147376fa752f78758e82ed06cedf26edfd"
+ },
+ "TRAVELER standard, oversized row 80 parameters [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "9ffbac98b3985d046c7f9b5ce8179c34c9622ccaf9bf60b76979f3b4cad534eb",
+   "4d3b000dc689623d4f2c691d7ad0ca09c247d970e07daf832d7b58e2a8616dc3",
+   "766d4a5a1834af8fbfd838b59d2483f9a6faea93025e29e93133dd16051f42ed"
+  ],
+  "positions": "5ba8b425e8b2c59d67a520a26525932051313a98f6e7fbde235c7a51fc9f4987",
+  "measure": "d32d325e370a80f93ef301ce63086c366070691574de0ee09a79cba715f7a144"
+ },
+ "TRAVELER steps then inspections, oversized row 3 + tall + 5 [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "03a8df83f7aba51b4672aea0ea001feb445dc90c5d6ebecb24ff881d4cf6ed64",
+   "3dccf8eb3777d4ec61c348145f5da23429bf7b63aa28c550a9154362074f2cf6",
+   "3da5c810a047f875fbc067e371df70ebc0eecb612cd5eb13d84465f11ba13029"
+  ],
+  "positions": "8cabc71f37d01e672438843507c0b1851cf122d7427893e20c7880783b769762",
+  "measure": "7cdd8ca701c2dfa15f10e0523ed8f980044e166c3f1d92b41686d9847f112b49"
+ },
+ "TRAVELER steps then inspections, oversized row 3 + tall + 5 [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "569bebc4ea56e4ed27afd6b4c71d990f3d1daa21ac4d8ead3e727cb2bd0a49ad",
+   "78a26f73b71513e33ca60c486895c39d97d23d9d3db8420c8fcd8dbb7126d5e6",
+   "533e6ba72f9a3d09e0132a09ad9cc7c7e2a807953b16188e226bcff4623955a5"
+  ],
+  "positions": "32fe7efdd88585c59ee83ca9d2c3300eb2bad2b45dc1bacd7ad78321a5bedf69",
+  "measure": "9771c9334918974179a131e73879d1011834c8155d9019169c118ceae8d30bba"
+ },
+ "TRAVELER steps then inspections, oversized row 3 + tall + 40 [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "03a8df83f7aba51b4672aea0ea001feb445dc90c5d6ebecb24ff881d4cf6ed64",
+   "3dccf8eb3777d4ec61c348145f5da23429bf7b63aa28c550a9154362074f2cf6",
+   "d6158be03b066bd7656f56f3017283c0402ef79f6e30a16235153ad75392fedd",
+   "ede989235f2acff72a6354e381d69299dc18a3953c4cb12174126c6fcafc06bf"
+  ],
+  "positions": "1a4e765e5e3af0220db19f50019848ea51ce51d6b198b039fd6f1eebd6c7e480",
+  "measure": "5c1fcbf7380bb5692ac5beacc8dcffe3be139db5b28d913fd659aa01d57bde25"
+ },
+ "TRAVELER steps then inspections, oversized row 3 + tall + 40 [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "85ebdf5a4afde4b0488f88676fc1cac8522a5ad1e8838eaa79e37a9669473eee",
+   "7548fb777405cc16f51bb08f695d8bef45dedaffbd3d24a2058a725affb51028",
+   "5d00d36a45addd67461798ccdcd4c8b9b182083162a186ed203220c764b895b0",
+   "5cfa644d063668571b7ca1697f76497641008c16de06b9bb63b04929def15cc4",
+   "2b2ae2d40418e97131b8527bd7dc5128ae7483f83a786fb56bae6e30c680326f"
+  ],
+  "positions": "f0f9e1be678c8ff00c76c47b84155396e85104c93cb9b080b0f74d042b216864",
+  "measure": "f55ba30027160e4146af9c724888dbeb5604152fb5e7a9bd34dfaddf2f6e86c1"
+ },
+ "TRAVELER steps then inspections, oversized row 80 parameters [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "2e93439df35cc6bfa322827e4bea70b41902b73f9b9b2ab2ea2f97dcfa5e146e",
+   "013d73afe6a0cb6fbc7cdb9aeb3dab731eb3a9c340377a7310a1330f3d2bc058"
+  ],
+  "positions": "136a5318e2beda6f277e00c6fd4e0d7bfcb6b8890ee178cfe12ab4bd7af2aaf8",
+  "measure": "c11f49c383b54c840242a836c2e5259604046aec6e3c0afaa998f39c51654916"
+ },
+ "TRAVELER steps then inspections, oversized row 80 parameters [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "539013c068d7d9dc27df61415d0fcaf1f6534cffed3440727c6f010a69abdbaf",
+   "4a49cf466afc741e1dd6731cc6de20d294aff44485e7f66b6e1448ba34bd6faf",
+   "766d4a5a1834af8fbfd838b59d2483f9a6faea93025e29e93133dd16051f42ed"
+  ],
+  "positions": "8cf441970efe726dde2ad2b7b3598c7c7fd41620ab8e9840e1a616e983abc357",
+  "measure": "fd878b3ed843e332781cc11a3fe5a7563cbe95045e0ba53710b7b0eb65b8792b"
+ },
+ "TRAVELER steps then inspections, 40 steps [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "082641199c93ba8fe2e60c69ec62fa35a057d0806a5d4e6b9205c47d758399c9",
+   "1fcf5cd83a1ed3713155846255104315eea177f4be0c66ec9f5c16583248e51f"
+  ],
+  "positions": "3f8ae606e881612a208dd113908cdc93ad55682db285d8430458b81880a0bc2a",
+  "measure": "2972a2850b20eb9f2b827435e593a22a41cd588b6d2fdfdd8cc20a4e0f0ac89f"
+ },
+ "TRAVELER steps then inspections, 40 steps [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "74a83c1b191d25c0d59a17197ea24a974ae382aed9c3de1c65a2e0a531dc9648",
+   "aee22373d854da5fadb02c15126907be63e470c34f677a6a119cfde5f382734b"
+  ],
+  "positions": "71b8648c77d1ab2cdd48c71fb71a4e6076186d6609121af27d1caade4ba77170",
+  "measure": "e1115c662a47e8453f40ae17f74a93ca9dc3cec451281c8107f64e47e06feb59"
+ },
+ "TRAVELER standard, steps 40 pt in, 40 steps [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "4e69ec6fafd30552ab686f44fd121ba9fc7804f7e507c565514731966fbda364",
+   "5f7861fa6b908b73c4e7c959c475f1742679f6fede5aa9bc48a881e394813997"
+  ],
+  "positions": "665dc10943962687524ca4054e1af993184d076e4b14639b7e866554454cec2f",
+  "measure": "62fc4d4398db2c5c29a86ba6d4d9f0bb4a151f30483b9da3e45e9209c62f04d5"
+ },
+ "TRAVELER standard, steps 40 pt in, 40 steps [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "42bf68946b7700fb48329121d5e501076e52b2d68b319c0dc9b8154137815031",
+   "b78633c6076d0fda3db4426593eacb716bcdafe57cb52afe7129749e77825a0d"
+  ],
+  "positions": "e031e49ee50e38b2a23f727c3d3c8428cdb0c1c5caf67d0c6e07fb57c61b3538",
+  "measure": "d319e984a003b9b4e8bc96a832025c6817fea04848c12bfbc4187e1e473488a9"
+ },
+ "TRAVELER steps then inspections, steps 40 pt in, 40 steps [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "cfc62fe4bf6ae8da9c7e7931d4104976350f745fb17b0b43facba724305160e7",
+   "4f40b28c68aa81ff08345bf717668f9f06a676d87c65596b3e922a0593b40038"
+  ],
+  "positions": "777d8ea7fe6c70be4ece1024fabda22f9feec90846eb42454f7c10a84e3b81c6",
+  "measure": "2972a2850b20eb9f2b827435e593a22a41cd588b6d2fdfdd8cc20a4e0f0ac89f"
+ },
+ "TRAVELER steps then inspections, steps 40 pt in, 40 steps [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "a3bf98ab92750388b9f912be1d284f71662e6e7a9c66e7fbfe74b9d19e04ff5a",
+   "213ee3ba11c70a2549092f97519cfdbaa1aaed7620196dfd46518ced13a5b570"
+  ],
+  "positions": "0710dd5d099df989036034c73e1beea5607a0b35ee16c320bf7752f97105a7b1",
+  "measure": "e1115c662a47e8453f40ae17f74a93ca9dc3cec451281c8107f64e47e06feb59"
+ },
+ "TRAVELER standard, 80 steps [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "1c601620382791d3fce7770f60ec25fc859b1b36507ab021595445395a460729",
+   "1ecff9f4084e9cb2f281828ac50b9a7b047abb43590573b2caa4359fbf0427e7",
+   "53d431598581fc01496e17a84c62f5c454270ad9c142c28c755f94900181b1be",
+   "911ca583eb1915baba279d2b7192348b534dae3d9555210fbdd54f2d2dc7fe62"
+  ],
+  "positions": "fe5f14b9f60cc2fe845bfa5dc42b8d0f2c8b626609c1dcae6a0b2d056f3aa4c9",
+  "measure": "6d1a2726420babeb2dd6811960cb9845276a2d0a98f3dc9f20bbdf8e815bc730"
+ },
+ "TRAVELER standard, 80 steps [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "54ed6e721fb0280dc38946ad505632ad382983ae4912733e0fe824abcb801915",
+   "71c31a23face79ee08537af4c28007fa2363a09ce348332dd7f5752483e8e270",
+   "5573de73b7c3b43ded830cb49a7ce564318668980a7134baae101db5799ed1bd",
+   "820539ead0eb3426417fc6f9c2695e0d346b14e2c374449c0baa9a50ffd592f5"
+  ],
+  "positions": "b42d88d42b265f1f9091b460d08ff029b5e5cf60d460660957c3d10a47b08dd0",
+  "measure": "c86ac672fe320478f90fdf8b4b386daa8ad3e223d90253e241e9d64a0cc5e31b"
+ },
+ "TRAVELER steps then inspections, 80 steps [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "082641199c93ba8fe2e60c69ec62fa35a057d0806a5d4e6b9205c47d758399c9",
+   "d57bc0ec642fe88eca5c9e8a3bfcdd797e8a7530de3041d4239600c11f64c64b",
+   "aae4a0cbead4b45cb58e032ebf6244a746b62a5916dd18f6fcc87657a4577748",
+   "46a812d4fc3f208b3c03d255a35a6f6e4c9ac20339aeb13bf545b119a40a495b"
+  ],
+  "positions": "81badabb3cc36772f19c667ec7989878f9dc685d222e28ea296f485bc938e5da",
+  "measure": "6bef43ffd6285743c3c417cf137712f2eae5300cb662511a43b5d5f37646c059"
+ },
+ "TRAVELER steps then inspections, 80 steps [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "be826271fbbab77eb723b6bb8f94a6a045db1b5fb4f1cc855bfccfebb8fadad1",
+   "9d90262af2ce6fb98b84984beaa6ed618fd7bc6d215a8c708f2ed03d0f86248f",
+   "7f48a670caafdb61ea891e3071af466bcefcf94cd993f843b7851947faa8265d",
+   "ae350e86963cb20867682c590ca5366df676c903becdadc0d95f7dd4971a7a49"
+  ],
+  "positions": "fbde5e9b21266382f127218f086d9d8a6f5d4d1b2a5a12b3fda204c3c9640789",
+  "measure": "189267fb8867661cf185245a326307af9116e08690335843579485055b95f06e"
+ },
+ "TRAVELER standard, steps 40 pt in, 80 steps [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "4e69ec6fafd30552ab686f44fd121ba9fc7804f7e507c565514731966fbda364",
+   "a509c07916e640fb9038a0600d01b21effbd3f992fd0184c26397511b2ac67ba",
+   "34193bd3a5fd104c217f3bc40297ab536252caa6b28274b04d568a3681c2070f",
+   "8e656783e1b8c3e7b0579e08f6b6dc04cf46d8c036b814f32f9d327d5729eb4f"
+  ],
+  "positions": "52d169530035eda97055c6ece4bc05da48ee52bd84207f58b08a5ebafb9417cd",
+  "measure": "6d1a2726420babeb2dd6811960cb9845276a2d0a98f3dc9f20bbdf8e815bc730"
+ },
+ "TRAVELER standard, steps 40 pt in, 80 steps [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "4a95a45e5479a287aa82123887cffafd4bef9041e03fe37810d9bf28e18c9d06",
+   "bd0d8b9757ba5993ba4d48da8de804f210abaf225656ec532a18d62f3466b044",
+   "a22cb8e3f362a9f7662b0acabfce3acee60531e8d36aa46497829db67d40c961",
+   "d06e2ec5060469fb818ca80eb764b9694d9fa575170d92189b342d7f351fb6c6"
+  ],
+  "positions": "0a8ca4a1c46a287141f3b980115efe04d7aa1d3b749cf5981625978c66bf3545",
+  "measure": "c86ac672fe320478f90fdf8b4b386daa8ad3e223d90253e241e9d64a0cc5e31b"
+ },
+ "TRAVELER steps then inspections, steps 40 pt in, 80 steps [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "cfc62fe4bf6ae8da9c7e7931d4104976350f745fb17b0b43facba724305160e7",
+   "3fe3f2eb03140b0527a8628dba96291eb8ba2942a475b97db4385bb31b2fffd9",
+   "6092e98ca0ceaed6474f1ba40ef89f3da340c1d0c5a9dde28a36451bd311aeb9",
+   "ad1d08f1d9f42a9d94169ed6ec91df531d1089194e459aa06072c24697a7aa09"
+  ],
+  "positions": "efcdfcf4a782e787623f6bc103a25c42f3ed903c5c94b20287c7db1d6148bd69",
+  "measure": "6bef43ffd6285743c3c417cf137712f2eae5300cb662511a43b5d5f37646c059"
+ },
+ "TRAVELER steps then inspections, steps 40 pt in, 80 steps [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "2018b73934930e3d08395dc5bf36f13ced980d5a4aca1c35417f64d5aac0ddc3",
+   "24adc0b046b01b928865425cec0aec4d6a1b9f8010a0138a376bf2531c655ac0",
+   "658b2496c67167d9e493630f5268d7c5880ef7f6f40cbf6361442fe2d816e589",
+   "76b5e05cbba6f51d7428a64d280433ef01f59342adfb52a8b0a4af17eece4e8f"
+  ],
+  "positions": "35273f9b0620f04ee7edd5c7dbce9a2a8bc45faf78a101facb027f3b6e474190",
+  "measure": "189267fb8867661cf185245a326307af9116e08690335843579485055b95f06e"
+ },
+ "TRAVELER standard, 60 lines [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "e6e56e964eab74224f5954d465fd29ae7becb91ba76a328d6c4f6c5bfe8139f6",
+   "e630f0cdd24906f652d4c4c461f316b3a7eae1e3fee612f70049774d2ced4b5c"
+  ],
+  "positions": "4726bb26963d852c163398cf0c164b463e4eef34ae3d9181999c613b84435812",
+  "measure": "864de07c8745055fa86fa82f99ad38e02963bb549e8d16ad454a36df3678fcd5"
+ },
+ "TRAVELER standard, 60 lines [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "df853571281608746b6767a5a2c8c570dfd0ed0de1b3deec2d72e4a2090e21fd",
+   "e6404dc59a9408b25460b3f5b6132721ac01b7f54544f76d490a895037bfd1a7"
+  ],
+  "positions": "8bcc8d32ddebf7d46fa4ec970ed673bb68bb74066c84974b2d3b6c1c09a2ce68",
+  "measure": "e58fbf415ed90366d7ad162f78fffa729a8d4e4ba0a672c33fc89afe92a48b25"
+ },
+ "TRAVELER standard, lines 40 pt in, 60 lines [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "7f407e32f60123214b2a1427e6b776db50f775afe8b4c88d54b323c08bba8503",
+   "346f78b5fd07a0ea806ab7d9c58fa08738efe6d99812a6e5d0c1814629c4d83f"
+  ],
+  "positions": "fa37f46cac7994129eabc82f41c2664d5071444835fbb29b20e4f3b50ea0963e",
+  "measure": "864de07c8745055fa86fa82f99ad38e02963bb549e8d16ad454a36df3678fcd5"
+ },
+ "TRAVELER standard, lines 40 pt in, 60 lines [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "983fbaac0a019d13de466abae9ef68a9369eada537cb9c5576f808f9a4f5b26d",
+   "d17f422dea85c5de2a07cafcb96e477c01d52e089dae20dc475d546e7872eb9d"
+  ],
+  "positions": "e2537309abb03a0c5487b40bf4b15e2e5bf65a89660a65f22735367dbc406789",
+  "measure": "e58fbf415ed90366d7ad162f78fffa729a8d4e4ba0a672c33fc89afe92a48b25"
+ },
+ "TRAVELER standard, 70 containers [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "2699b67c1c23b0ca0c8a761a8cb58f82771f6a6554c7d96484949db528b44937",
+   "6eca06d58171b522e816e21f8c06ac1f0e4f5dad04c1de365a7d674dfc7c085c",
+   "01f834befdcc3b710571f4abd901efc2ef93908416e2865e1824af711e271f77"
+  ],
+  "positions": "2a966bf1407a8779ed58d66e7b4405a1df483b0a30790cbaa17499caa4258310",
+  "measure": "a186647c6eacc362bee42c5cacf0dfde725a3615743953b708d8e0ee3f430042"
+ },
+ "TRAVELER standard, 70 containers [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "8c1952c78184bfd702034dc3ce711019aa8938c5bbe7c612b27d89c2c4567a6c",
+   "1d6367754226e1f6b92f8cdc3faf5fefb5eaeb0008cbbf5f4308b4daaed43734",
+   "a7439adcb1c50a498185c64b2e85a6e5d79ae8c46e97a9ef618a7a1ba1ea5e2d"
+  ],
+  "positions": "d291531a2170b909ab02f1fdad676d35f563a3d27ee03b3e0bc72e17b9b4d31c",
+  "measure": "f80e458360fba8da242725f826b6aed828c044dfce40e8d387e862304edd0507"
+ },
+ "TRAVELER standard, quantities 40 pt in, 70 containers [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "0a9e1ba942301aa78d31802f5f3c96da95dd0c9c00e071aa894768d8807b7103",
+   "49500515bbf253775bc286a2709d0c94e4d0ab3101c88d777abb24c110a6c333",
+   "bd29336ef4aa58ccd39f3e5394c3622145ae95bb301e8780d85eeac304d31d05",
+   "1cb09434b7a52d9294ecc7b50a6adf6f50ad5630648b51d08933ca6fe8092d34"
+  ],
+  "positions": "133f4dc64e684dc3635c132e8dc939ff4f223ac59340318140e7434a6bfce9e4",
+  "measure": "567dfc4573b5e6acef3882cb76e6cb641e56ec0710c8dd966fe70e1cd31c7a09"
+ },
+ "TRAVELER standard, quantities 40 pt in, 70 containers [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "cac5a78cabe0cba2c74d3bc6d1c94e77afac80ffb6c1450e44434508d69bb791",
+   "86eef179d03eda307248dc210420dea90b947b6cc225c51c656da085b296940b",
+   "9a13c150d803d5bd184c904e137a6ac1d0166639923120eac68b267717f05d0f",
+   "a2ba2d57dfcfff998aacad43d18bf5025c06af326490aef43f12edf04bf3cefb"
+  ],
+  "positions": "74212a25436bf7795c66be9fc85ef9cb89be4fbe2b5e3c4b00e47de9a5a0a7e1",
+  "measure": "7a7a230a8837b57bc01e396f2f74390dcde80fa7f34376a044d348ee17b8c33e"
+ },
+ "TRAVELER standard, 70 inspections [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "a67e56f13394ea656263bfd4abea40e14a9971cded5b8b4dca1196fc89fd1248",
+   "22764331086cd2522816b7b36916489a035f200bdac779f6043b44321dc8a404"
+  ],
+  "positions": "6eb424b41bc8652836e93a541a7736b0cfbc909a0414961f5336fd83afcd7f23",
+  "measure": "b520310b267907b495b0927fe809bdd7b5b7d1b09b9b88ff1c6dfce17c00c373"
+ },
+ "TRAVELER standard, 70 inspections [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "ff3f4a8ca59ed83461fc5138107dc87353d2f17b11981de17235f482be9a8fad",
+   "cc5ed33312fea5865d131ea9426b8f71bb035b1a8e11e9d26641e7265f671da5"
+  ],
+  "positions": "f8adc8977cd0edc3cd0234f708960a3cb510e6ba79d454c519156abfbd9a42c9",
+  "measure": "630846bc1c171a4f0825deb2f27406ad653d754c502acba1afce0aa559ccd104"
+ },
+ "TRAVELER standard, inspections 40 pt in, 70 inspections [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "7995dc6e21d10fecf237bedd57097f465da7c0678ac9969a915b81e5bbfb369e",
+   "734bb56476d6dc5b651d8c8b28ddfbecd5d5cce033dd5113709ec4ee060cc31d"
+  ],
+  "positions": "c61c577114d7232acd1dd0224a11ebbb4216679c9ca6b716a45c9dbedb1bc296",
+  "measure": "b520310b267907b495b0927fe809bdd7b5b7d1b09b9b88ff1c6dfce17c00c373"
+ },
+ "TRAVELER standard, inspections 40 pt in, 70 inspections [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "643f06f4af18777e6d9ab05d63304eda5dfa4bd667a95aa7b849627f30fef6bd",
+   "c1fd867215aa3bf5edaa9e5587880b66ec78e1c1d7fb03e2639f4c9eaaa4f2b0"
+  ],
+  "positions": "088b800e3ef68b5ff186ed5e9619548e1e12dfda00ae92fa3db06e8a6225ccfb",
+  "measure": "630846bc1c171a4f0825deb2f27406ad653d754c502acba1afce0aa559ccd104"
+ },
+ "TRAVELER standard, lines 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "58bea913f6cd2684fdf186b3112f5ab8d511e675d7bdc5110a2cf98d2029ccac"
+  ],
+  "positions": "9ffe27c915d485a2a46d5f77685c207d5f55f054dc7a0364242673069868c6ef",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, lines 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "cbcbfa74670c56ae13cc889d9643a4364ced8a3765ea17fe507e1d50dd8f9a71"
+  ],
+  "positions": "9ffe27c915d485a2a46d5f77685c207d5f55f054dc7a0364242673069868c6ef",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, quantities 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "39ebdeecaa5c2c2057cc5dc900ec43b5aab8156b0d2cc480de829df3280d05de"
+  ],
+  "positions": "ceefe85f56534f309d681cf7a2e66aeed8697b1d722ccd08f93cfd78336226d7",
+  "measure": "ce7fc781f5a30d847608c959a6fb81704f3311a4fe1ba603905b0d3c337b1d58"
+ },
+ "TRAVELER standard, quantities 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "6eff442b54b8107787329639af8d9eddc361ffa4b45645c794ed6be610d2a0ee"
+  ],
+  "positions": "ceefe85f56534f309d681cf7a2e66aeed8697b1d722ccd08f93cfd78336226d7",
+  "measure": "ce7fc781f5a30d847608c959a6fb81704f3311a4fe1ba603905b0d3c337b1d58"
+ },
+ "TRAVELER standard, inspections 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "473595645b5d33570fee15c183b8d583eb5e6a8ac19cf2f63ffc5ebde055572a"
+  ],
+  "positions": "76c1da14a442e0087eae03bc9d860195169a677d7b3b163a2355db3626a84b33",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, inspections 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "eb743b80db93898dea107fb9af31705e3d55447a6b47fe47f652dd89f23fa412"
+  ],
+  "positions": "76c1da14a442e0087eae03bc9d860195169a677d7b3b163a2355db3626a84b33",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, steps 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "f2b4cac61a26dfa938df92cc1cc6bfde99e09bf49776c3f2cf00c5cc89c2761a"
+  ],
+  "positions": "495386d6911e15c7351f5000972d179d907f64323287cdd27bf7cf432140f89c",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "TRAVELER standard, steps 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "9cea777db41d8cc9f6664f4b8b389732192063702099872f420c3a86c8c28d4a"
+  ],
+  "positions": "495386d6911e15c7351f5000972d179d907f64323287cdd27bf7cf432140f89c",
+  "measure": "e7cefeda2fa87b3e43f605e8c2120282e011a1c2189e0e4812858cc117a2ced9"
+ },
+ "SHIPPER standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "afb2e6224c72dee4d299302509d0e42f233da1e56d05b68a888a4d0aae6ba097"
+  ],
+  "positions": "a8057a5e17b93358a548e64ce4b901efe90b531fdb61b8f6dff2c77c35f5a114",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "cbd6d08246aaba39f166b8fa30beebe017113b294b38ad7dbade0d8f8b6403bb"
+  ],
+  "positions": "a8057a5e17b93358a548e64ce4b901efe90b531fdb61b8f6dff2c77c35f5a114",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, 60 lines [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "ad96ed98f3b0412f741582abe1f851e31dc9427f07808211d9fcaafe87891d5e",
+   "5f2692410e7dec3950495b2c7950fd01699289d672350638afb94bc38be4ce5f",
+   "f7499127d9f2ba9d29793402b49c27af20eaa026e67327ed498903422a208733",
+   "890645e255416fdfd70de445b6bfcf189ec28aff15b8e13e033ed1d5edeb2402",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "42ab172e62de9d281a862e476d3769e4d246af220b7968d5ae475e2ff01e39fb",
+  "measure": "25adf2f01b98c0b5c3b0195d068298cb914c44929bda981735157cac0f5620ce"
+ },
+ "SHIPPER standard, 60 lines [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "e62697795b4bab7e710626db934f89f0fb2074f16bc935374e4d62960db85e3e",
+   "76f8e47dcbae7feb6c9febaa5102fcc3a14a9a2a4bc19cd94cdf8a40f251402c",
+   "e0ad8c054f57c5d601f1b669c84b3bc4989fadb6c5aa4189478f7993eaf2b305",
+   "824eaed5e33a1526d0bcdcbe364cca56f792ba628678c8f0749f60085318ac76",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "d7b8cf9bda31b8948239851449af669a0c1694003a8de6b8157eb8dd2e1abb3a",
+  "measure": "9c0ac1bf62ed3b696d3acfd564f733af21b868009142dfe86c7aa8a3320b575d"
+ },
+ "SHIPPER standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "a23f94ea5d463a6462f95f6c634a6c82e1803d9809b531dc350c6b8895896e5b"
+  ],
+  "positions": "9d56ed0aae90778a36394d6eb17b131dea6a75f107f9cb0f088831538a0b946b",
+  "measure": "2b1f8dc10d5b77360cfb654f9966dc5ff45c3fa5dc95b7b0805fa7ab9950f6a9"
+ },
+ "SHIPPER standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "c4ee985bf549cc2470f71945111ab4759bb833a6c9af0e07e4e38e2b11591923"
+  ],
+  "positions": "9d56ed0aae90778a36394d6eb17b131dea6a75f107f9cb0f088831538a0b946b",
+  "measure": "2b1f8dc10d5b77360cfb654f9966dc5ff45c3fa5dc95b7b0805fa7ab9950f6a9"
+ },
+ "SHIPPER standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "8c38b7bdbd48061bb63923e5b8599d3b71c51582e634fc6e337786f35801f5e2"
+  ],
+  "positions": "f06749a0a2dd3b6490da3adce6f84398ed214065a38a9f8aac7a221d6381e093",
+  "measure": "ddfe7eb654d4484ceee1ff932c52d00400e48daae795fa93a8bce38053547095"
+ },
+ "SHIPPER standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "20e3783492f000e04714e5b88d5d89e758a5599473f00ec1f287427bb818b8b5"
+  ],
+  "positions": "f06749a0a2dd3b6490da3adce6f84398ed214065a38a9f8aac7a221d6381e093",
+  "measure": "ddfe7eb654d4484ceee1ff932c52d00400e48daae795fa93a8bce38053547095"
+ },
+ "SHIPPER standard, 120 containers [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "1d9db79b4aed9da36496a6be56d4188bc1d28fdcc990a0a57bf61e174f098b4f",
+   "24dffe6158dad4b52fb4418443e85fc9362f812b768e10e742a0481f55aec7e4",
+   "b3f4224128c5fa58d58b5729b3b25e382d7e33e000e7cc7f2a5707ca143d7513",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "339c2abb6dbf34e6c7a0b24130ceedc6297469e8d4a523a5d252cf55d72019a2",
+  "measure": "3615f5fe0129998bf32cddc7335800261ce80ec8edf8baa1239e4f6e5123be2f"
+ },
+ "SHIPPER standard, 120 containers [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "1f96701160fde2d97772ba3eb6444bf87254aabeede58c9b3036d927d29dfda4",
+   "b661e56f3e323fc8ebe896f1e8fb7ba8ae466bd19139b2914062d25879ffa99d",
+   "24bc265b88cc79dcf22167f3f66a299b3ea8a8471ff5a9cea03d9700db9ea309",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "72593a46119363f1c1686e5c9fcf27a9ed9c794254414efc4d76e6f522b2e12e",
+  "measure": "5455a8f2dcdd107b749b8c0acf6320ae8502c1c38884478e6782a9002a451f6c"
+ },
+ "SHIPPER standard, 80 serials [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "f755d1abac790f381d8c7ed5f4fb25089a2c28a27b48cf14112b3d637553d5b2",
+   "6ad3211835b47f01e2e29b07f13115b7b316d73a3e2c651b8f0d677ad49a3e77",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "caf0e4787e91b414615cbf3386243015a8241f6ff288f5f2c5b8ce7f451259eb",
+  "measure": "831fd6d9030f6a593b6e8dc13fca46a2085f946dc2da4593e14e1d3535ccba6d"
+ },
+ "SHIPPER standard, 80 serials [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "9b5a49876cac657b2985915ef5d9723f9b093cf3e52ba5efb95cdab42f96ae3d",
+   "3f3f2eddf231eb1228755ca383045a50f620c52f4431ce5e6e2872b6bfc660e6",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "4136d6536b006db1853666aa25818b485e2aaf482ba495535eb2bae3a8059eea",
+  "measure": "c5771f92d0271cec560261765391d1394839bd553e01bd8cf76178e365f4e78a"
+ },
+ "SHIPPER reordered, full width, 110 containers and 6 serials [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "407ba2370cb1363af2bc7a2c00bf1b5d48b88049e1db4efc0f1ea62067e71f3d",
+   "c91e9df62c6b112894fcda4c627dbbc7c81a90a2ab55883c7834f84112c870d3",
+   "45728ebe861ac8c207271d7f50aae6ada859c04e0cb9878904eff2566529647a",
+   "4ed723a82cb547c9d17b91fcb4aa9a6794535a81f0e8c97796f1224d7f239d25"
+  ],
+  "positions": "fd97e246e98ac584bf879076037515779d29756f0daed9ceb71502261a910092",
+  "measure": "a2573a3da3cf46eadb024e151ef59f181f06aa734baaa6d6f67d1f4a1f0a9e7d"
+ },
+ "SHIPPER reordered, full width, 110 containers and 6 serials [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "8284d4cb2faa46050694266785900f7ee7baed7da789b9d5bc3885fcc1aff7e3",
+   "86cad4a65bc029337e2fc0d19129aecb5143826b3495ba3b55f4b95b46d732e6",
+   "fe5697b472076f149df111ab2178495242c94622bccd58f3b4cda340a42e2aab",
+   "9f41286c58cef8cc3fddf6326c497aba21e6d462463bdaac8aedf81db87b95d7"
+  ],
+  "positions": "6a6c8e4786fde5076289a6c434296b7c862492fa2da353d0ed94a9d7e45715a5",
+  "measure": "dd9b3cff64d76c35c597469852d73aa663cec32365cb5ab49d384ed5185f9da1"
+ },
+ "SHIPPER standard, lines 40 pt in, 60 lines [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "ea329cc386a1d380f8913bb163769ecebc60a96fd5a00e50a651b762716bdfa6",
+   "cd4f723c2cd006ea67314a4903472c7693506ad74e12820e98d2c9f363020c61",
+   "5184e7a245777b91e39a0fd7503160e762754d0b3817a3c1332b7b98ea77905a",
+   "890645e255416fdfd70de445b6bfcf189ec28aff15b8e13e033ed1d5edeb2402",
+   "5aee5f8556e9a30d92a9e89ab22ce8c774cb14703d9eeee64c0c01c67ab7a49e"
+  ],
+  "positions": "f2727a234829f71cb403744823e08a725d2757aa80e9bb737acafb4c4a52d2cf",
+  "measure": "25adf2f01b98c0b5c3b0195d068298cb914c44929bda981735157cac0f5620ce"
+ },
+ "SHIPPER standard, lines 40 pt in, 60 lines [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "cf8110f2c85f7cf95c7afb220fc85bd9bbae0e123c846f64b79f710793b29527",
+   "47bad027ff71fc7742cac3c14f404daa27ad4be4d74939b6982e71a61c50c124",
+   "8aad65ea850256cb4e942b0b05bcda4fe2f72ee916ddb5a7c01f1d8e8e6066c0",
+   "68499aacee050961b33d66f87882724d5986dd8cbcc3fdfe5ecab4406e95d374",
+   "34b47630b357fe42a01890621e0d9159d177e64a3f441f168504a98307179168"
+  ],
+  "positions": "a950bcf88f98ece86d31c866a2cb11b33b8770e78d6d64b733422e024decc1f6",
+  "measure": "9c0ac1bf62ed3b696d3acfd564f733af21b868009142dfe86c7aa8a3320b575d"
+ },
+ "SHIPPER standard, containers 40 pt in, 120 containers [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "766f2d39eb5ac821bda1f09d3f2098b2f1ca4f41eb5a344a8787f952b706b599",
+   "30c49243ce6faa2ad9ee08b3af5d654350253943adc806b4f8077fce0f89e757",
+   "d1f1872f1a8395ac9f7e50976e11f5596918f0b8947fa57fee652be0d54bbb28",
+   "b69942b4f51773fdbe3ceab26b85dbcff4542e1fbda085e5ab5552f49092a9ce",
+   "f05207cab4e91618235b0abdb8d71b32f329a78b96f2becc8cf8cdff6e31c19f"
+  ],
+  "positions": "7d1db83346a3ea55268dc7ea4b21537155805e3eba3f9f42ef411ed26ef5172e",
+  "measure": "d283b871cb08d3d8b0d7a5fac58311cd2483e5f093797927adb9803147473d56"
+ },
+ "SHIPPER standard, containers 40 pt in, 120 containers [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "91d7d4baab7095df95884f41b5f0051dfe72dacdacd5e1308ff7a99a1554e232",
+   "8ff8313f55c4b92a22349a9a14045e043a0b6ff217f73438a880ec3b404347b0",
+   "3a38fcb9c7bd51a5ffad1ab15d5535e95c16eee1abb4958f00964df281bdf77f",
+   "5425f6af51c79d15a688d76f0772f12dd870f0cf108860a99be76466a57db88c",
+   "4326899e85fdeaf7ed73e652f71338c6e86c70a6327bcb9ef180e3ac010a935f"
+  ],
+  "positions": "4f78dabb03f67a65f308faee2119e0bf4bc0f324ddf3b43c4de602a09e02d374",
+  "measure": "c81bfc52be5e77ce0be2424d04bc19f6bee3c105660d55bb2dbd6404d87066c0"
+ },
+ "SHIPPER standard, serials 40 pt in, 80 serials [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "077385726177b3e8f4c58612d43bf0797773e12d9ae0819a013acf1997cbf37f",
+   "b05c703ffb683f7207a8188473d518ce57584745a172352137047bcfc34af4a7",
+   "38902785944b6f937ba35d46f50d4dbb8a95c895f621fc2afcfa745045242102"
+  ],
+  "positions": "d0525a4f1cc241bfd6f3bb17df2174bec0174ea542f64fd260e63db4f79eca3f",
+  "measure": "831fd6d9030f6a593b6e8dc13fca46a2085f946dc2da4593e14e1d3535ccba6d"
+ },
+ "SHIPPER standard, serials 40 pt in, 80 serials [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "8ab617e722b7d3d50ae260d50429cea41d79a1aa67bf22401256090005d7fc29",
+   "bf6b3eaf0745ad136c5ab0488eb9d4f8b67222e2b8d1d2e0f6ea69adc1d02b00",
+   "32f5def87fc31da5cd187973da2c1b8eff9216c5779394cd2cc8352d2556e196"
+  ],
+  "positions": "d8d1247c8365ecdc8eaa4f2ca635582ec63037f601b74c03b8f25de9a9f78588",
+  "measure": "c5771f92d0271cec560261765391d1394839bd553e01bd8cf76178e365f4e78a"
+ },
+ "SHIPPER standard, field_strip 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "e07f1d63afcdeb108c22fd8c2bba143795e008ab7f3a002077cf338c5812ae2c"
+  ],
+  "positions": "65824ac762b9ed2579a825d3cd443597a6fad4b2fe3dcc4418fa6654b10f0486",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, field_strip 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "19f1906a14744e625076c50a65a01e3c3856e69ab54d884e741852b3752b09b1"
+  ],
+  "positions": "65824ac762b9ed2579a825d3cd443597a6fad4b2fe3dcc4418fa6654b10f0486",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, lines 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "9037ccce6611ef5a8c70d036dbf49cf1f4a6e2a70593fd00834d7f4acbe46bc1"
+  ],
+  "positions": "81807968258e7590a0805bb097facee20d2653321a13266aab2f1f0ab658aeef",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, lines 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "de3dfc7dfcf7dc243c61985a911274876867311229e85a87249527748817b54e"
+  ],
+  "positions": "81807968258e7590a0805bb097facee20d2653321a13266aab2f1f0ab658aeef",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, containers 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "4dad8d2aee1d0165fd26f617d4ea1a31ac62299b3a2e529ffcc13b8582f6594a"
+  ],
+  "positions": "44625b3fc37c47b33adb0212b5b219aaeffe1e6065ebdb739100fbac84f8a976",
+  "measure": "bd6dc93ce17b6a85be8e02b911d5fd64693d029f0ad36396371de42693975eb8"
+ },
+ "SHIPPER standard, containers 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "1b901ae3247273f195e469967c5b7dd0ee3b2d9be142403ddacae742db2bae4e"
+  ],
+  "positions": "44625b3fc37c47b33adb0212b5b219aaeffe1e6065ebdb739100fbac84f8a976",
+  "measure": "bd6dc93ce17b6a85be8e02b911d5fd64693d029f0ad36396371de42693975eb8"
+ },
+ "SHIPPER standard, serials 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "5415d26be21e60149d282a8d8ab3c385a5b96e37564c4d92ccb87b3692fd1f75"
+  ],
+  "positions": "216bf6e0ad0b465d13aef1de9c8a0ec1476060cbacbccde5226965fb953ed4f5",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, serials 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "54fc3147cb2b690f6cbe3d7b93734fdd997553af1147a955946e9f2db13f40c6"
+  ],
+  "positions": "216bf6e0ad0b465d13aef1de9c8a0ec1476060cbacbccde5226965fb953ed4f5",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, totals 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "09b35065ad9fdaa4f1ef2b00c41981d27e9499eabc5d9dff08a928357ba5b4b7"
+  ],
+  "positions": "96f7873326b7507cf66080571597db8f8ad5801901acd02ee916e91e015eb160",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "SHIPPER standard, totals 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "af436306244b3d274b49497cd66278f56b232c2ea3348b4199f7153ccf619e04"
+  ],
+  "positions": "96f7873326b7507cf66080571597db8f8ad5801901acd02ee916e91e015eb160",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "afb2e6224c72dee4d299302509d0e42f233da1e56d05b68a888a4d0aae6ba097"
+  ],
+  "positions": "a8057a5e17b93358a548e64ce4b901efe90b531fdb61b8f6dff2c77c35f5a114",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "cbd6d08246aaba39f166b8fa30beebe017113b294b38ad7dbade0d8f8b6403bb"
+  ],
+  "positions": "a8057a5e17b93358a548e64ce4b901efe90b531fdb61b8f6dff2c77c35f5a114",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, 60 lines [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "ad96ed98f3b0412f741582abe1f851e31dc9427f07808211d9fcaafe87891d5e",
+   "5f2692410e7dec3950495b2c7950fd01699289d672350638afb94bc38be4ce5f",
+   "f7499127d9f2ba9d29793402b49c27af20eaa026e67327ed498903422a208733",
+   "890645e255416fdfd70de445b6bfcf189ec28aff15b8e13e033ed1d5edeb2402",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "42ab172e62de9d281a862e476d3769e4d246af220b7968d5ae475e2ff01e39fb",
+  "measure": "25adf2f01b98c0b5c3b0195d068298cb914c44929bda981735157cac0f5620ce"
+ },
+ "MOS_SHIPPER standard, 60 lines [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "e62697795b4bab7e710626db934f89f0fb2074f16bc935374e4d62960db85e3e",
+   "76f8e47dcbae7feb6c9febaa5102fcc3a14a9a2a4bc19cd94cdf8a40f251402c",
+   "e0ad8c054f57c5d601f1b669c84b3bc4989fadb6c5aa4189478f7993eaf2b305",
+   "824eaed5e33a1526d0bcdcbe364cca56f792ba628678c8f0749f60085318ac76",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "d7b8cf9bda31b8948239851449af669a0c1694003a8de6b8157eb8dd2e1abb3a",
+  "measure": "9c0ac1bf62ed3b696d3acfd564f733af21b868009142dfe86c7aa8a3320b575d"
+ },
+ "MOS_SHIPPER standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "a23f94ea5d463a6462f95f6c634a6c82e1803d9809b531dc350c6b8895896e5b"
+  ],
+  "positions": "9d56ed0aae90778a36394d6eb17b131dea6a75f107f9cb0f088831538a0b946b",
+  "measure": "2b1f8dc10d5b77360cfb654f9966dc5ff45c3fa5dc95b7b0805fa7ab9950f6a9"
+ },
+ "MOS_SHIPPER standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "c4ee985bf549cc2470f71945111ab4759bb833a6c9af0e07e4e38e2b11591923"
+  ],
+  "positions": "9d56ed0aae90778a36394d6eb17b131dea6a75f107f9cb0f088831538a0b946b",
+  "measure": "2b1f8dc10d5b77360cfb654f9966dc5ff45c3fa5dc95b7b0805fa7ab9950f6a9"
+ },
+ "MOS_SHIPPER standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "8c38b7bdbd48061bb63923e5b8599d3b71c51582e634fc6e337786f35801f5e2"
+  ],
+  "positions": "f06749a0a2dd3b6490da3adce6f84398ed214065a38a9f8aac7a221d6381e093",
+  "measure": "ddfe7eb654d4484ceee1ff932c52d00400e48daae795fa93a8bce38053547095"
+ },
+ "MOS_SHIPPER standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "20e3783492f000e04714e5b88d5d89e758a5599473f00ec1f287427bb818b8b5"
+  ],
+  "positions": "f06749a0a2dd3b6490da3adce6f84398ed214065a38a9f8aac7a221d6381e093",
+  "measure": "ddfe7eb654d4484ceee1ff932c52d00400e48daae795fa93a8bce38053547095"
+ },
+ "MOS_SHIPPER standard, 120 containers [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "1d9db79b4aed9da36496a6be56d4188bc1d28fdcc990a0a57bf61e174f098b4f",
+   "24dffe6158dad4b52fb4418443e85fc9362f812b768e10e742a0481f55aec7e4",
+   "b3f4224128c5fa58d58b5729b3b25e382d7e33e000e7cc7f2a5707ca143d7513",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "339c2abb6dbf34e6c7a0b24130ceedc6297469e8d4a523a5d252cf55d72019a2",
+  "measure": "3615f5fe0129998bf32cddc7335800261ce80ec8edf8baa1239e4f6e5123be2f"
+ },
+ "MOS_SHIPPER standard, 120 containers [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "1f96701160fde2d97772ba3eb6444bf87254aabeede58c9b3036d927d29dfda4",
+   "b661e56f3e323fc8ebe896f1e8fb7ba8ae466bd19139b2914062d25879ffa99d",
+   "24bc265b88cc79dcf22167f3f66a299b3ea8a8471ff5a9cea03d9700db9ea309",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "72593a46119363f1c1686e5c9fcf27a9ed9c794254414efc4d76e6f522b2e12e",
+  "measure": "5455a8f2dcdd107b749b8c0acf6320ae8502c1c38884478e6782a9002a451f6c"
+ },
+ "MOS_SHIPPER standard, 80 serials [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "f755d1abac790f381d8c7ed5f4fb25089a2c28a27b48cf14112b3d637553d5b2",
+   "6ad3211835b47f01e2e29b07f13115b7b316d73a3e2c651b8f0d677ad49a3e77",
+   "bf395cb2ba46dcccbebd89311d3a5d7b1749f0fe2e36ba71135e5492182ce9b2"
+  ],
+  "positions": "caf0e4787e91b414615cbf3386243015a8241f6ff288f5f2c5b8ce7f451259eb",
+  "measure": "831fd6d9030f6a593b6e8dc13fca46a2085f946dc2da4593e14e1d3535ccba6d"
+ },
+ "MOS_SHIPPER standard, 80 serials [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "9b5a49876cac657b2985915ef5d9723f9b093cf3e52ba5efb95cdab42f96ae3d",
+   "3f3f2eddf231eb1228755ca383045a50f620c52f4431ce5e6e2872b6bfc660e6",
+   "3c486c4b5a8676d4412f74ec45407f219eeaf383e3e5d78541add6cc57f8dc6e"
+  ],
+  "positions": "4136d6536b006db1853666aa25818b485e2aaf482ba495535eb2bae3a8059eea",
+  "measure": "c5771f92d0271cec560261765391d1394839bd553e01bd8cf76178e365f4e78a"
+ },
+ "MOS_SHIPPER reordered, full width, 110 containers and 6 serials [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "407ba2370cb1363af2bc7a2c00bf1b5d48b88049e1db4efc0f1ea62067e71f3d",
+   "c91e9df62c6b112894fcda4c627dbbc7c81a90a2ab55883c7834f84112c870d3",
+   "45728ebe861ac8c207271d7f50aae6ada859c04e0cb9878904eff2566529647a",
+   "4ed723a82cb547c9d17b91fcb4aa9a6794535a81f0e8c97796f1224d7f239d25"
+  ],
+  "positions": "fd97e246e98ac584bf879076037515779d29756f0daed9ceb71502261a910092",
+  "measure": "a2573a3da3cf46eadb024e151ef59f181f06aa734baaa6d6f67d1f4a1f0a9e7d"
+ },
+ "MOS_SHIPPER reordered, full width, 110 containers and 6 serials [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "8284d4cb2faa46050694266785900f7ee7baed7da789b9d5bc3885fcc1aff7e3",
+   "86cad4a65bc029337e2fc0d19129aecb5143826b3495ba3b55f4b95b46d732e6",
+   "fe5697b472076f149df111ab2178495242c94622bccd58f3b4cda340a42e2aab",
+   "9f41286c58cef8cc3fddf6326c497aba21e6d462463bdaac8aedf81db87b95d7"
+  ],
+  "positions": "6a6c8e4786fde5076289a6c434296b7c862492fa2da353d0ed94a9d7e45715a5",
+  "measure": "dd9b3cff64d76c35c597469852d73aa663cec32365cb5ab49d384ed5185f9da1"
+ },
+ "MOS_SHIPPER standard, lines 40 pt in, 60 lines [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "ea329cc386a1d380f8913bb163769ecebc60a96fd5a00e50a651b762716bdfa6",
+   "cd4f723c2cd006ea67314a4903472c7693506ad74e12820e98d2c9f363020c61",
+   "5184e7a245777b91e39a0fd7503160e762754d0b3817a3c1332b7b98ea77905a",
+   "890645e255416fdfd70de445b6bfcf189ec28aff15b8e13e033ed1d5edeb2402",
+   "5aee5f8556e9a30d92a9e89ab22ce8c774cb14703d9eeee64c0c01c67ab7a49e"
+  ],
+  "positions": "f2727a234829f71cb403744823e08a725d2757aa80e9bb737acafb4c4a52d2cf",
+  "measure": "25adf2f01b98c0b5c3b0195d068298cb914c44929bda981735157cac0f5620ce"
+ },
+ "MOS_SHIPPER standard, lines 40 pt in, 60 lines [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "cf8110f2c85f7cf95c7afb220fc85bd9bbae0e123c846f64b79f710793b29527",
+   "47bad027ff71fc7742cac3c14f404daa27ad4be4d74939b6982e71a61c50c124",
+   "8aad65ea850256cb4e942b0b05bcda4fe2f72ee916ddb5a7c01f1d8e8e6066c0",
+   "68499aacee050961b33d66f87882724d5986dd8cbcc3fdfe5ecab4406e95d374",
+   "34b47630b357fe42a01890621e0d9159d177e64a3f441f168504a98307179168"
+  ],
+  "positions": "a950bcf88f98ece86d31c866a2cb11b33b8770e78d6d64b733422e024decc1f6",
+  "measure": "9c0ac1bf62ed3b696d3acfd564f733af21b868009142dfe86c7aa8a3320b575d"
+ },
+ "MOS_SHIPPER standard, containers 40 pt in, 120 containers [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "766f2d39eb5ac821bda1f09d3f2098b2f1ca4f41eb5a344a8787f952b706b599",
+   "30c49243ce6faa2ad9ee08b3af5d654350253943adc806b4f8077fce0f89e757",
+   "d1f1872f1a8395ac9f7e50976e11f5596918f0b8947fa57fee652be0d54bbb28",
+   "b69942b4f51773fdbe3ceab26b85dbcff4542e1fbda085e5ab5552f49092a9ce",
+   "f05207cab4e91618235b0abdb8d71b32f329a78b96f2becc8cf8cdff6e31c19f"
+  ],
+  "positions": "7d1db83346a3ea55268dc7ea4b21537155805e3eba3f9f42ef411ed26ef5172e",
+  "measure": "d283b871cb08d3d8b0d7a5fac58311cd2483e5f093797927adb9803147473d56"
+ },
+ "MOS_SHIPPER standard, containers 40 pt in, 120 containers [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "91d7d4baab7095df95884f41b5f0051dfe72dacdacd5e1308ff7a99a1554e232",
+   "8ff8313f55c4b92a22349a9a14045e043a0b6ff217f73438a880ec3b404347b0",
+   "3a38fcb9c7bd51a5ffad1ab15d5535e95c16eee1abb4958f00964df281bdf77f",
+   "5425f6af51c79d15a688d76f0772f12dd870f0cf108860a99be76466a57db88c",
+   "4326899e85fdeaf7ed73e652f71338c6e86c70a6327bcb9ef180e3ac010a935f"
+  ],
+  "positions": "4f78dabb03f67a65f308faee2119e0bf4bc0f324ddf3b43c4de602a09e02d374",
+  "measure": "c81bfc52be5e77ce0be2424d04bc19f6bee3c105660d55bb2dbd6404d87066c0"
+ },
+ "MOS_SHIPPER standard, serials 40 pt in, 80 serials [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "077385726177b3e8f4c58612d43bf0797773e12d9ae0819a013acf1997cbf37f",
+   "b05c703ffb683f7207a8188473d518ce57584745a172352137047bcfc34af4a7",
+   "38902785944b6f937ba35d46f50d4dbb8a95c895f621fc2afcfa745045242102"
+  ],
+  "positions": "d0525a4f1cc241bfd6f3bb17df2174bec0174ea542f64fd260e63db4f79eca3f",
+  "measure": "831fd6d9030f6a593b6e8dc13fca46a2085f946dc2da4593e14e1d3535ccba6d"
+ },
+ "MOS_SHIPPER standard, serials 40 pt in, 80 serials [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "8ab617e722b7d3d50ae260d50429cea41d79a1aa67bf22401256090005d7fc29",
+   "bf6b3eaf0745ad136c5ab0488eb9d4f8b67222e2b8d1d2e0f6ea69adc1d02b00",
+   "32f5def87fc31da5cd187973da2c1b8eff9216c5779394cd2cc8352d2556e196"
+  ],
+  "positions": "d8d1247c8365ecdc8eaa4f2ca635582ec63037f601b74c03b8f25de9a9f78588",
+  "measure": "c5771f92d0271cec560261765391d1394839bd553e01bd8cf76178e365f4e78a"
+ },
+ "MOS_SHIPPER standard, field_strip 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "e07f1d63afcdeb108c22fd8c2bba143795e008ab7f3a002077cf338c5812ae2c"
+  ],
+  "positions": "65824ac762b9ed2579a825d3cd443597a6fad4b2fe3dcc4418fa6654b10f0486",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, field_strip 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "19f1906a14744e625076c50a65a01e3c3856e69ab54d884e741852b3752b09b1"
+  ],
+  "positions": "65824ac762b9ed2579a825d3cd443597a6fad4b2fe3dcc4418fa6654b10f0486",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, lines 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "9037ccce6611ef5a8c70d036dbf49cf1f4a6e2a70593fd00834d7f4acbe46bc1"
+  ],
+  "positions": "81807968258e7590a0805bb097facee20d2653321a13266aab2f1f0ab658aeef",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, lines 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "de3dfc7dfcf7dc243c61985a911274876867311229e85a87249527748817b54e"
+  ],
+  "positions": "81807968258e7590a0805bb097facee20d2653321a13266aab2f1f0ab658aeef",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, containers 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "4dad8d2aee1d0165fd26f617d4ea1a31ac62299b3a2e529ffcc13b8582f6594a"
+  ],
+  "positions": "44625b3fc37c47b33adb0212b5b219aaeffe1e6065ebdb739100fbac84f8a976",
+  "measure": "bd6dc93ce17b6a85be8e02b911d5fd64693d029f0ad36396371de42693975eb8"
+ },
+ "MOS_SHIPPER standard, containers 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "1b901ae3247273f195e469967c5b7dd0ee3b2d9be142403ddacae742db2bae4e"
+  ],
+  "positions": "44625b3fc37c47b33adb0212b5b219aaeffe1e6065ebdb739100fbac84f8a976",
+  "measure": "bd6dc93ce17b6a85be8e02b911d5fd64693d029f0ad36396371de42693975eb8"
+ },
+ "MOS_SHIPPER standard, serials 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "5415d26be21e60149d282a8d8ab3c385a5b96e37564c4d92ccb87b3692fd1f75"
+  ],
+  "positions": "216bf6e0ad0b465d13aef1de9c8a0ec1476060cbacbccde5226965fb953ed4f5",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, serials 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "54fc3147cb2b690f6cbe3d7b93734fdd997553af1147a955946e9f2db13f40c6"
+  ],
+  "positions": "216bf6e0ad0b465d13aef1de9c8a0ec1476060cbacbccde5226965fb953ed4f5",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, totals 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "09b35065ad9fdaa4f1ef2b00c41981d27e9499eabc5d9dff08a928357ba5b4b7"
+  ],
+  "positions": "96f7873326b7507cf66080571597db8f8ad5801901acd02ee916e91e015eb160",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "MOS_SHIPPER standard, totals 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "af436306244b3d274b49497cd66278f56b232c2ea3348b4199f7153ccf619e04"
+  ],
+  "positions": "96f7873326b7507cf66080571597db8f8ad5801901acd02ee916e91e015eb160",
+  "measure": "a02976143c9ff97b0fe9ff084f268e1007fc7f8c66417f6f206a5c3d9686a7dd"
+ },
+ "BOL standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "1ac22e01eed19a00e7fb89426b66768cf511f04c3394606bdcd9a74a9f127783"
+  ],
+  "positions": "75942abbc0c91c0ffbcce94351118c1249cda6b94b8e628931a5d01cee2a0f65",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "ddbc462b3c9fb5106e02031d663b7b2c714bdf2265ec3dfd89ffe4912bd999fa"
+  ],
+  "positions": "75942abbc0c91c0ffbcce94351118c1249cda6b94b8e628931a5d01cee2a0f65",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, 1000-word freight [page line off]": {
+  "pages": 5,
+  "perPage": [
+   "6e07b06e3c688c0f85ad7ae58bb5277ae22316f79b9813762698916b0be92417",
+   "ba24fdf2181bf8b5a4929fbe726db03883fee364dad2369ef4f31a8891932294",
+   "e08229f3815712a1b584263ec9c13b56c4ad12b6335bf1145636e61ee63c2a7c",
+   "e08229f3815712a1b584263ec9c13b56c4ad12b6335bf1145636e61ee63c2a7c",
+   "672fff135bb653ba13f4ba7d28dd2cd33c032562774dfdb3a05056d55ca6125d"
+  ],
+  "positions": "bce4b45299c312b46f339911aaf8f4fe971042f946d512727e7e81b4446899a5",
+  "measure": "aa5ed77cd6e48480522b281969cd28e46d52353aeed397512ae65b20ed76b816"
+ },
+ "BOL standard, 1000-word freight [page line on]": {
+  "pages": 5,
+  "perPage": [
+   "88c881ff95ad8ffbc90861fa57563839abe02ef84687c2d5753b0b5f819a3db7",
+   "d2caefb36eff9634c5b468de13cb3cef107cf3f58725554a5d05d42c776dd03b",
+   "48cef6ca3e5f5e4cc57c8efb32148b635098ddb66fb51b17e6920edffd902627",
+   "f26b3472eadd71822f1cfd6877c20278c460dc9431fab3013d08cb48d10fab5f",
+   "6ea1584dc34e9aff4cbb4255756a72274bfeda967b25d4ea97a625a8d394bb49"
+  ],
+  "positions": "74e73064a90c4467b5273795c346ca97d37d6624c3af81f64ddc9b0e0f698a45",
+  "measure": "36b02603d731999f04c132176ac81842bbebfc82f42eddd5fdb81c92781931f4"
+ },
+ "BOL standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "a887a25fe3a3c1c150cefc244562eda67c7c6401799512d1b7e41dc0169f09fb"
+  ],
+  "positions": "75942abbc0c91c0ffbcce94351118c1249cda6b94b8e628931a5d01cee2a0f65",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "815d175fca8b30b87f221ad25c1a3b3dbf4e185f90f8f9c863cd0eef4f8d4ebf"
+  ],
+  "positions": "75942abbc0c91c0ffbcce94351118c1249cda6b94b8e628931a5d01cee2a0f65",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "cef4ee89e25fc2bead8b1ff9b200ccf0295a9ddd85928ea8e5eadeb9be5c9761"
+  ],
+  "positions": "be3a4a4713534cef343155fd44a1f7df6334a51ec1d1513b3b7f3be971712413",
+  "measure": "3bba937e754d00044d49c079beed75a3ff51b5ebf714d85189a1bdf63dfd6fb0"
+ },
+ "BOL standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "555ac755dbb38e845fae6e3492f07be78af9b639ed0b61945522e463e6eeb79f"
+  ],
+  "positions": "be3a4a4713534cef343155fd44a1f7df6334a51ec1d1513b3b7f3be971712413",
+  "measure": "3bba937e754d00044d49c079beed75a3ff51b5ebf714d85189a1bdf63dfd6fb0"
+ },
+ "BOL consignee ref full width, 1500 POs [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "459bfe1cd0628c3ec0f499c870eed66d291d1ecbe2a645f1d7abddd387ed174f",
+   "254b2a8d100018d26d9e88992f87f81302d0c099a01373c9d1c3481d9ddc7ab8",
+   "4afc99e3697238be68b321630957c53b23c183db10f95815cddb0dbfb00a419e"
+  ],
+  "positions": "bb113468060d60e83c388a4c83b4b6429026860cd9b145bc78eb0b3235a22fdf",
+  "measure": "6ac2aa5433d4d2f39ea8cf1f3883ecd3da9dd4a82d21e27e9397f3031c5276bc"
+ },
+ "BOL consignee ref full width, 1500 POs [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "fc3341f61c8dd219d3caf2ed440e100a049771f854887e3fc2223a2a4e1c83c1",
+   "dcde61c5babb3f67e4b77981c2aeb6f49c63f32544c2d9a5862c5dc16f7fc6cc",
+   "80417957cf49fd20548a062ecd0179aef741af30c518eea32f30b0fdf82a64fb"
+  ],
+  "positions": "6e4bb03108c26ddc1b0014e484c05263acf523cc65c02f22946ccd453f32c200",
+  "measure": "82ac33beddc2c9cf3c1fcf60fa7bd4465ce9d5696dce049d2f57d8268f60c6b5"
+ },
+ "BOL standard (consignee ref 338/244), 1500 POs [page line off]": {
+  "pages": 8,
+  "perPage": [
+   "3ae36b4f97ccab39ee6984bb5aa38d0df7459e4e0d52e2fdd02210c8440b8581",
+   "d5e569b2db2c9fc8b8247a22432a1cc27a7496c2a85a9cc8c31b60e4d02bd3ef",
+   "bee99a766f08536d62b3b549ccd1c9cb54e465df7e9058c037e5a3ffe7be8f60",
+   "d83575db680d97c9c0305d50eef6f3852ba2f68b7db8008d61a198313c91f925",
+   "d113680e8ed6e064974a8afdf331cfc58159f12d2034f59ff0aa5646f1e5bbb1",
+   "d8c2cef1c1f1439ed8953ccb94df5db186123de645a68aa5c203ee74b1b79a3c",
+   "8fcc927778ae5f1e25ffdb3b24de2baee8f1b9fc23749c59be649cfb9c61566e",
+   "4afc99e3697238be68b321630957c53b23c183db10f95815cddb0dbfb00a419e"
+  ],
+  "positions": "88c59d0bea9547767e5ba039671f3ff08e7b832ea61018eeb4456e9f4b166bb7",
+  "measure": "9437ead347f9014bea4240a6b5a56ef0ed9504d5acabb40bc333118f701012e9"
+ },
+ "BOL standard (consignee ref 338/244), 1500 POs [page line on]": {
+  "pages": 8,
+  "perPage": [
+   "293bb9e7934994da3c603f25b3cf6b991883151ea8caa1841fb2ad261cf35e5d",
+   "eef999efb6ff32ea8be899256b3a0fb4aa0ebcf857ba6d87616ad8dafcef3b8b",
+   "c391a9514f616349c3f5515121c16a3bc4bab998bd376943bdfc2e673cf292dd",
+   "b4d94a1f919f8fafc304169f6c1952989cf74550870ddd2bd874ce7ae6ccc6a3",
+   "3f4e84db2a28add11cff4afd348f0428a695cd84fe7935e582826ab5081c4746",
+   "100b9bdd18ad8cb6c81e72590c21e091de91f5f2d7d848c564dd257e1c4c401c",
+   "c02ea5600bb05f199a8950d91da026cf9671447795445228bebd86408394bf04",
+   "dbe2c99be5eb30b3cf03eda678f762b17217bc082e7f5e4b1ab415f3ae0d53bb"
+  ],
+  "positions": "3646967967cdffd6de63bbc5f7470ba7b90691e5134304672fd14db52200f5a0",
+  "measure": "13952677f94c5236ab9f44deb6c725d2d9c98ff8fa39219b7d11ea6b5fc08ed3"
+ },
+ "BOL consignee ref 64/484, 1500 POs [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "488c267bd330eb4324968c405670d5188d11345fed863846c5c176566545ea15",
+   "48f1437b51caf5e0bf7e15a9d498379575d9839621adba2da7b0572d78519026",
+   "35fe7409a74ca9895165d8f02a70b7069eb62988a99e9094e965cb0088afbe5a"
+  ],
+  "positions": "c4cf28d2c8be430388b9128c40fe71a8b6aec4a97b9eed26f16247b00cb3f305",
+  "measure": "b281e53349bd67fbe1d00fa7b2696e6d3f5b9d7feca4860fe9e5255b9d206a2f"
+ },
+ "BOL consignee ref 64/484, 1500 POs [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "6e39a289504117b895f43debfce5c88e21ecfd63089db2e8a9c0972d850cdf90",
+   "bd23cc6675051427e3d1e30c4f742b5310ef8ea014a7adf0804a8570e3ffb368",
+   "6ab8d2d2c61506ce46f556c927eef147d614d4e6eac455ee63cdcb3d0edb7dab"
+  ],
+  "positions": "178e81eb65ed08d39f52ec447246fcd1e80ba0ee66864a3b99e9731930be8a60",
+  "measure": "cc0b41d1a35ec582a3153c8a1dc12f3da7cb6da50a1d84bdec35b6faecff8153"
+ },
+ "BOL freight first, 400-word freight [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "a8f32d88be04f9b26ccb2760192913c2e1a7743bef4119ba9c8725cc8837db43",
+   "5bb7cfdc6c290045f14dbe44420f3f81dcffd4e6198f433dc23a6972d5647cf6"
+  ],
+  "positions": "1316ffc8966d332021a3506a9092fa8dcda38dc7836bbb9c494a906f4189dbaf",
+  "measure": "8b40f19095c79a5846790f72249c50014d342b082da003035afc4b92dd7adc39"
+ },
+ "BOL freight first, 400-word freight [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "286b4efdf83913d9228a70fe91646312887de1e204ca633b747ca018e6b06164",
+   "72650c9c3249dee82f034d9622a78d8434102b42b4f853078cc82d4d94494e64"
+  ],
+  "positions": "72c3518982369515761c1474db18fa666058b28666b43762c7a224b2d438ea41",
+  "measure": "550e6ae4d795fba7701f998819692c3a8039bf2e538b9f994b25b27a23cbbee0"
+ },
+ "BOL freight first, freight 40 pt in, 400-word freight [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "449063e791ac8b6f5033de6faabaa3212ba5dead28716128556548e59553f852",
+   "3b71192b8c5d39a4d90c1a20dacbc3096076ca2f681cd331aeaf8180b938bcaf",
+   "b13f09f5f9110aa1408291df059be2d5881198b6fb91de1e3711ae4790ee68ef",
+   "b0d772dcc18d602b7f5f512b4aedccaa38d7464f9af756145df91630c7c325c1"
+  ],
+  "positions": "30103b7c42892a9a84f43690d3a00fc82e8413042746a97e8a2c43b8e56a510b",
+  "measure": "3c23824a7b03ed3878d941f7c07a5f93f2ee4d4de6c26cf48264073c6b359cd1"
+ },
+ "BOL freight first, freight 40 pt in, 400-word freight [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "0968df89272d394f23a6b4bb3f6406e59752341d4c252bc982091e9e445b7094",
+   "f32d2224a2d85235005449576a1e0b7537c298bb4ace056cd9226800edd60f6a",
+   "4c6a8a66130f46593f5e58a9c5694ea123e3377d91faadb12bb78db33a58f7ab",
+   "9c7b9bcbbe3b2240546e3f176ec0e7e333bbabdb1222f38411a4270370547a23"
+  ],
+  "positions": "63f6d9b7543c6d3565d464aaaad6bd546673ae02b43770a88a6862f9d9fa32bb",
+  "measure": "d45719eaed7951b2afe76b94d58930c42f6c55e3da0ae40c8f0ed0db7a9b1238"
+ },
+ "BOL standard, consignee_ref 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "4682d8f3be2025be97d9b30bec4c0e43ee9a4cd529337352c9efde0369e4a91b"
+  ],
+  "positions": "0e63dee221f55ad4f2b8a410ae9d6941bc43360e6aef73daf4bceed782a9842e",
+  "measure": "86053ffcf3f50c6ee558950133712991cf048abb7a68553a25c556c0f3538434"
+ },
+ "BOL standard, consignee_ref 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "ccfb4179c0ddf400d4d836f1baa0f0560037d9486de94bed6b9e903578b89c18"
+  ],
+  "positions": "0e63dee221f55ad4f2b8a410ae9d6941bc43360e6aef73daf4bceed782a9842e",
+  "measure": "86053ffcf3f50c6ee558950133712991cf048abb7a68553a25c556c0f3538434"
+ },
+ "BOL standard, trv 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "b3f1b4e512f4d68e14ccd108c29b9d9082f14e749e9a307c48c760573a69b5da"
+  ],
+  "positions": "0f130a77623714e17d82e8489ba9fbd2cfc43c3670e1f7d107e12fea53417839",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, trv 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "5e006a8c968bedce014298d4431f39e56b28b14a0409f2e5db90376e9a5c41ab"
+  ],
+  "positions": "0f130a77623714e17d82e8489ba9fbd2cfc43c3670e1f7d107e12fea53417839",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, freight 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "ef99ed6442b2981f633ec5ed7cc6548f8318f81dae60d01415e75c5deaab023d"
+  ],
+  "positions": "4803034a207fdd98c5b09801d221a01b86250cd066e53367b243cea030f7ed14",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "BOL standard, freight 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "597e0f71a162232edf9ddb72ac9f4cf7b2be3533dbed5ca5133ed8f3bddd41f6"
+  ],
+  "positions": "4803034a207fdd98c5b09801d221a01b86250cd066e53367b243cea030f7ed14",
+  "measure": "ae7ee20772ea5fac293ebcd7aa94dd0b0d764d8790686cd33d02bad3a63a7d9c"
+ },
+ "CERT standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "e0c4666808adcebcbedd9c4a6beba7968239dacffd2f14888c2ba5db09718f22"
+  ],
+  "positions": "a8b15e995dbc5ead0e873fc11c53d9bc2d4ebd95c2455bae2d864d2cbb073235",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "6a384f366e2d50a1a84bbf775ec0aed3a34594a1ce280115e1a10b715fcace7c"
+  ],
+  "positions": "a8b15e995dbc5ead0e873fc11c53d9bc2d4ebd95c2455bae2d864d2cbb073235",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, dataset A [page line off]": {
+  "pages": 6,
+  "perPage": [
+   "3792ca3a552c1e44ea647dd1834bf425cb8ad2fc7671f72487042378c99a9810",
+   "c4321aa3ec07f9337f16ff9fdf76b83eb8445a1f5db3010b627b4383dce5e93d",
+   "f90bbd78feceef5d96586586ef3936614cb8886d5fff97604e6c2c5d0a20216f",
+   "9cf8dcd3a994e4b491644a0d9ae40e17323fc17aee6c873d9cf228c5b9b163b6",
+   "4eca4e7ffac48e2d90a0cecb9570149b21c85274df1279daac0321714f26e023",
+   "06732bf570acfdf12add853f07d544c711db8306cfeb8e0e55a65e1baf57a4bd"
+  ],
+  "positions": "2a423f78b9746db578a9a4a4ec2c41a48c981e86dec2699403578dc751302d87",
+  "measure": "a273a170bfebca928411a7099c48abcf84ccf9f0895b057805788e40d5f13d2c"
+ },
+ "CERT standard, dataset A [page line on]": {
+  "pages": 6,
+  "perPage": [
+   "098c216c7292da8dda0ef866e207571c4bae656a2b09c9eb1ec2b09cbe630fa2",
+   "8cd6e7ebb90a0ac43eaf02001d612db14b4fca61d2faaf83052af8c372634d4c",
+   "90414b8118d19f570fbc72f4c956ac1e98c62662c960841857bc454b372d43e3",
+   "a7717dcf497ac5e7d9e46b87d8ef6c9148ceffa67e88fa88f2ac1e855fb88ff7",
+   "95eaa60d69526958d3add17c836aba8aecc40805aed75510dead2361a1a6622a",
+   "c44c697a52c09d5e90301646f8c8bac955425d086cdbf5c179f15bde85ec154e"
+  ],
+  "positions": "b6c41e36eb556834f81b59dc9dae8b3c4d8a9341db765465266aca807ac0ca45",
+  "measure": "76c3baef44150b53e609d6c081d6236e9bbeba6ff260520d45df9d9f1ab668e5"
+ },
+ "CERT standard, dataset B long-word record [page line off]": {
+  "pages": 6,
+  "perPage": [
+   "3792ca3a552c1e44ea647dd1834bf425cb8ad2fc7671f72487042378c99a9810",
+   "c4321aa3ec07f9337f16ff9fdf76b83eb8445a1f5db3010b627b4383dce5e93d",
+   "f90bbd78feceef5d96586586ef3936614cb8886d5fff97604e6c2c5d0a20216f",
+   "9cf8dcd3a994e4b491644a0d9ae40e17323fc17aee6c873d9cf228c5b9b163b6",
+   "336814eaa2a0ec0915da966efebc4f6d6134b5dae6b6c5e2a91c3a11b9e6d0e2",
+   "dcdc01101bc35ce1fbd3b7a181a9581b617737a53459c31f93024475114aec38"
+  ],
+  "positions": "30b1fbd310f805c86a249d8f44b003d0879ec906eec33fc1e50488e90ff3f324",
+  "measure": "11f636ab0462dfec5f635a6118f48abf9cdb8b523fc16826436d3cb404dfca9d"
+ },
+ "CERT standard, dataset B long-word record [page line on]": {
+  "pages": 6,
+  "perPage": [
+   "098c216c7292da8dda0ef866e207571c4bae656a2b09c9eb1ec2b09cbe630fa2",
+   "8cd6e7ebb90a0ac43eaf02001d612db14b4fca61d2faaf83052af8c372634d4c",
+   "90414b8118d19f570fbc72f4c956ac1e98c62662c960841857bc454b372d43e3",
+   "a7717dcf497ac5e7d9e46b87d8ef6c9148ceffa67e88fa88f2ac1e855fb88ff7",
+   "a86d868bee0ecf24100e27443e0f6392a79d35cb12878b1f429a86cb434af115",
+   "2ea567d2821cdd960759c50cd8d2f710d964b36e0eace2976038f3311944bd3d"
+  ],
+  "positions": "5abdc82bbb4785235407d5a6a45fdbf72abfcfbac9d8c5d66bcb91e419939c08",
+  "measure": "3b2d750679f1a087745a484c1078a3e978a7ebbe084ecdd388654f1d2182decb"
+ },
+ "CERT standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "700d11378ede14fe6865ff1e7c3b64ca5868810c7e819d324d7d6d206d20ff14"
+  ],
+  "positions": "d43918e26022501192a6ebac1077bd60b6692ddf90654fcf3544619f9160c1f2",
+  "measure": "281c86d109073ac6fea3d44be52dfca665512cd4ab135cad0e1b6e49d513caac"
+ },
+ "CERT standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "553ca715b15123af7dd9fb6c3703ab5b7a513d1c3f24870a287ba9a813f332f5"
+  ],
+  "positions": "d43918e26022501192a6ebac1077bd60b6692ddf90654fcf3544619f9160c1f2",
+  "measure": "c2e24b30611978effce73a5e7e0ba2a2b8ff5c80128c4002d6d5b5cd963619fc"
+ },
+ "CERT standard, 300 readings [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "c28dca92d433d42ff3ad8414f0abea8db34231e43bcfa8e9de91a1f79ca403f9",
+   "ec36be76eb959da46c946dff1e6207cb4a6e035cc930483dc0d584a47016e8f4",
+   "2a4c9e0130692eb88a2d25b9da4b832e2772b8c4c65f6deee0bfb1ee2337470f"
+  ],
+  "positions": "26150191815def0c98f630849a037702b69307d011f1d2a1bd62850ee9dbf606",
+  "measure": "98b57c16c354fea91984be1a3e823ea7795986508e1a196e575d8d4190e2bd22"
+ },
+ "CERT standard, 300 readings [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "8e882228f434a7794bc6bc469c4e896c8dabb623da2fd9fa2f40511cb115a02a",
+   "e24b07af4f88661754d193da181ce47543dd1e4a270891e754398715fd644adc",
+   "adf6e18aff3713dd7641a75adf7f7c138ce9b5b0578930959bd765da84f951aa"
+  ],
+  "positions": "a573d3790ae8c25e6104010ee1c29f4f733eefc9ca7636784b85353466999628",
+  "measure": "0e6a96c6c651eec06fc82eee248a20dadce439ceac3bedf4ac44deb371d1ade8"
+ },
+ "CERT standard, requirements 40 pt in, 300 readings [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "b13aad9288373173a64014177a41f5b43a8cac4ccb2b0a40e22c752175842697",
+   "2867f3301c138b6e3b0ea015bc03fad760b6481ae336f1bdb7bc8c27898e64b6",
+   "89420eba0d564bf28ba0cb46b1f3e72ecbd3fdc8c291b90297ae9e6a189b0094"
+  ],
+  "positions": "59eefee5133e1bd2c085dd13ce7e0421f66779de97bc7235e566d5576970d41a",
+  "measure": "98b57c16c354fea91984be1a3e823ea7795986508e1a196e575d8d4190e2bd22"
+ },
+ "CERT standard, requirements 40 pt in, 300 readings [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "2d2d5db1f82a526628897b92025cc0664247fbffcfd7c5559d47b9078b25ed6b",
+   "171ab07f9e3ae4adf169fa1d952962f221090c115994b8855c9a9c4c0bd650db",
+   "4b8ca73df79fdf1da37a1d71f1d56e2cef69be16720fb72f5aa3990aaf93c5df"
+  ],
+  "positions": "8cb74eb0ca75ceedd24c20c4431b0b41c69022d4b9ae569dc279092e27a44b03",
+  "measure": "0e6a96c6c651eec06fc82eee248a20dadce439ceac3bedf4ac44deb371d1ade8"
+ },
+ "CERT standard, to 34.75 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "1073a5b4d2e5107b82b4730de76266b13e14506e556994ea49f10d5e9201bf1a"
+  ],
+  "positions": "d9e88a5051945bcfcbbe7bf6d5ad3331e710ff8f77db290c0d503b329d46486a",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, to 34.75 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "3cb39e3dff5c3f7567b838084318def271f7b8943dc9b90dec386fa7c4bb857e"
+  ],
+  "positions": "d9e88a5051945bcfcbbe7bf6d5ad3331e710ff8f77db290c0d503b329d46486a",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, parts 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "e859260f4fe17a8d0419a46a2cfb89ac8add2a760d192159c721e592ec87716a"
+  ],
+  "positions": "231add73113acc0cb0a19b729ad30ae40426540196c4fb629c1053e0238b5422",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, parts 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "8569d7d2777893c3d05018c73a4d85dc1c003d449bcbd027d8a9daca7bf403e5"
+  ],
+  "positions": "231add73113acc0cb0a19b729ad30ae40426540196c4fb629c1053e0238b5422",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, statement 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "844af38aa6230d06bcc7d3aa3afa8ad28aa666fe1562e8cdc1ccd57d50e04b46"
+  ],
+  "positions": "762338e7fabf971e1354f193752290804014a46fd5504ce160161e871a37fd94",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, statement 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "d29e9123d335fae21f2a2a2bfad64924afb1c0554a1e10fdf80204ab42835563"
+  ],
+  "positions": "762338e7fabf971e1354f193752290804014a46fd5504ce160161e871a37fd94",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, requirements 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "494e12f65c58599e778cff44f7eca84088a031ae1c97050610f7b6c22265dda6"
+  ],
+  "positions": "4c848349218df7eee9a7443b3d30749b6ede0b1b0db4c1f8c6a1c6880652106d",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, requirements 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "4b8ad927b4599f9648246c11a08b9a6226ef2fe6b43a2e661e028ea2df39c652"
+  ],
+  "positions": "4c848349218df7eee9a7443b3d30749b6ede0b1b0db4c1f8c6a1c6880652106d",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, serials 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "656f1f16d73cc4486ed641d8e3844db9e07525b5880d03beba54acea69cd0bae"
+  ],
+  "positions": "b4767e658ad7bbcf692d72dcd46bde55f74da61c07adfb8aea571377e69fe1ac",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, serials 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "aa691c559506b5b50dd14cb2a74f47baf02098d72f9c2217a05460ce33fb02bc"
+  ],
+  "positions": "b4767e658ad7bbcf692d72dcd46bde55f74da61c07adfb8aea571377e69fe1ac",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, freeform 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "0fce6d0f99d52196c07b1fc09e78bd0cfcd4729637de15ab8232d83d9a25efdc"
+  ],
+  "positions": "1322a6df23f193d5f8169ba5a2708c04b9fe4230da8cc1400c45af69a27313d4",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, freeform 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "bcd4c08611da849394088e2e7dc0ff6a4e0a528d95e3db97a1a9ad675d337c10"
+  ],
+  "positions": "1322a6df23f193d5f8169ba5a2708c04b9fe4230da8cc1400c45af69a27313d4",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, signature 12.75 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "056168b6ad2fe6ecda6f901d61c1a3d721343a5da2c1cafa54b451d3422a2c54"
+  ],
+  "positions": "9da289dfa14be8da328d819886ea5e9a4e658304c72ba633b17cd5d1b0124d27",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, signature 12.75 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "a0b130c00d9e3acf51537754ebcd2d39a48f2bfbb389872a176569246bff7cb4"
+  ],
+  "positions": "9da289dfa14be8da328d819886ea5e9a4e658304c72ba633b17cd5d1b0124d27",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, parts right-only x 24 w 400, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "25bdf63ec3062cfe91e4c6a327b086731e4d482044c168dd607f243e5abc8ca1"
+  ],
+  "positions": "a8b15e995dbc5ead0e873fc11c53d9bc2d4ebd95c2455bae2d864d2cbb073235",
+  "measure": "5db0c427905cfbeea160301393ae92a8a129baca9b1d88d5261795fe19bf8cca"
+ },
+ "CERT standard, parts right-only x 24 w 400, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "aeb3bf891b016bc90449af439fdc9f6098502cff9d515f766a204fa2fc37b522"
+  ],
+  "positions": "a8b15e995dbc5ead0e873fc11c53d9bc2d4ebd95c2455bae2d864d2cbb073235",
+  "measure": "56ab387fdcea14fec64024339b22cde737b7508e8ec708f55eed754df416a600"
+ },
+ "CERT standard, statement 40 pt in, one 60-character word long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "e949941328a11ce4babed7606e49129cdec3b50ffed3b5bb61560b4f81c82035"
+  ],
+  "positions": "0e64837ebef4a866da0348ba60be99444d57cf7ca4d990058c31d94d9beab726",
+  "measure": "400857d69218c1db98246c52b36220cfba6ac0e70e45e0d228fd09e51b37a237"
+ },
+ "CERT standard, statement 40 pt in, one 60-character word long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "5d6dc60e299d65b836408abc413b19f8a1356779e4bf417536c0c2dfb953a6e8"
+  ],
+  "positions": "0e64837ebef4a866da0348ba60be99444d57cf7ca4d990058c31d94d9beab726",
+  "measure": "1364014b7ff0797e442f4cf1ff22d420ab0ee1b964c0bfd9bdf06ef5d87ba767"
+ },
+ "CERT standard, To at x 288 w 300, a long city [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "8c730238eac278b06056de5f6b863e09ce529a9837c78f5287735793cf875c7f"
+  ],
+  "positions": "250775fa532045fbbabccef4b15f05b6f772b299a83ab9a54cfc9e84c71320a4",
+  "measure": "bb900f18ca4de9bba42ce012f2cf364ae5f160c0210713bc9b249695cff3a4cf"
+ },
+ "CERT standard, To at x 288 w 300, a long city [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "a9ddabdaa3dec6784aff6de615b59448f7c64c72975692a549cff4251ab951ac"
+  ],
+  "positions": "250775fa532045fbbabccef4b15f05b6f772b299a83ab9a54cfc9e84c71320a4",
+  "measure": "8c83881500df80bce011de7807490e5d3fc5116cb53c910e241492095ffbc418"
+ },
+ "INVOICE invoice standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "44311d6ed345bdc26e99aba1c773955e45123b5639600d33cfa4eca54ac01bce"
+  ],
+  "positions": "5c09949004ee62fa2122a83619c630b756ad16392bea47600f097453a6783043",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "d481decaa398d253c2cf7517be17357442b28f64a8fb23f1e02169f172522999"
+  ],
+  "positions": "5c09949004ee62fa2122a83619c630b756ad16392bea47600f097453a6783043",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, 70 parts [page line off]": {
+  "pages": 8,
+  "perPage": [
+   "b6cc88b4698eb15debdd271f3d6a8b63ee77229930a6f9c10cc57c4aad90c438",
+   "c6fc210334c118fd65a16253731a2a526c03e240a8d21fed1fbe9a199123c041",
+   "4e25088444832f8404e515b9dfaefee11bed4ab8aba17a4cb1839be38b73e06e",
+   "438ce5a809312ec7236763cb64c861aa52114542ea43f0c0cf3976b6a8c2122c",
+   "d97d73d3d1b28870968e8e73e9b4b17465b2dff9e5e972c06746ca468c7a8c5e",
+   "72d04ccefeb6acd2115a9eea1fdf36313b15467fada3edc47856a9c8b993e8a4",
+   "c929bae2390aa48cd34e36f912b6d17f7471a513c06906c723a9deaca942999b",
+   "ed12ee1217ca848f08841882eb27430ddc74fb60f9f511b6f000f3106689f45e"
+  ],
+  "positions": "db2b9b1aa6048ed1a56259fc164105ffb6f8d73a18d380f03a69b0c538c97d8d",
+  "measure": "4452abc37a3a3ae71c54f2d0b62b9d92bfa7ce4793a1a32b291cfae48b684010"
+ },
+ "INVOICE invoice standard, 70 parts [page line on]": {
+  "pages": 8,
+  "perPage": [
+   "c93dc00d06c8c126b2bfc3f7ee5ffd7bef12b90ff522a9eab64806bde9386d9f",
+   "fe54507c2eeb29a8c70b336eab00e73a852e9b958193e2eefed4b7bdc50c0f6b",
+   "38e8ca556c6a33385155af740f9e3f19857373449de5e8e1d04dd1280302c228",
+   "ed2a6217e6a0de89889f9d66232f3c92f25febf2758bc837be7cf44fc7f3525c",
+   "2563220542a947d3e57c64765357f58bd5f1413a4bfb681b4518e7fd4f5fa1c9",
+   "bce1ccdcc7a0ef6972a4b4c624df5836d9d0bab2695df470338beb774f63194a",
+   "e92c7289849561fecf7806de099a877ea1aa315e03b1fb65ca861a011d8b4c68",
+   "a4e93bcbc408722c41b9918b907831d70b87b44a7e85acada86bb06c299457d7"
+  ],
+  "positions": "1f401f352fbd1dcffd9930e741e0ec810d330c88d15dbb93012fb77636c8aab8",
+  "measure": "12c0de58439dda20f6e5d0a62a16bc946ca9ed139e79689d5c0e7752e56f0042"
+ },
+ "INVOICE invoice standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "624072dead63a8bf43a5bc3644b98ab9a616c9882e93da86e55b2b5a76c506a0"
+  ],
+  "positions": "e236f4ff039724cef28bfccfd3f1cee01eb1690a49e8b41191ca162c48ee795c",
+  "measure": "2fa361090fd13fd363b718695af039fc729991013faf9079fff00eb351023fb3"
+ },
+ "INVOICE invoice standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "a57920fbf59f473ee0f7d00120ddf5e07e84d9a2886c01aacf9dbd41a142b6c5"
+  ],
+  "positions": "e236f4ff039724cef28bfccfd3f1cee01eb1690a49e8b41191ca162c48ee795c",
+  "measure": "f43f941cbbc737d746047d96ec3c2277722b256f983d9b616e6d664a217d243e"
+ },
+ "INVOICE invoice standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "bfdd9c61520441204f37c4ed584aa85078b4c5be29f332b7eac7a960391dab37"
+  ],
+  "positions": "05a68fff158570f1c6ba81c6e6fac46513941b82249d84866bad8964122f8a67",
+  "measure": "40fb469dac641ff969da28a6429025dd0e423a6f97bf5eff0ef3bf5b1d3d01ed"
+ },
+ "INVOICE invoice standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "8b36e84d43b3e0b17535c84d42a32d1c6ce4d3254853d9b9f6fb9e589ae83a35"
+  ],
+  "positions": "05a68fff158570f1c6ba81c6e6fac46513941b82249d84866bad8964122f8a67",
+  "measure": "74116bac88e6b08eb2a28947e72133782e7c71922a9b23481a97ee3a5db32c00"
+ },
+ "INVOICE credit standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "2741ae78b5bd87d01084f8bfa05609f407863f875052a4b50fce8a805c2b19a0"
+  ],
+  "positions": "5c09949004ee62fa2122a83619c630b756ad16392bea47600f097453a6783043",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE credit standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "df85a2fb4b63b690c61dbe780612d41fd4622c4872a4baf7261b19949321f2af"
+  ],
+  "positions": "5c09949004ee62fa2122a83619c630b756ad16392bea47600f097453a6783043",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE credit standard, 70 parts [page line off]": {
+  "pages": 8,
+  "perPage": [
+   "76e021889d3824dc248dc5ed56263f78da5635c510cfa6b25d94602ddd47e3fd",
+   "30ca7c638757d8380423e601f10cdf99ae838f5e82a3dbb458393ec8e34f3623",
+   "271d53426c4797850306ac15a167d524be56bb8f3ecf804108d5a98eb3c7c472",
+   "8c72f94dbaa63462fffff135121b9e258e6d9c8f5de35595c94959c8cc76a6f7",
+   "600007a93947fe2a25ac7928ee8a6786ff2f8e4a58adc2f08fb275616b5bdf74",
+   "6c489ea63f73758ac06ff0d74134eaa3cdf89889e75da340c3180b18b132693f",
+   "1ab76802a4d078a681f63bc13c86d59186ccae59e818c4bbd847654168b3baf3",
+   "e3f37fd4ebe893326937694682728980e25adb1b1b3322b14b50eab90a526513"
+  ],
+  "positions": "db2b9b1aa6048ed1a56259fc164105ffb6f8d73a18d380f03a69b0c538c97d8d",
+  "measure": "4452abc37a3a3ae71c54f2d0b62b9d92bfa7ce4793a1a32b291cfae48b684010"
+ },
+ "INVOICE credit standard, 70 parts [page line on]": {
+  "pages": 8,
+  "perPage": [
+   "2469010120cfd567fe91c533f513ccf3fee5d388c625226274ca6f6da29ad9a4",
+   "4ea44263eeb93a4040b2f4fb53e9b09774aaabf330f00c553264e2dec6241679",
+   "48bb0b11704e4192d7449e4fc9c63acd723e9177b177a267aece79612c56876f",
+   "e0f9236bf3b0340f81acc0c21461f4b4da7d0460cb89086c82415213e7886e7c",
+   "59089077cca6d84f255463847adc795f1b6708bd7b0ad343788127d1f04fc226",
+   "79f6d9d331652778aea69dc08d95daf5d2947ff537124a7c8afa81e9a2edf1b5",
+   "44b1e9ac731de7244fca263048aca2ec859d6eb4f3f98526847cf33b307ec9b9",
+   "ab31d2f837863d6865ec3848c5acb017bc99176fe195f3d11e6a69b3dfae2822"
+  ],
+  "positions": "1f401f352fbd1dcffd9930e741e0ec810d330c88d15dbb93012fb77636c8aab8",
+  "measure": "12c0de58439dda20f6e5d0a62a16bc946ca9ed139e79689d5c0e7752e56f0042"
+ },
+ "INVOICE credit standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "0be8f5ed828a9c704834ce1cca4878781466d5653d0c47ff5db75a4120c150da"
+  ],
+  "positions": "e236f4ff039724cef28bfccfd3f1cee01eb1690a49e8b41191ca162c48ee795c",
+  "measure": "2fa361090fd13fd363b718695af039fc729991013faf9079fff00eb351023fb3"
+ },
+ "INVOICE credit standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "7e6df45e7f3e52d25601658e09c0434d5cef55cab9430dbe584bb5c5a6733416"
+  ],
+  "positions": "e236f4ff039724cef28bfccfd3f1cee01eb1690a49e8b41191ca162c48ee795c",
+  "measure": "f43f941cbbc737d746047d96ec3c2277722b256f983d9b616e6d664a217d243e"
+ },
+ "INVOICE credit standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "9837a5df40a8ab4ebac1e142cff97263bd5e2effaeb20f06fad54b3a6ff49a03"
+  ],
+  "positions": "05a68fff158570f1c6ba81c6e6fac46513941b82249d84866bad8964122f8a67",
+  "measure": "40fb469dac641ff969da28a6429025dd0e423a6f97bf5eff0ef3bf5b1d3d01ed"
+ },
+ "INVOICE credit standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "e17e0fc19932dd45cef58301dfc211e973cbe1a7bcd7b4a9cecd298dce70bf43"
+  ],
+  "positions": "05a68fff158570f1c6ba81c6e6fac46513941b82249d84866bad8964122f8a67",
+  "measure": "74116bac88e6b08eb2a28947e72133782e7c71922a9b23481a97ee3a5db32c00"
+ },
+ "INVOICE invoice standard, parties 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "9763482f5a3a69ea641a68c7f1558287253922b0e5eb309ab2cc67d1084e9331"
+  ],
+  "positions": "ca642e79ebf02ff9700a5d9c3bf22f34b6729b8a2dd4fe9e73c9c384c77a6644",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, parties 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "246111c024600de5e1f1816f76d40738a93564b8815e30fbaeb95b76e6444194"
+  ],
+  "positions": "ca642e79ebf02ff9700a5d9c3bf22f34b6729b8a2dd4fe9e73c9c384c77a6644",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, column_header 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "15a105c2617972a1efee020b0bee395f215195e2e73b455f3ef57c2ff0eff158"
+  ],
+  "positions": "2c37f00eb888a59483c4917acecde22f9a56cfd03d3d54a5e3205091d8d92d0f",
+  "measure": "ac781dabf075fd5b4461212f825f467ed720461cf62700cd18bf4c026b4ac37b"
+ },
+ "INVOICE invoice standard, column_header 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "642f1201b9ce3c92ad27db3ae8236228cf05f0f736e872116260c71ba2bfc5f8"
+  ],
+  "positions": "2c37f00eb888a59483c4917acecde22f9a56cfd03d3d54a5e3205091d8d92d0f",
+  "measure": "0a32970aef9189fd38d10475fa61c33b15fa20e9fbee523d585928a5a6a5bf96"
+ },
+ "INVOICE invoice standard, order_strip 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "11b3ecca5032fb2b3b24d3daccc5ad98dc3b3732cad4b5dac421dd6869ae90d5"
+  ],
+  "positions": "4ae0334e287cb8744ddde9f985d7e7cb7e5f62dabe9dd704411fb081b32d0d5a",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, order_strip 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "8e6359d154eb210b7d06b90ec47ae109d1c89661b408ffd9071e8bcfc675f973"
+  ],
+  "positions": "4ae0334e287cb8744ddde9f985d7e7cb7e5f62dabe9dd704411fb081b32d0d5a",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, parts 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "153697668fc15887b4250e0f1ef57f480ee6ae6ef022b0468b061d210c9f93a7"
+  ],
+  "positions": "6373d29df1cde8d6575ded3fe79e7ceb1513da43122ebffb8240db02dc1f7409",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, parts 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "6e100eae3a6b3ee00f52840a7b93c775d2cf34ef936d355c759d3c44f120f43a"
+  ],
+  "positions": "6373d29df1cde8d6575ded3fe79e7ceb1513da43122ebffb8240db02dc1f7409",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, price 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "5927ee53eb522eb85933eaca37b2863bd6e89d0d0d4e9e8bb064226a0f618189"
+  ],
+  "positions": "ea49e209d173bfd434c7ccbc93135fddc91c4791f88365f2abd36961c1decffc",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, price 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "9fc6302146b5fe17a3ecc5782855fdd8127325748abea17b545f9d6aa7cb18e4"
+  ],
+  "positions": "ea49e209d173bfd434c7ccbc93135fddc91c4791f88365f2abd36961c1decffc",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, totals 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "49d8c5ec761dca3fef478f6d55616c2f9f1a01357429cbb794c66f3bd75d07a7"
+  ],
+  "positions": "dbf1f281625e26dedafd1b579019acc63d89d85d0bcc00ccfff111dac24e3efc",
+  "measure": "7df60266dfdcc5fa0dbd956ce20c73190df1cd30d28a98ae2f9aa57ed2f0b57a"
+ },
+ "INVOICE invoice standard, totals 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "cf7d2afbae60cfd6b9f745d6fe7e0c6ae7c1f7232617025f1a1aff0df071ae32"
+  ],
+  "positions": "dbf1f281625e26dedafd1b579019acc63d89d85d0bcc00ccfff111dac24e3efc",
+  "measure": "be678b522eb26443fbb58bc12d73992ff1755bc6e6576f3d0e5b5ebd5c0411e3"
+ },
+ "INVOICE invoice standard, price x 120 w 300, grouped record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "01ed297db661f174a938f3f6bbab542caa1e8e758ee514474657e2f8ae8cccc9"
+  ],
+  "positions": "fdde02b68c6c2e1bc470d1f3a2293ce9b67eff36aeb7a2044245c6da27781313",
+  "measure": "8521c516b47e45230b952eb13ed1b56b1388039191c4e9c67cb4894538f484a1"
+ },
+ "INVOICE invoice standard, price x 120 w 300, grouped record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "09ffc3bf439d88323ce85b00b3109948b05194722618fd7936b9a8072036e91c"
+  ],
+  "positions": "fdde02b68c6c2e1bc470d1f3a2293ce9b67eff36aeb7a2044245c6da27781313",
+  "measure": "5d005df71a09f9de449fa3362e64d132ee6a831c92f4bd0115f6b01589b959fc"
+ },
+ "INVOICE invoice standard, parts x 24 w 230.5 (the narrowest accepted), two parts [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "85b3de35b6ef20c7a8def354f72a9121be1ac9d63d62d8b3a478635af0ec8a92",
+   "59f81fb9d931f847d1a771599d6c74b5db9d07169db013cddb64144b4b0fc2b6"
+  ],
+  "positions": "0dfc79ac863e1416df52eb218e6f008a82434e1e50b758f09d6c98f463c5bc7f",
+  "measure": "5329532e7d767b8984165a43ddff5507b8529639e498c3567924ca9b10d678da"
+ },
+ "INVOICE invoice standard, parts x 24 w 230.5 (the narrowest accepted), two parts [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "e10030db1378bdbcf6490527c600aea61c06bfe03c1617d3b9363004281019b1",
+   "c251a1f494cd3807e28d2c6bef4d5b60186b9cb659f45dcaba6c9a78c8c961d9"
+  ],
+  "positions": "fa6cb06634f94e78eea8017fd400999e3a626275ffbf6efa17edf260607028a0",
+  "measure": "e101e4c78a5f237d3055a25cf283754895e389a0342464e7c663c1a24665c4ea"
+ },
+ "QUOTE standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "5ef3bf17bf75e80c59f81ac8dc9d31b6e80f7a6f7cb4b6bc796cc0d201289930"
+  ],
+  "positions": "b7fd0ca7bb62828965049a25bf56b315e526cf7e47a7f6c7e0cd28976d458242",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "27d47152272f10d588f95736c182676ff42dff995286717ed258c83e8590af66"
+  ],
+  "positions": "b7fd0ca7bb62828965049a25bf56b315e526cf7e47a7f6c7e0cd28976d458242",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, 40 lines [page line off]": {
+  "pages": 8,
+  "perPage": [
+   "84cf0a1b4bc24768ab7a24bcc3f0b683172268c12cf010a2f47117048108f7fc",
+   "814b98256d2e896b9a501a700af35e681fbe8700e36625fce2105c841b5d91ef",
+   "66c4f4475ad284d07b474802366b789ea2f17e07db926f6d8b49e5eeb6480439",
+   "746eb9d18e861d80674e4a1716cb65a2f1c40230619791e48f68636fbf700763",
+   "423410be65553fb3af629deaa56b7585c8dda5585a529cc0149cb4469456e8d1",
+   "6166fed44d8e4e831a42f8fe3595e407191f9ff40cb7ed8286ab5e601eba33df",
+   "e22914a2a0be1736ffa11ab417f9c35e89347756a54c0127ab39afdfe3c1ec5e",
+   "439bbf28ece11eabee53c78351eaf510f9025ad985bcbf5595872b22b07bc82d"
+  ],
+  "positions": "82782818e68ded7c477dda02e05c3ec9c57ff51191590fa5e76451c8851979f9",
+  "measure": "44c2baaeba0bf750e1e21ff6396064d55ab078925711cd032be88b5a53b37cd4"
+ },
+ "QUOTE standard, 40 lines [page line on]": {
+  "pages": 8,
+  "perPage": [
+   "4557e0ad4d0778ffa2fd25ae1c838993fb6e44c588bb6f685ee0030015c4a16c",
+   "b24223383f99ef6a4c864ad8bb7df98ceb8bc3c59494a668265cd5346eccb505",
+   "6e66a45f9cba6ad7a6b82b2e8559e701c112a5fb352a99e3a9ec4eb9405db460",
+   "53a5a87fa61917b9801f058bafcf68dee52961314ce9d6b529702c4513471a00",
+   "9746ed369da2a7bc6b00b541e902ecb534468dd5ff46bc64c7b3688aea408f96",
+   "f4517f69ba6908e4ef6da7da4c90cd2de56a705adaf87b11395a128caa4472c1",
+   "d1b34c9a0613ac6e8f6ae2e0c738726b26cd2b2f3e32c742ae9301eee018b2dd",
+   "54c2ae3aad348641b77107765ed001dd0fefac6aa2f6bc2735b6c49acfe1671f"
+  ],
+  "positions": "d75a3d176f3898db930a1dfc9d6421141185917e9d33a3198b57dcddc3274171",
+  "measure": "f24cbec89e1fe958fae2af0d30ec8702c0f8fdd34c649d4723e844844062ab3e"
+ },
+ "QUOTE standard, long-word record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "493503045626cd019055309ca1c3d713cc424010924b4757d7130f756a542998"
+  ],
+  "positions": "829dff7ac5b479880e547c596e7873fbb249acd9b8b7150678172be4a8743098",
+  "measure": "f08d160d9aa231df973fc8a64785f2e64a95dbc8f0b9f756ff420d1f41a61d8e"
+ },
+ "QUOTE standard, long-word record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "b8c5929ecaeaec645d2cac9c88d7eb8f8a7532d95e26c2893b8beb809f4e0f8c"
+  ],
+  "positions": "829dff7ac5b479880e547c596e7873fbb249acd9b8b7150678172be4a8743098",
+  "measure": "f08d160d9aa231df973fc8a64785f2e64a95dbc8f0b9f756ff420d1f41a61d8e"
+ },
+ "QUOTE standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "0c862696a0f0abd5cf60107cdb59445ecba895df01f457644963f17dba202a29"
+  ],
+  "positions": "effee0b5a2642cbb1b3f42b681e492fad21db6f124161d551c459ef6db4f00f0",
+  "measure": "d64eb23c8bacc49eb1c81733a4c0784325070da34e02682b625fec22dc89a90e"
+ },
+ "QUOTE standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "f74dc97a39029de78337edfbf4af895ebfb15bd24277faa1c22bb593c9d36b33"
+  ],
+  "positions": "effee0b5a2642cbb1b3f42b681e492fad21db6f124161d551c459ef6db4f00f0",
+  "measure": "d64eb23c8bacc49eb1c81733a4c0784325070da34e02682b625fec22dc89a90e"
+ },
+ "QUOTE standard, parties 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "c75f9ad9d605a6ea69337473da31de97d633c015ae66ba0bf83c3a7eae68cf0c"
+  ],
+  "positions": "02d9fd17c49c451a1af4564cacd1c4f38138c14b56ff65849d4f5d0cf4857e69",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, parties 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "134a850eb3a611a2bff138c5dda238e6fc3c39b7cd9e7184e71a3b943fa8da00"
+  ],
+  "positions": "02d9fd17c49c451a1af4564cacd1c4f38138c14b56ff65849d4f5d0cf4857e69",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, intro 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "7de2c707f0dda0b80605a63c5e4ceb88c2271a12d258590a0a71a23d45ec6f94"
+  ],
+  "positions": "6b82ad51442bd81efa6fe34240ddd37f62255627276f281ab2e5103f6dec9943",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, intro 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "5c4cc27f0ce71a7a2974b17d5114fb1ad1788b9165a16e10eeab2bcf8eefc972"
+  ],
+  "positions": "6b82ad51442bd81efa6fe34240ddd37f62255627276f281ab2e5103f6dec9943",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, column_header 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "04e4c75ad0fbb67d3a370ccfe84bc120e1105d438977e44754e6571abfc79a34"
+  ],
+  "positions": "f06ab1c34f45d8d5dcc6dc2e7111ff2da1d1a9ab8b05d7d6f51843c7cc1ed383",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, column_header 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "e068258f0003b127fd144c717a33fc8e105bd42d752ed6686918013b843c6b64"
+  ],
+  "positions": "f06ab1c34f45d8d5dcc6dc2e7111ff2da1d1a9ab8b05d7d6f51843c7cc1ed383",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, lines 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "091a93e613f55aa3770f2547169d33c8e5ea101978fb654afb5fbe0df600fa8c"
+  ],
+  "positions": "59b3555867fedd208e578241fe27121b3cb3fad6bc7c9b5a9031f309be7d4b8a",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, lines 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "2b74a8a5ba9de49d7e5128b24279646f25675b275701532ca26c23e6a4291bea"
+  ],
+  "positions": "59b3555867fedd208e578241fe27121b3cb3fad6bc7c9b5a9031f309be7d4b8a",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, closing 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "dd690cfdb173a142c1a6e9e79bc552a3cfec10f0cb346faa96de66e29b4ce29c"
+  ],
+  "positions": "d3742fbf25439acd6922b32a02f07c5f5056bdceee95d2d848ff37778019144d",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, closing 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "104a1fd1518178a86807cc9c2e4beca0017c392fd77cdff7c83323a1bd734c1e"
+  ],
+  "positions": "d3742fbf25439acd6922b32a02f07c5f5056bdceee95d2d848ff37778019144d",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, liability 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "4af860dfdfd1ad4c9cd3ab3e7ada2a09557430ca0ccc320f36a9ab0f23860fa9"
+  ],
+  "positions": "c10798518d474315234247f3b118509080f91051a91b6c60b7664644877ead1c",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, liability 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "baa7470e1add260eb9ae4d8b6b9ae18bef8e0b1893d557b9562f89f15a2c3d8c"
+  ],
+  "positions": "c10798518d474315234247f3b118509080f91051a91b6c60b7664644877ead1c",
+  "measure": "6c19dab7fc2b2b4a433add5a02e076faf768f8f5208cee46244926c4aa56bb30"
+ },
+ "QUOTE standard, lines x 24 w 230.5 (the narrowest accepted), two lines [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "78b7d1cf13e04cde4ea382a342609d24f587c1ba1436d87f606555ee0fc737b1",
+   "74ead4cb99ba44a14af3231986e1079a3c5c2bfaed305e1687147008e529621d",
+   "18ff36eda02170baa793d58e9ec7a17f1cf6db3b390f639c14af68dd6ecaa199"
+  ],
+  "positions": "1cc08dc7371a7507079fc00f9be72a3953e9b694a74d128ebd655efb0a69c661",
+  "measure": "0fbb63f50542aa560724d9f28ac179327dee19e20600ad0dc6f8bd73f7a017a8"
+ },
+ "QUOTE standard, lines x 24 w 230.5 (the narrowest accepted), two lines [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "4f27c3afd3bfd1a66edc7b7fa925ca990569c40aec9262cfecc21ca48f1cf29d",
+   "ad596950ebc9328b171a3b57df96a927a0e3d5add6477cc7ac248a7a5232e64a",
+   "8b090f26b232f5e6638c703da93b60fe3ac14c6951e0dbdccf4ad7cc36ae38c8"
+  ],
+  "positions": "c469f736a731afd94602c8b90647f5d787a9025b68bc5e45479ba609aa06eeef",
+  "measure": "40537b15f976a9a1c09008c549c3d0dd6ee990376b3d629c107f459410df64b7"
+ },
+ "QUOTE standard, lines 40 pt in, 40 lines [page line off]": {
+  "pages": 8,
+  "perPage": [
+   "a4a3d025d63e11c7d62b7603142bfd73bbb72c469d920ace4d4b629f8ae5b038",
+   "de95d5a76ea659db432847b25803ebf119915de46549ef2630906cd1fed0a2e0",
+   "e2be0443a5b6a7f39a237851ecddbd0961b8f6ffd3cb615412e7c2ea91a415a7",
+   "52a394834ed2a82faeb0ef2f4e5d85ff4c20c5f995138bfcb76b0c1648878699",
+   "52cb8945bc4569f0e4a5c4fa649d9ea0f3446ec75ca7a04f85370a9977e10239",
+   "9e2871c08cc5420164ba92af15b2db6627653ba471d824f0cda97f9980045d1b",
+   "1d2c5cffe18945b929239fc5e374a6bb219855b7f6752b0127005a9ececbff9d",
+   "9600d99c0fd0d5b80f6341f1d77efb39fa0599960165f7e15ec1020c2e8519ad"
+  ],
+  "positions": "b5c9631fab7a006f20bef417cd3aa15c3fd7a0f1b9e0c423336e9e2c995477b0",
+  "measure": "44c2baaeba0bf750e1e21ff6396064d55ab078925711cd032be88b5a53b37cd4"
+ },
+ "QUOTE standard, lines 40 pt in, 40 lines [page line on]": {
+  "pages": 8,
+  "perPage": [
+   "fe64a02cdaca38a2ed938918c7062e2eb428731a45d070dfec1fc5a7f69cc911",
+   "d8983a48793c5ff00fb66338411c19bfb2f8981008e1e4ebfb80c915753ad040",
+   "2398fd1415d2593ad1dd980d242f4339c0bdf9ccfad1c8e503ecbda56f8dacc1",
+   "9ca84464c052ad66a27f10409c8957692f689d9cbaac20b97203a61389d7f7a7",
+   "613050ef575e5fb174e9337fbee17955924cb2e5eeacd84a1bcb629905fad34e",
+   "d6143405536c1d96898408547c29b1d98e2f40e2091d321ad014732afe6da4fc",
+   "8aaa88257899eb617ed65f271e6e81566dc174338b494c7bad9b26e2ed1280ae",
+   "8fede4eade8b87804d873488958c09825262ee96bdcfdf9b29455649b1a8a8bc"
+  ],
+  "positions": "ae37d479007a284c89708da54e5c839c6f3990c896018ef51e7d2532603a93c1",
+  "measure": "f24cbec89e1fe958fae2af0d30ec8702c0f8fdd34c649d4723e844844062ab3e"
+ },
+ "STATEMENT standard, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "1f809c0029135b1c70f05884c37a3280ef136901a7aa692e1bbce0cb576be174"
+  ],
+  "positions": "39196789c984ef80dad3c1a86b5e013296dc46fc1808d2b01285ca4611338f08",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "88f3de4449a71d99329c4dce0c1178a47213cc6745ee0dfd92de6e4dddc42866"
+  ],
+  "positions": "39196789c984ef80dad3c1a86b5e013296dc46fc1808d2b01285ca4611338f08",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, 120 open items [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "4fb402e9b919bf5f562b98748c675d19a8c204823fc94028ded19cb087d4399a",
+   "b38147396a70caea79363af71e93178c7bb2d3719d7fb7bc8f97280346c84076",
+   "03502692308172810182f12ccd155b38ad668b42d5a36692043fcfc74a839008",
+   "4006be170cece5d5d99e2aa93ab1b26ecb28df02ce6fe473bd27ad40d9b3979e"
+  ],
+  "positions": "fb0abdfcf4ccd10d71b2e67f12e3c6238088e808ed0b0be2f8f1399abbaa3270",
+  "measure": "6dad00a02a5ecf44b40fc97376901eaf37f9cd5c5e4a8f322f0b736a489e2d8b"
+ },
+ "STATEMENT standard, 120 open items [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "34578e8ddb0cdefd752d752475a0d43527bfc619ea8b16868e9eef173bcf5626",
+   "63c503699b5d82836399249f2c75b9b52882136bb1c159a981dae23cde1f8065",
+   "1971414756c4bf58d458f1e5a64725fc641a2f36e47097c12347816f9ffbe588",
+   "2d35d1cec48caf2824c3abb91a6c8da26eaf2749fec2079f21d69531f63a6246"
+  ],
+  "positions": "89804a617322e7df2f6b0bf58ab374b54d436d4422a6e390117fb9d16634a0ba",
+  "measure": "473951929df411ad12313c040891c9aa2e9f29284149d1709cca0963442bd300"
+ },
+ "STATEMENT standard, Liberation Serif base 10 with a logo [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "275cb06b6402e2b905205cee53c3c6c62e3879ef9f988e73d32e89eeff8f4649"
+  ],
+  "positions": "a366ba2c7cf21e9e0603ac7117473abe2e516b455224ea5cd84191b5989e9ea3",
+  "measure": "6d17d276ccb1ab6c1d900beb850cd53c99bcb55050753cb1deb6aa5633d5a2c3"
+ },
+ "STATEMENT standard, Liberation Serif base 10 with a logo [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "39b16e27438487eab9462124adec5b46b063b8859ff81ec2fdb925ef3456fe03"
+  ],
+  "positions": "a366ba2c7cf21e9e0603ac7117473abe2e516b455224ea5cd84191b5989e9ea3",
+  "measure": "6d17d276ccb1ab6c1d900beb850cd53c99bcb55050753cb1deb6aa5633d5a2c3"
+ },
+ "STATEMENT standard, 40 open items [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "4fb402e9b919bf5f562b98748c675d19a8c204823fc94028ded19cb087d4399a",
+   "a4799cde2dca7360b157bf115f311b055f162fa726c519ef3e7049766c440809"
+  ],
+  "positions": "94efdb05bb7909497df9fad74f6e4d73372c19dc8535e5efdf6f2a90d7006a1a",
+  "measure": "749f4ff87eec2ae0e96833e1cc510cd9818004b3c09222712dfa9c8339c90890"
+ },
+ "STATEMENT standard, 40 open items [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "2268bd17cd72f89dc48b36e8d43545c4763afe5aeb2cf67d753deb5583b7157b",
+   "98dd137ad8567a84471cc80eac63c4fa4a22435788c26dd3925d18cd40afefce"
+  ],
+  "positions": "d6b071a5e7eaacb0cc2887b5de26f52604e5fcbdf4e0732fcf3af17b355e2ba4",
+  "measure": "f52b564f14f40d8d74deba196680418e8d7cda0059172b1dab0385b488b32575"
+ },
+ "STATEMENT standard, 60 open items [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "4fb402e9b919bf5f562b98748c675d19a8c204823fc94028ded19cb087d4399a",
+   "57388b2388f6ec5737f4e6b77d907d5f6ce093cb1f23dbbe09634bcf9d3f9097"
+  ],
+  "positions": "baf7325d8ddbf611bf61e1a20165ce5ca316fcd1093ee64bd2cddb39a0b86479",
+  "measure": "50d9234394f7470fb24dd5c05b8a5e3397b15bd6788e96f6ab8c916718efab9e"
+ },
+ "STATEMENT standard, 60 open items [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "2268bd17cd72f89dc48b36e8d43545c4763afe5aeb2cf67d753deb5583b7157b",
+   "f346ea1020e5497d158e31e1da76af98260d7fcc4db90e02679717a5b429d24c"
+  ],
+  "positions": "32b350f5a3bde8f9b5bb92086daaa786a0fa949ef1ebaec542532e0866646c76",
+  "measure": "0b7985f1187fab27d02022b4dc668426df8f95972bfadcf1e7a239dc19eafdd3"
+ },
+ "STATEMENT standard, 80 open items [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "4fb402e9b919bf5f562b98748c675d19a8c204823fc94028ded19cb087d4399a",
+   "addf0bd45ac94a8e5d830ee77b741444f6f8be21186a85f192ef286121cfc463",
+   "97fe3bbcbd5ed57950fae00bc3f2ed57f7a024ac49cff3a6b9669d2a7b9405dd"
+  ],
+  "positions": "d5eb08836589effd3a76576926e3b59d563878ec590f31887562562ef96f1413",
+  "measure": "1577d4398e8c8204c9f5a614a366a10bfda789c664f51f38c2a0bced9753b971"
+ },
+ "STATEMENT standard, 80 open items [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "433cd61dfc6e4e704d577bf5acbebf567084d2eceb3e9552e3f5d77fb6f46f46",
+   "a10c1131668e42e5f488a85cd7602ee4e52c2fbb6e90ba9c923abbec386789fa",
+   "49c3c2b54fe1e781d297edca9c99bc0361a936952597db1a3fd2016308b99755"
+  ],
+  "positions": "34510f141aff8528c63a780952f9091972a1ee3168da129e17cccb2af5b7e57a",
+  "measure": "33b97882adb80a66619bf2cf4f4efeee1f741e13da880cc04649418fd67bbe22"
+ },
+ "STATEMENT standard, open items 40 pt in, 40 open items [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "e9cf4b82ba3061bd5c34d69962a68d550459c64f9b4fce739de7255bac5b1b0f",
+   "9751e39cede6efdabca776e66adc9190e46571387068bbd676893c9758fac8d9"
+  ],
+  "positions": "ce34eca2864c10d12a83f6145c355ee785d566f931409ceb4340ae79592c786a",
+  "measure": "749f4ff87eec2ae0e96833e1cc510cd9818004b3c09222712dfa9c8339c90890"
+ },
+ "STATEMENT standard, open items 40 pt in, 40 open items [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "6f235ecba318753b54d23f9115f75e45820c32b7a0f65cfe17fe30e3c74b40dd",
+   "871c8bbad830ed042c54587358b23eb901ebab44c70db0e80626c1fa339c8fc3"
+  ],
+  "positions": "503512843ecef562a547662f978b844c64501141287e3b6bc9fc77d37f228bc7",
+  "measure": "f52b564f14f40d8d74deba196680418e8d7cda0059172b1dab0385b488b32575"
+ },
+ "STATEMENT standard, open items 40 pt in, 60 open items [page line off]": {
+  "pages": 2,
+  "perPage": [
+   "e9cf4b82ba3061bd5c34d69962a68d550459c64f9b4fce739de7255bac5b1b0f",
+   "39d5ae5e1cae4ab34c800898371b4d7adab3e081756eb645e068d50715f884dd"
+  ],
+  "positions": "ec3e43c23db707d25e59adaf563e53ee9d559e1576e9e31f7345fa54cee21499",
+  "measure": "50d9234394f7470fb24dd5c05b8a5e3397b15bd6788e96f6ab8c916718efab9e"
+ },
+ "STATEMENT standard, open items 40 pt in, 60 open items [page line on]": {
+  "pages": 2,
+  "perPage": [
+   "6f235ecba318753b54d23f9115f75e45820c32b7a0f65cfe17fe30e3c74b40dd",
+   "8cca04e0153ef3b4b7d241958d870a97f8f3959a809f53f16286b8464259d93f"
+  ],
+  "positions": "8be3b326df710544f55319bf0254aa3d461daa7900118650ec636cc11ebd3db8",
+  "measure": "0b7985f1187fab27d02022b4dc668426df8f95972bfadcf1e7a239dc19eafdd3"
+ },
+ "STATEMENT standard, open items 40 pt in, 80 open items [page line off]": {
+  "pages": 3,
+  "perPage": [
+   "e9cf4b82ba3061bd5c34d69962a68d550459c64f9b4fce739de7255bac5b1b0f",
+   "cf58da68d2adf664d4415b8db762a70b220327264664356a7b976e5e504d5b77",
+   "97fe3bbcbd5ed57950fae00bc3f2ed57f7a024ac49cff3a6b9669d2a7b9405dd"
+  ],
+  "positions": "b498d9be6a414db5019b82bbc68a537adc83ecbb76b41afb99cab4b8fb1e4b60",
+  "measure": "1577d4398e8c8204c9f5a614a366a10bfda789c664f51f38c2a0bced9753b971"
+ },
+ "STATEMENT standard, open items 40 pt in, 80 open items [page line on]": {
+  "pages": 3,
+  "perPage": [
+   "11dae8f4a91badef7988d9968842283e14402b0f0964a07a41b77a0e1818900b",
+   "085c69df1947816926110758cdd7688983bf7395f3203f23c4dce40e287b1d04",
+   "11908eea449ad33c51a80c432cbe02a8aefd68efc11fac8b42120db8d4580ed8"
+  ],
+  "positions": "259f51d5add3e59307f901e20c6a9df92b29664d6813befa28aa2c5592b37d2b",
+  "measure": "33b97882adb80a66619bf2cf4f4efeee1f741e13da880cc04649418fd67bbe22"
+ },
+ "STATEMENT standard, open items 40 pt in, 120 open items [page line off]": {
+  "pages": 4,
+  "perPage": [
+   "e9cf4b82ba3061bd5c34d69962a68d550459c64f9b4fce739de7255bac5b1b0f",
+   "afc56a0cc9741f2d195f76c8bc07b65a9e8043960f8851b212f6e4d4aba8e998",
+   "1c52e045dd1125728b69758c2e6fbb5050686995c0338bebd671a4fd7018bc21",
+   "4006be170cece5d5d99e2aa93ab1b26ecb28df02ce6fe473bd27ad40d9b3979e"
+  ],
+  "positions": "7dc30e9adab4a4e1e498b0b354ef1c28d4366c71ccfe594065498b0c3e3a2f55",
+  "measure": "6dad00a02a5ecf44b40fc97376901eaf37f9cd5c5e4a8f322f0b736a489e2d8b"
+ },
+ "STATEMENT standard, open items 40 pt in, 120 open items [page line on]": {
+  "pages": 4,
+  "perPage": [
+   "22c1a796b32abc2867caca75d58799081ee45a7c895e6a2548079e03d60e1392",
+   "4d151cbe93e005b2cead63e22018da72192dab80d9819fe6759fe34b06c8c1a4",
+   "191228c3428cd6da6b460d1a798a55e146f78269adcba59a4a8bff652b61930a",
+   "584f6d2431a22949e93f0cc2550f686b13143bf8530bdd5eadd2ff50f472f800"
+  ],
+  "positions": "06b173f974a73b099aa50d7909534ff7ebd5c8d1bd125f59b5a2f8646676c50e",
+  "measure": "473951929df411ad12313c040891c9aa2e9f29284149d1709cca0963442bd300"
+ },
+ "STATEMENT standard, bill_to 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "459088c8ce325e3f84710bbb9cc15758d9cdd69da8fb2d04ce943c449cc2155b"
+  ],
+  "positions": "21c029f77df2ab3f6bf278dabd12d335aa9c7b78404761b80932c866f3725b46",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, bill_to 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "cf813291bf0e491e64a7291b93d9a56dd8ae186462d81856a77581cee9391984"
+  ],
+  "positions": "21c029f77df2ab3f6bf278dabd12d335aa9c7b78404761b80932c866f3725b46",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, open_items 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "cbf5fc485844e8498b2dbc47d02c893db3455f0e620f9d060dcd185c3a951400"
+  ],
+  "positions": "3a779251b4c9a23c669c1f16c9aa61dca6ea42aa9302a78724ae218eb28dbb8b",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, open_items 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "3274f7f5a9779d1ff6d41c16730b104b28c6eb851f045c5f6ded3a1505cc750c"
+  ],
+  "positions": "3a779251b4c9a23c669c1f16c9aa61dca6ea42aa9302a78724ae218eb28dbb8b",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, aging 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "d7fb2abb00e133199face276cd220ef2b22ecdfdad52e097147888e9bd20d0b3"
+  ],
+  "positions": "f51b48251c005db6d89cd9ad73d399dd97e0b14e91da18d3b761628245a1f0ee",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, aging 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "08216b688cc5de49a74dbefd0778d4b9793dec422422910876edb43bc8f9a1cd"
+  ],
+  "positions": "f51b48251c005db6d89cd9ad73d399dd97e0b14e91da18d3b761628245a1f0ee",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, finance_charge 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "37c1f6a50953cbee739edc215a4dee9e6903e4cb6951903ec1af627600fa9224"
+  ],
+  "positions": "bdb114ebf044889cf23bd2b045e7b631ac157ee055355ba156d9ca2de57a9d56",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, finance_charge 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "21b981d84bf8f3c1cbae57d3d0275ebb575562be4576a234bca350f75ece0e48"
+  ],
+  "positions": "bdb114ebf044889cf23bd2b045e7b631ac157ee055355ba156d9ca2de57a9d56",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, total 40 pt in, one-page record [page line off]": {
+  "pages": 1,
+  "perPage": [
+   "9cb034112256463024cdc77a85c8046d298e6210140d982deff41e08ddb1b6ed"
+  ],
+  "positions": "2ff85d7acdc3d77295254c95fd6042c2299a5d0824bc05f901837ecfa6cc4240",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ },
+ "STATEMENT standard, total 40 pt in, one-page record [page line on]": {
+  "pages": 1,
+  "perPage": [
+   "d25f4f48cb9df0d804cbe6f7258da1a1b80ea366fe216bfc7e58a49e263fb725"
+  ],
+  "positions": "2ff85d7acdc3d77295254c95fd6042c2299a5d0824bc05f901837ecfa6cc4240",
+  "measure": "190be6c636f4adffc0f4b261c5bc8766c4e52136db24f47770399e7724bbf262"
+ }
+}

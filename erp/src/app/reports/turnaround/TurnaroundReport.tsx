@@ -1,7 +1,7 @@
 "use client";
 // Turnaround report screen (Phase 8A Task 3, spec §4.2 / §12). Consumes GET /api/reports/turnaround
 // (`reportTurnaround`, src/server/reports/turnaround.ts): average order-to-ship days over
-// currently-SHIPPED orders, the completion date DERIVED from shipments (per-line earliest live
+// orders whose status is SHIPPED or INVOICED (#1144), the completion date DERIVED from shipments (per-line earliest live
 // complete shipDate; order = MAX). Filterable by completion-date range + customer + part and
 // sliceable by customer / part / completion-month. A numeric table — no charts (§3 dashboard-graphs
 // non-goal) — with an Excel export link that reuses the SAME query string as the fetch, so the table

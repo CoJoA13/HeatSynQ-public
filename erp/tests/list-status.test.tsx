@@ -134,7 +134,8 @@ describe("the pre-load branches and the documents lists use the shared pieces", 
 describe("the hub's Shipments section before its read lands", () => {
   it("says Loading…, never Nothing shipped yet. (#632)", async () => {
     const { ShipmentsSection } = await import("../src/app/orders/[id]/ShipmentsSection");
-    const html = renderToStaticMarkup(<ShipmentsSection orderId="o1" orderNumber={1} viewGate={{ allowed: true, disabled: false, title: undefined }} />);
+    const html = renderToStaticMarkup(<ShipmentsSection orderId="o1" orderNumber={1} viewGate={{ allowed: true, disabled: false, title: undefined }}
+      ship={{ gate: { allowed: true, disabled: false, title: undefined }, loading: false, onShip: () => {} }} />);
     expect(html).toContain("Loading…");
     expect(html).not.toContain("Nothing shipped yet.");
   });

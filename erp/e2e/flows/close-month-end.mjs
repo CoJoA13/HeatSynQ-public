@@ -416,9 +416,26 @@ export async function run(page, shot, ctx) {
     .waitFor({ state: "visible", timeout: 15000 });
 
   // --- Close the month. ---
+  // Close period asks first, in the owner's words (#1143, rulings 2026-12-05), and this flow closes
+  // the month still in progress (the file header), so the question carries the warning line: the
+  // server's preliminary read says the month has not ended.
+  const label = `${["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"][month - 1]} ${year}`;
+  const closeQuestion = {
+    title: `Close ${label}?`,
+    body: "Postings will not be allowed into it until it is reopened.\n\n" +
+      `${label} has not ended yet. Until it is reopened, nothing dated in it can post — not even an invoice finalized today.`,
+  };
   const closed = page.waitForResponse((res) =>
     new URL(res.url()).pathname === "/api/receivables/close" && res.request().method() === "POST" && res.ok());
   await page.getByRole("button", { name: "Close period", exact: true }).click();
+  await waitForModal(page, "Close period must ask before it closes the month (#1143)");
+  assert.equal(await modalTitle(page), closeQuestion.title, "Close period's question names the month");
+  assert.equal(await modalBody(page), closeQuestion.body,
+    "Close period's question says what closing locks and warns that the month has not ended");
+  assert.equal(await page.getByRole("dialog").getByRole("button", { name: "Close period", exact: true }).count(), 1,
+    "the question's confirm reads Close period");
+  await answerModal(page);
   await closed;
   // Recorded ONLY now that THIS flow's own close has actually committed — see the file-header
   // comment on why this can't be set any earlier (a guard failure must leave cleanup with nothing
@@ -428,14 +445,12 @@ export async function run(page, shot, ctx) {
   ctx.created.closePeriodYear = year;
   ctx.created.closePeriodMonth = month;
 
-  const label = `${["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"][month - 1]} ${year}`;
   // The period cards are on the Closed periods tab (src/lib/close-tabs.ts); the close itself was
   // the header's button, reachable from either tab.
   await openRecordTab(page, "Closed periods");
   const row = periodRow(page, label);
   await row.waitFor({ state: "visible", timeout: 15000 });
-  await row.getByText("CLOSED", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  await row.getByText("Closed", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   await shot("period-closed");
 
   // --- Export to GL, download the CSV, and confirm it balances. ---
@@ -467,7 +482,7 @@ export async function run(page, shot, ctx) {
   assert.equal(await modalTitle(page), `Reopen ${label}?`,
     "the Reopen dialog must open with the period's question (one dialog, no confirm first)");
   await answerModal(page, { reason: "E2E close-month-end flow: reopening to correct a write-off, demonstrating the reopen UX for the demo." });
-  await row.getByText("REOPENED", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  await row.getByText("Reopened", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   await shot("period-reopened");
 
   await page.goto(`${ctx.baseURL}/receivables/batches/${ctx.created.closeBatchId}`);
@@ -514,10 +529,15 @@ export async function run(page, shot, ctx) {
   const reClosed = page.waitForResponse((res) =>
     new URL(res.url()).pathname === "/api/receivables/close" && res.request().method() === "POST" && res.ok());
   await page.getByRole("button", { name: "Close period", exact: true }).click();
+  // The same question for a reopened month (#1143, ruling Q1b), still in progress.
+  await waitForModal(page, "Close period must ask before it re-closes the month (#1143)");
+  assert.equal(await modalTitle(page), closeQuestion.title, "re-closing asks the same question");
+  assert.equal(await modalBody(page), closeQuestion.body, "re-closing asks the same question, warning line included");
+  await answerModal(page);
   await reClosed;
   await openRecordTab(page, "Closed periods");
   const rowAgain = periodRow(page, label);
-  await rowAgain.getByText("CLOSED", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  await rowAgain.getByText("Closed", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   await shot("period-re-closed");
 
   const exportedTwice = page.waitForResponse((res) =>

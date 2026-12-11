@@ -144,7 +144,7 @@ export function PaymentsReport() {
       {/* The population basis beside the date basis — printed prominently so un-posted cash is never
           read as missing money. */}
       <PageHeader title="Payments received"
-        subtitle={<>Basis: Received date <span className="ml-2 inline-block rounded bg-surface-50 px-2 py-0.5 text-xs font-medium text-ink-500">Basis: {result.basis || "Posted payments only"}</span></>}
+        subtitle={<>Basis: Received date <span className="ml-2 inline-block rounded bg-surface-50 px-2 py-0.5 text-xs font-medium text-ink-500">{result.basis || "Posted payments only"}</span></>}
         actions={<>
           {showingStale && <span className="self-center text-xs text-ink-500">Updating…</span>}
           <ExportLink base="/api/reports/payments/export" query={appliedQuery} ready={exportable} className={BUTTON_NEUTRAL} />

@@ -66,6 +66,7 @@ import { mark } from "./canvas-nodes";
 import { buildCanvasCertDefinition, firstCertItemContent } from "../cert-canvas";
 import { lb } from "./printed-weight";
 import { CERT_CONTRACT, DEFAULT_CONFIG } from "../../lib/template-contracts/cert";
+import { partLabel } from "../../lib/part-label";
 import type { CanvasTextStyle } from "../../lib/template-contracts/canvas";
 import {
   completeSections,
@@ -529,7 +530,7 @@ function requirementSection(ctx: CertCtx, d: CertPdfData): Content[] {
     if (r.lineIdentity !== current) {
       current = r.lineIdentity;
       if (v.field("part_heading").visible) {
-        out.push({ text: `${r.partNumber} — ${r.partName}`, bold: true, fontSize: 9.5, margin: [0, 6, 0, 2] });
+        out.push({ text: partLabel(r.partNumber, r.partName, " — "), bold: true, fontSize: 9.5, margin: [0, 6, 0, 2] });
       }
     }
     out.push(requirementBlock(v, r));

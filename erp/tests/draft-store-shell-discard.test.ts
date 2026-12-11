@@ -24,7 +24,7 @@ function returned() {
     { owner, record: { kind: "order", id: "order-1" }, editor: adapter.kind }, { label: "Loads", href: "/orders/order-1" }, adapter);
   const detach = binding.attach("first-view");
   binding.acceptRead({ kind: "authorized", readId: binding.beginRead(), baseline, editable: true }, clean());
-  binding.change(d => transitionBulkDraft(d, baseline, { kind: "edit", id: "load-1", patch: { weight: "1905" } }));
+  binding.change(d => transitionBulkDraft(d, baseline, { kind: "edit", id: "load-1", patch: { weight: "1680" } }));
   detach();
   binding.attach("return");
   return { store, binding };
@@ -38,7 +38,7 @@ describe("discarding an order Loads draft from the Shell's drafts panel (#441)",
     const offered = binding.getSnapshot();
     expect(offered.mode).toBe("offer");
     expect(offered.canRestore).toBe(true);
-    expect(offered.current!.data.edits.get("load-1")).toEqual({ weight: "1905" });
+    expect(offered.current!.data.edits.get("load-1")).toEqual({ weight: "1680" });
     expect(store.getSnapshot().count).toBe(1);
     const old = offered.current!.stamp;
 

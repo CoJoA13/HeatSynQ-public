@@ -4,9 +4,9 @@ import { signInWith } from "./helpers/auth";
 import { readXlsx } from "./helpers/xlsx";
 import { runWithContext } from "@/server/context";
 import { createOrder, getOrder, type OrderDetail } from "@/server/orders";
-import { createShipper } from "@/server/shippers";
+import { createShipper, reverseShipper } from "@/server/shippers";
 import {
-  createInvoice, replaceInvoiceLines, finalizeInvoice, getInvoice, type InvoiceDetail,
+  createInvoice, replaceInvoiceLines, finalizeInvoice, getInvoice, createCredit, type InvoiceDetail,
 } from "@/server/invoices";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
 
@@ -19,6 +19,7 @@ import { POST as recalculateRoute } from "@/app/api/invoices/[id]/recalculate/ro
 import { POST as finalizeRoute } from "@/app/api/invoices/[id]/finalize/route";
 import { POST as unlockRoute } from "@/app/api/invoices/[id]/unlock/route";
 import { POST as creditRoute } from "@/app/api/invoices/[id]/credit/route";
+import { POST as settleRoute } from "@/app/api/orders/[id]/settle/route";
 import { GET as ordersInvoicesRoute } from "@/app/api/orders/[id]/invoices/route";
 import { GET as stepSuggestionsRoute } from "@/app/api/invoices/[id]/step-suggestions/route";
 
@@ -363,6 +364,40 @@ describe("invoice routes", () => {
     expect((await res.json()).invoice.lines).toEqual([]);
   });
 
+  it("PUT /api/invoices/[id]/lines answers the steps of the minimum lines it added (#1134)", async () => {
+    const { invoice } = await draftInvoice();
+    const op = invoice.lines.find((l) => l.kind === "OPERATION")!;
+    const step = await prisma.processStepCode.findFirstOrThrow({ where: { name: "Austenitize" } });
+    // A step picked on the Needs price line and typed at $0, carrying a $100 minimum: the step comes
+    // up short with no minimum line, so this Save adds one.
+    const body = invoice.lines.map((l) => ({
+      key: l.id, parentKey: l.parentLineId, kind: l.kind,
+      orderLineId: l.orderLineId, processStepCodeId: l.id === op.id ? step.id : l.processStepCodeId,
+      partNumber: l.partNumber, description: l.id === op.id ? "Austenitize" : l.description,
+      minimumCharge: l.id === op.id ? "100.00" : l.minimumCharge,
+      priceSource: l.id === op.id ? "MANUAL" : l.priceSource, needsPrice: false,
+      amount: l.id === op.id ? "0.00" : l.amount,
+    }));
+    const both = await signInWith(["invoicing.edit", "action.change_prices"], "inv-lines-added");
+    const res = await linesRoute(bodyReq("http://t/api/invoices/x/lines", "PUT", both, body), withParams({ id: invoice.id }));
+    expect(res.status).toBe(200);
+    const answer = await res.json();
+    expect(answer.addedMinimums).toEqual(["Austenitize"]);
+    expect(answer.invoice.lines.map((l: { description: string }) => l.description)).toContain("Minimum charge, Austenitize");
+
+    // Saved again as it stands, the line is held: nothing added, nothing named.
+    const again = await linesRoute(bodyReq("http://t/api/invoices/x/lines", "PUT", both,
+      answer.invoice.lines.map((l: InvoiceDetail["lines"][number]) => ({
+        key: l.id, parentKey: l.parentLineId, kind: l.kind, orderLineId: l.orderLineId,
+        processStepCodeId: l.processStepCodeId, partNumber: l.partNumber, description: l.description,
+        pricePer: l.pricePer, minimumCharge: l.minimumCharge, minimumApplied: l.minimumApplied,
+        priceSource: l.priceSource, needsPrice: l.needsPrice, amount: l.amount,
+        glAccountId: l.glAccountId, glAccountName: l.glAccountName,
+      }))), withParams({ id: invoice.id }));
+    expect(again.status).toBe(200);
+    expect((await again.json()).addedMinimums).toEqual([]);
+  });
+
   // ---------------------------------------------------------------------------------------
   // POST /api/invoices/[id]/recalculate — same AND gate.
   // ---------------------------------------------------------------------------------------
@@ -467,6 +502,34 @@ describe("invoice routes", () => {
     const res = await unlockRoute(bodyReq("http://t/api/invoices/x/unlock", "POST", unlocker, body), withParams({ id: invoice.id }));
     expect(res.status).toBe(200);
     expect((await res.json()).invoice.status).toBe("DRAFT");
+  });
+
+  // POST /api/orders/[id]/settle — Mark settled (#1180), gated on action.unlock_invoice alone (owner
+  // ruling 2026-12-10), as unlock is: no orders or invoicing CRUD permission substitutes for it.
+  it("POST /api/orders/[id]/settle requires action.unlock_invoice alone — no CRUD substitute", async () => {
+    const { invoice, order } = await finalizedInvoice();
+    const shipper = await prisma.shipper.findFirstOrThrow({ where: { reversesShipperId: null } });
+    await asSystem(() => reverseShipper(shipper.id, { reason: "wrong parts loaded" }));
+    const credit = await asSystem(() => createCredit(invoice.id));
+    await asSystem(() => finalizeInvoice(credit.id));
+    const body = { reason: "settled by the credit" };
+    const url = "http://t/api/orders/x/settle";
+
+    expect((await settleRoute(bodyReq(url, "POST", undefined, body), withParams({ id: order.id }))).status).toBe(401);
+    const fullCrud = await signInWith(
+      ["orders.view", "orders.edit", "invoicing.view", "invoicing.create", "invoicing.edit", "invoicing.delete"],
+      "settle-crud",
+    );
+    expect((await settleRoute(bodyReq(url, "POST", fullCrud, body), withParams({ id: order.id }))).status).toBe(403);
+
+    const settler = await signInWith(["action.unlock_invoice"], "settle-ok");
+    const noReason = await settleRoute(noBodyReq(url, "POST", settler), withParams({ id: order.id }));
+    expect(noReason.status).toBe(400);
+    expect((await noReason.json()).error).toMatch(/reason/i);
+
+    const res = await settleRoute(bodyReq(url, "POST", settler, body), withParams({ id: order.id }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "INVOICED", settleable: false });
   });
 
   // ---------------------------------------------------------------------------------------

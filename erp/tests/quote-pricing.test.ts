@@ -281,13 +281,18 @@ describe("tier-1 substitution — engine semantics over quote rows", () => {
       }],
     });
     const { invoice } = await asSystem(() => createInvoice({ orderId: f.order.id }));
-    const op = opLines(invoice)[0];
+    const [op, minimum] = opLines(invoice);
     expect(op.unitPrice).toBe(6);          // the 100-threshold break resolved the price (qty 168)
     expect(op.breakThreshold).toBe(100);
-    expect(op.minimumApplied).toBe(true);  // 168 × 6.00 = 1008, floored to 1100
-    expect(op.amount).toBe(1175);          // + 75 setup ON TOP (ruling 13)
+    expect(op.amount).toBe(1083);          // 168 × 6.00 = 1008, + 75 setup ON TOP (ruling 13)
     expect(op.priceSource).toBe("QUOTE");
     expect(op.sourceQuoteNumber).toBe(2418);
+    // #1111: the minimum floors the step's work once per order, on its own line, from the quote row.
+    expect(minimum).toMatchObject({
+      orderLineId: null, minimumApplied: true, minimumCharge: 1100, amount: 92,
+      priceSource: "QUOTE", sourceQuoteNumber: 2418,
+    });
+    expect(invoice.subtotal).toBe(1175);
   });
 
   it("surcharges scope by step code over quote-priced operations exactly as over part-priced ones", async () => {

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { FilteredList } from "@/components/PageStatus";
 import { filteredListState } from "@/lib/list-filters";
 import { auditEmptyWords } from "@/lib/filtered-list-words";
+import { AUDIT_ENTITY_OPTIONS, auditActionLabel, auditEntityLabel } from "@/lib/audit-words";
 import { BUTTON_PRIMARY, CARD, CARD_FLUSH, INPUT_COMPACT, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 
 type Entry = { id: string; at: string; actorName: string; entity: string; entityId: string; action: string; reason: string | null };
@@ -64,8 +65,11 @@ export default function AuditPage() {
       <div className={`${CARD} mb-3`}>
         <h2 className="mb-2 text-[17px] font-semibold text-ink-800">Filters</h2>
         <div className="flex gap-2 text-sm">
-          <input placeholder="Entity (e.g. user)" value={entity} onChange={(e) => setEntity(e.target.value)}
-                 className={INPUT_COMPACT} />
+          {/* #1172: the entities by name; the value sent is the stored entity. */}
+          <select aria-label="Entity" value={entity} onChange={(e) => setEntity(e.target.value)} className={INPUT_COMPACT}>
+            <option value="">All entities</option>
+            {AUDIT_ENTITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           <input placeholder="Actor name" value={actor} onChange={(e) => setActor(e.target.value)}
                  className={INPUT_COMPACT} />
         </div>
@@ -83,8 +87,8 @@ export default function AuditPage() {
               <tr key={e.id} className="border-t">
                 <td className={TABLE_CELL}>{formatDateTime(e.at)}</td>
                 <td className={TABLE_CELL}>{e.actorName}</td>
-                <td className={TABLE_CELL}>{e.entity} <span title={e.entityId} className="text-ink-500">{e.entityId.length > 8 ? `${e.entityId.slice(0, 8)}…` : e.entityId}</span></td>
-                <td className={TABLE_CELL}>{e.action}</td>
+                <td className={TABLE_CELL}>{auditEntityLabel(e.entity)} <span title={e.entityId} className="text-ink-500">{e.entityId.length > 8 ? `${e.entityId.slice(0, 8)}…` : e.entityId}</span></td>
+                <td className={TABLE_CELL}>{auditActionLabel(e.action)}</td>
                 <td className={TABLE_CELL}>{e.reason ?? ""}</td>
               </tr>
             ))}

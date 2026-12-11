@@ -1357,7 +1357,7 @@ function CustomerDetail({ id }: { id: string }) {
                             disabled={canEdit.disabled} title={canEdit.title}
                             onClick={() => call(`/api/customers/${id}/addresses/${a.id}`,
                               { method: "PUT", body: JSON.stringify({ isDefault: true }) }, setAddressMessage)}>
-                      make default
+                      Make default
                     </button>
                   )}
                   <button className="text-xs text-red-600"

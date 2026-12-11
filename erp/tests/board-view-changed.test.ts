@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultViewConfig, sameViewConfig, type ViewConfig } from "@/lib/board-columns";
+import { defaultColumnState, defaultViewConfig, normalizeColumnState, sameViewConfig, type ViewConfig } from "@/lib/board-columns";
 
 // Ruling R20 (owner 2026-10-22, #683): the board's View select shows "(changed)" while the live
 // arrangement differs from the selected saved view's stored one, and Update view writes it back.
@@ -8,6 +8,23 @@ import { defaultViewConfig, sameViewConfig, type ViewConfig } from "@/lib/board-
 // compare the raw stored config and the last case reds; compare status as an ordered list and the
 // set case reds.
 const live = (): ViewConfig => defaultViewConfig();
+
+// #1146 (owner ruling 2026-12-08, round 2 §3a): Shipped follows Qty on the default board, and a
+// view saved before it existed gains it visible at the end, by normalizeColumnState's standing rule.
+describe("the Shipped column", () => {
+  it("follows Qty on the default board, visible", () => {
+    const keys = defaultColumnState().map((c) => c.key);
+    expect(keys.indexOf("shipped")).toBe(keys.indexOf("qty") + 1);
+    expect(defaultColumnState().find((c) => c.key === "shipped")?.visible).toBe(true);
+  });
+
+  it("is appended visible to a view saved before it existed", () => {
+    const saved = defaultColumnState().filter((c) => c.key !== "shipped").map((c) => ({ ...c, visible: false }));
+    const columns = normalizeColumnState(saved);
+    expect(columns.at(-1)).toEqual({ key: "shipped", visible: true });
+    expect(columns).toHaveLength(defaultColumnState().length);
+  });
+});
 
 describe("sameViewConfig", () => {
   it("a stored config equal to the live one, normalised, is the same", () => {

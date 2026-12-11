@@ -292,7 +292,7 @@ export async function nextShipmentSequences(
 
 // PostgreSQL's wire protocol caps one statement at 32,767 bind parameters, and an `in` list spends one
 // per id; 5,000 stays well under it while keeping the round trips few.
-const ID_CHUNK_SIZE = 5000;
+export const ID_CHUNK_SIZE = 5000;
 
 /** Runs `read` over `ids` in slices of at most `size`, one slice after another, and concatenates the
  *  rows in order. Sequential on purpose (see `shipperOrderCompletion`). No ids means no read. */

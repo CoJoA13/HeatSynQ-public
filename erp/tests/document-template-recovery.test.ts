@@ -46,6 +46,9 @@ describe("document template recovery, canvas layout", () => {
     const data = h.binding.getSnapshot().current!.data;
     const lines = adapter.preview!(data, baseline());
     expect(lines).toContainEqual({ label: "Layout", value: `Canvas (${layout.items.length} items)` });
+    // One item reads in the singular (#1147 item 2).
+    const one = { ...data, config: { ...data.config, layout: { ...layout, items: layout.items.slice(0, 1) } } };
+    expect(adapter.preview!(one, baseline())).toContainEqual({ label: "Layout", value: "Canvas (1 item)" });
     expect(adapter.preview!({ ...data, config: config("flow") }, baseline())).toContainEqual({ label: "Layout", value: "Sections" });
     const { layout: _dropped, ...old } = withLayout("old");
     void _dropped;

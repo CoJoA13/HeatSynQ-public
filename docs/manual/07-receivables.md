@@ -16,10 +16,11 @@ the deposit slip before the cash counts.
 
 ![The batch worklist](img/receivables.png)
 
-**New batch** in the title row takes you to the form under it, which needs a **Deposit date**, and
-optionally a **Control total** — the figure from the adding machine or the deposit slip; **Create
-batch** opens the batch. Leave the control total blank and the batch will post without any check at
-all; fill it in and the app will not let you post a batch that disagrees with it.
+**New batch** in the title row takes you to the form under it, which needs a **Deposit date** (it
+starts at today's date), and optionally a **Control total** — the figure from the adding machine or
+the deposit slip; **Create batch** opens the batch. Leave the control total blank and the batch will
+post without any check at all; fill it in and the app will not let you post a batch that disagrees
+with it.
 
 > **Get the control total right first time.** There is no way to edit it afterwards. A batch keyed
 > against a mistyped control total has to be voided and re-keyed.
@@ -48,9 +49,10 @@ against what you actually keyed:
   proved** in the same column for the same reason.
 
 **Add payment** takes the **Payer customer**, **Payment type**, **Amount**, **Check #** and
-**Received date**. The received date will not accept a future date — *"The received date must be on
-or before today — payments are entered after the deposit is in hand."* There is no way to correct a
-payment after it is added, either: void it and key it again.
+**Received date**, which starts at today's date and goes back to it after each payment is added. The
+received date will not accept a future date — *"The received date must be on or before today —
+payments are entered after the deposit is in hand."* There is no way to correct a payment after it
+is added, either: void it and key it again.
 
 > **The payer is not always the customer on the invoice.** A parent company routinely pays for its
 > divisions with one cheque. Key it against the payer, and the apply screen will offer you the whole

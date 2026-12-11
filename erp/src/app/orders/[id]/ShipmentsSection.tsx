@@ -7,7 +7,8 @@ import type { Gate } from "@/lib/permission-ui";
 import { NET_WEIGHT_LB } from "@/lib/weight-terms";
 import { listStatus } from "@/lib/list-status";
 import { ListStatus } from "@/components/PageStatus";
-import { CARD, LINK, NOTICE } from "@/lib/ui-classes";
+import { BUTTON_PRIMARY_COMPACT, CARD, LINK, NOTICE } from "@/lib/ui-classes";
+import { LOADING_ORDERS } from "@/lib/ship-launch";
 import { PermissionNotice } from "@/components/PermissionNotice";
 
 /** Local mirror of src/server/shippers.ts's `ShipperRow`, narrowed to what this section renders
@@ -69,11 +70,14 @@ export function invalidateOrderShipments(): void {
  * is the contract, the page arrives at merge.
  */
 export function ShipmentsSection({
-  orderId, orderNumber, viewGate,
+  orderId, orderNumber, viewGate, ship,
 }: {
   orderId: string;
   orderNumber: number;
   viewGate: Gate;
+  /** Ship (#1146, owner ruling 2026-12-08): its gate (`shipGate`), whether its read of the
+   *  customer's other orders is out, and the launch. */
+  ship: { gate: Gate; loading: boolean; onShip: () => void };
 }) {
   const [rows, setRows] = useState<ShipperRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -105,11 +109,23 @@ export function ShipmentsSection({
     return () => { stale = true; };
   }, [orderId, allowed, refreshNonce]);
 
+  // The section header's one action, on either branch below: Ship needs shipping.create, not
+  // shipping.view. It reads "Loading orders…", closed, while the list's read is out (1c A).
+  const header = (
+    <div className="mb-2 flex items-center justify-between">
+      <h2 className="font-medium">Shipments</h2>
+      <button type="button" onClick={ship.onShip} disabled={ship.gate.disabled || ship.loading} title={ship.gate.title}
+              className={BUTTON_PRIMARY_COMPACT}>
+        {ship.loading ? LOADING_ORDERS : "Ship"}
+      </button>
+    </div>
+  );
+
   // §5.16: a caller without shipping.view sees the section saying why, never a silently empty one.
   if (!viewGate.allowed) {
     return (
       <section className={`${CARD} mb-6`}>
-        <h2 className="mb-2 font-medium">Shipments</h2>
+        {header}
         <PermissionNotice gate={viewGate} />
       </section>
     );
@@ -120,7 +136,7 @@ export function ShipmentsSection({
 
   return (
     <section className={`${CARD} mb-6`}>
-      <h2 className="mb-2 font-medium">Shipments</h2>
+      {header}
 
       {error && <p className={`${NOTICE.refusal} mb-3`}>{error}</p>}
 

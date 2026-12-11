@@ -65,10 +65,11 @@ function open() {
   const mounted = { current: true };
   const setError = vi.fn(); const setRefused = vi.fn();
   // The refused box's tab (PR 4): the page asks it open beside `setRefused`.
-  const handleSave = actualSave({ binding, saving: false, mounted, setError, setRefused, setRefusedOpen: vi.fn(), refusalSeq: { current: 0 },
+  const seedingRef = { current: false };
+  const handleSave = actualSave({ binding, saving: false, seedingRef, mounted, setError, setRefused, setRefusedOpen: vi.fn(), refusalSeq: { current: 0 },
     newShipmentTabForBox, setSaving: vi.fn(), shipmentServerRefusalBox,
     runNewShipmentSave, api, router: { push }, newId: () => "one-local-attempt" });
-  return { store, binding, originalStamp, held, api, push, mounted, atNavigation, setError, setRefused, handleSave };
+  return { store, binding, originalStamp, held, api, push, mounted, atNavigation, setError, setRefused, handleSave, seedingRef };
 }
 function response(warnings: readonly string[] = []): ShipmentCreateResult {
   return { shipper: { id: "created-original", shipperNumber: 77 }, warnings };
@@ -142,6 +143,19 @@ describe("actual NewShipment save continuation ownership", () => {
 // Owner ruling R13 (G8-3): a refused Save shows its sentence and names the boxes the cursor jumps
 // to and marks. The page's own check names them; a server sentence only when it names a box.
 describe("actual NewShipment refused Save", () => {
+  // #1146, Codex's review of PR #1175: while Ship's run is adding the picked orders the handler sends
+  // nothing, whatever reaches it. Mutation: drop `seedingRef.current` from its first check.
+  it("sends nothing while Ship's run is adding the picked orders", async () => {
+    const h = open();
+    h.seedingRef.current = true;
+    await h.handleSave();
+    expect(h.api).not.toHaveBeenCalled();
+    expect(h.setError).not.toHaveBeenCalled();
+    h.seedingRef.current = false;
+    void h.handleSave();
+    expect(h.api).toHaveBeenCalledTimes(1);
+  });
+
   it("hands the page's own refusals and their boxes on, and sends nothing", async () => {
     const h = open();
     h.binding.change(d => ({ ...d, freightAmount: "-5", selected: d.selected.map(o => ({ ...o, lines: o.lines.map(l => ({ ...l, weight: "-1" })) })) }));

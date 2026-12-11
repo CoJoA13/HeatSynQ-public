@@ -142,7 +142,19 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
 
   const editable = !historical && view.mode === "editing" && view.savedBaseline?.source === "open";
   const current = editable ? view.current?.data : undefined;
-  const config = current?.config ?? view.savedBaseline?.config ?? null;
+  // The draft as last drawn, held while a read of this same binding is out (#1099). Every read the
+  // page starts (Save draft's refresh among them) hides the store's copy until it lands, and the
+  // editor with nothing to draw unmounted its tabs, which came back on the first: a save on Fields &
+  // widths landed on Sections. Held, the editor stays drawn, locked (`editable` is false), through
+  // the read. Never across an owner: a sign-out or a user change hides it as before.
+  const drawn = view.savedBaseline?.source === "open" ? (current?.config ?? view.savedBaseline.config) : null;
+  const [held, setHeld] = useState<{ binding: DocumentTemplateBinding; config: TemplateConfig; permissions: readonly string[] } | null>(null);
+  if (drawn && binding && view.savedBaseline && (held?.binding !== binding || held.config !== drawn || held.permissions !== view.savedBaseline.permissions)) {
+    setHeld({ binding, config: drawn, permissions: view.savedBaseline.permissions });
+  }
+  const rereading = !historical && view.mode === "loading" && !!binding && held?.binding === binding && !!slot && !!summary.owner
+    && summary.identityReady && summary.owner.userId === slot.key.owner.userId && summary.owner.authGeneration === slot.key.owner.authGeneration;
+  const config = current?.config ?? view.savedBaseline?.config ?? (rereading ? held.config : null);
   const dirty = current?.dirty ?? false;
   const stashed = current?.stashed ?? null;
   const conflict = current?.conflict ?? null;
@@ -150,7 +162,8 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
   // The draft's logo as the Design tab draws it; `?v` is the draft's updatedAt, so a re-upload reads again.
   const logoVersion = current?.updatedAt ?? view.savedBaseline?.updatedAt ?? "";
   const logoSrc = logoMimeType === null ? null : `/api/templates/${templateId}/logo?v=${encodeURIComponent(logoVersion)}`;
-  const canEdit = gate(view.savedBaseline?.permissions ? [...view.savedBaseline.permissions] : undefined, "templates.edit");
+  const heldPermissions = view.savedBaseline?.permissions ?? (rereading ? held.permissions : undefined);
+  const canEdit = gate(heldPermissions ? [...heldPermissions] : undefined, "templates.edit");
   const blocked = !editable || canEdit.disabled;
   useUnsavedSection(!!view.current && documentTemplateRecoveryAdapter.dirty(view.current.data, view.current.baseline), "Template");
   const apply = useCallback((fn: (config: TemplateConfig) => TemplateConfig) => {

@@ -216,7 +216,7 @@ be typed over there. An empty box clears the figure. Changing a type's figure do
 order that is already saved.
 
 A refused change on any row of a pick list (one of its boxes, its **Active** box, a flag such as
-**Default**, or its **delete**) shows under that row, and a refused **Add** shows under the
+**Default**, or its **Delete**) shows under that row, and a refused **Add** shows under the
 Add row, where what you typed stays. A line across the top of the table means the list itself
 could not be read.
 
@@ -236,7 +236,7 @@ quote or a closed one. Deleting it is refused, and the amber panel lists those q
 you can open them. Untick **Active** instead: the material is no longer offered on other lines, and
 the lines that hold it keep it.
 
-Every row has a **history** link showing who changed it and what the value was before.
+Every row has a **History** button showing who changed it and what the value was before.
 
 ## Process step codes
 
@@ -254,7 +254,7 @@ lands there; a code without one is badged **needs GL** and cannot be billed prop
 unchanged. The instructions save when you leave the box.
 
 Below that are its **Suggested parameters** — the settings a step of this kind usually needs. Each
-has a **Name**, a **Type** (NUMBER, TEXT, DATE or CHECKBOX) and an optional **Unit**;
+has a **Name**, a **Type** (Number, Text, Date or Checkbox) and an optional **Unit**;
 **Add parameter suggestion** adds one, and the arrows reorder them. The button of that name at the
 top of the page opens the row, once a code is picked. When someone adds a step of this code to
 a part, its suggestions are **copied onto the new step once**, in this order and with empty values.
@@ -279,7 +279,7 @@ for something like a hot wash, whose step is just its instruction.
 Extra fields you want to record on every part that the built-in ones do not cover. **Field
 definitions** lists them, and **Add field** takes you to the row at the foot of the table; **History**
 shows what changed on the field you pick. Each has a
-**Name**, a **Type** (TEXT, NUMBER, DATE, CHECKBOX), a **Sort** position and **Active**. They then
+**Name**, a **Type** (Text, Number, Date, Checkbox), a **Sort** position and **Active**. They then
 appear on every part record (chapter 10). A Name or Sort saves when you leave the box or press
 **Enter**, and a green **Saved** shows beside it.
 
@@ -410,10 +410,11 @@ on, not something to click again.
 
 Every create, edit and delete in the system, by everybody, forever.
 
-Filter by entity (for example `user`) and by actor name, then press **Search** in the header. Columns
-are **When**, **Who**, **Entity**, **Action** and **Reason** — the reason being the one typed at the
-time for the acts that demand one. The Entity cell shows the first eight characters of the record's
-id, and the whole id when you hover over them.
+Pick an entity from the list (for example **User** or **Customer address**) and type an actor name,
+then press **Search** in the header. Columns are **When**, **Who**, **Entity**, **Action** and
+**Reason** — the action being **Created**, **Changed** or **Deleted**, and the reason the one typed at
+the time for the acts that demand one. The Entity cell names the kind of record, then the first eight
+characters of its id, and the whole id when you hover over them.
 
 > **This screen is the index, not the detail.** It tells you that a thing changed, who changed it
 > and when. To see **what** changed — the before-and-after values, field by field — open the record
@@ -425,8 +426,7 @@ Two practical limits worth knowing:
 
 - **The list is capped at the 200 most recent matching entries**, newest first, as the line under
   the title says. Narrow the filters rather than scrolling.
-- **The actor filter matches loosely; the entity filter must be exact.** Typing part of a name
-  works; misspelling the entity returns nothing.
+- **The actor filter matches loosely.** Typing part of a name works.
 
 Nothing here can be edited or removed. That is the point of it.
 

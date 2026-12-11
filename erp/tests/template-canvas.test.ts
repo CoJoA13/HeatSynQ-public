@@ -207,9 +207,9 @@ describe("the canvas rules: placement", () => {
       .toThrow('The Part lines table names the column "line_qty" twice.');
   });
   it("refuses no barcode, two barcodes, no steps table, and a table, the logo or the barcode placed twice", () => {
-    expect(check(less("barcode"))).toThrow("The canvas has no barcode; every traveler prints one (spec §8).");
+    expect(check(less("barcode"))).toThrow("The canvas has no barcode; every traveler prints one.");
     expect(check(plus(barcode({ id: "barcode-2" }))))
-      .toThrow("The canvas has more than one barcode; a traveler prints exactly one (spec §8).");
+      .toThrow("The canvas has more than one barcode; a traveler prints exactly one.");
     expect(check(less("table-steps"))).toThrow("The canvas has no Process steps table");
     expect(check(plus(table("lines", { id: "lines-2" })))).toThrow("The Part lines table is placed twice");
     expect(check(plus(logo({ id: "logo-2" })))).toThrow("The Logo (logo logo-2) is placed twice");
@@ -233,7 +233,7 @@ describe("the canvas rules: placement", () => {
     expect(check(changed("field-results", { repeat: true })))
       .toThrow("The Results box field repeats on every page but is anchored below the Process steps table");
     expect(check(changed("field-order_number", { repeat: true, box: { x: 120, y: 130, w: 130, h: 12 } })))
-      .toThrow("The Order number field repeats on every page but ends at 142 pt, less than one grid step (4.5 pt) above the first table's top at 140; a repeated item sits above the tables (design §4.5).");
+      .toThrow("The Order number field repeats on every page but ends at 142 pt, less than one grid step (4.5 pt) above the first table's top at 140; a repeated item sits above the tables.");
     expect(check(changed("table-steps", { repeat: true })))
       .toThrow("The Process steps table is set to repeat on every page; a table prints once, where it is drawn.");
     // The clause takes the repeated item's bottom plus one grid step: one ending one grid step above
@@ -251,7 +251,7 @@ describe("the canvas rules: placement", () => {
     expect(topMargin(repeated(124))).toBe(140.5);
     expect(check(repeated(124))).toThrow(
       "The Order number field repeats on every page but ends at 136 pt, less than one grid step (4.5 pt) above the " +
-      "first table's top at 140; a repeated item sits above the tables (design §4.5).");
+      "first table's top at 140; a repeated item sits above the tables.");
     expect(topMargin(repeated(123.5))).toBe(140);
     expect(check(repeated(123.5))).not.toThrow();
     // The refused band is accepted again with every table moved down by 0.5 (the first to 140.5).
@@ -357,7 +357,7 @@ describe("the canvas rules: tables, covering, regions, the barcode, widths", () 
     try { validateCanvasLayout(twoBarcodes, invoiceTraveler); } catch (e) { error = e; }
     expect(error).toBeInstanceOf(TemplateConfigError);
     expect((error as TemplateConfigError).message)
-      .toBe("The canvas has more than one barcode; an invoice prints exactly one (spec §8).");
+      .toBe("The canvas has more than one barcode; an invoice prints exactly one.");
     expect((error as TemplateConfigError).itemIds).toEqual(["barcode", "barcode-2"]);
     // Every profile that places no barcode, called on the leaf directly (the registry answers a
     // paper whose canvas does not print yet in the later-release sentence first), held to the
@@ -559,7 +559,7 @@ describe("the canvas rules: tables, covering, regions, the barcode, widths", () 
   it("refuses a table hiding any locked column with that column's own lock sentence, and keeps a removable one free", () => {
     const fields = TRAVELER_CONTRACT.sections.flatMap((section) => section.fields);
     const lockOf = (key: string) => fields.find((f) => f.key === key)!.lockReason!;
-    expect(lockOf("step_code")).toContain("Spec §15 Step-fields ruling");
+    expect(lockOf("step_code")).toContain("Typed step fields print in a fixed place");
     for (const [key, name] of [["step_position", "Step position"], ["step_code", "Step code"], ["step_instruction", "Step instruction"]]) {
       const columns = columnsOf("table-steps").map((c) => (c.key === key ? { ...c, visible: false } : c));
       expect(check(changed("table-steps", { columns }))).toThrow(`The Process steps table hides its ${name} column. ${lockOf(key)}`);
@@ -2693,7 +2693,7 @@ describe("the canvas rules on an invoice (design 2026-11-10 §6)", () => {
     // The leaf names the repeated item and the first table (plan open question 5's "none" is not what it throws).
     expect(refusal(at(partiesTop - 3))).toEqual({
       sentence: `The ${name("invoice_no")} field repeats on every page but ends at ${partiesTop - 3} pt, less than one grid ` +
-        `step (${CANVAS_GRID} pt) above the first table's top at ${partiesTop}; a repeated item sits above the tables (design §4.5).`,
+        `step (${CANVAS_GRID} pt) above the first table's top at ${partiesTop}; a repeated item sits above the tables.`,
       ids: ["field-invoice_no", "table-parties"],
     });
   });
@@ -3212,7 +3212,7 @@ describe("the canvas rules on a statement (design 2026-11-11 §6)", () => {
     passes(at(billTop - CANVAS_GRID));
     expect(refusal(at(billTop - 3))).toEqual({
       sentence: `The ${name("customer")} field repeats on every page but ends at ${billTop - 3} pt, less than one grid ` +
-        `step (${CANVAS_GRID} pt) above the first table's top at ${billTop}; a repeated item sits above the tables (design §4.5).`,
+        `step (${CANVAS_GRID} pt) above the first table's top at ${billTop}; a repeated item sits above the tables.`,
       ids: ["field-customer", "table-bill_to"],
     });
   });
@@ -3628,7 +3628,7 @@ describe("the canvas rules on a quote (design 2026-11-12 §6)", () => {
     passes(at(partiesTop - CANVAS_GRID));
     expect(refusal(at(partiesTop - 3))).toEqual({
       sentence: `The ${name("quote_number")} field repeats on every page but ends at ${partiesTop - 3} pt, less than one grid ` +
-        `step (${CANVAS_GRID} pt) above the first table's top at ${partiesTop}; a repeated item sits above the tables (design §4.5).`,
+        `step (${CANVAS_GRID} pt) above the first table's top at ${partiesTop}; a repeated item sits above the tables.`,
       ids: ["field-quote_number", "table-parties"],
     });
   });

@@ -27,7 +27,7 @@ async function persistedPreviewBoundary() {
 
 const inputFor = (customerId: string, partId: string) => ({
   customerId,
-  lines: [{ partId, qty: 30, weight: 3810 }],
+  lines: [{ partId, qty: 30, weight: 3360 }],
 });
 
 const asSystem = <T>(fn: () => Promise<T>) =>
@@ -83,14 +83,14 @@ describe("previewOrderEntry", () => {
 
     const preview = await previewOrderEntry({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 30, weight: 3810 }],
+      lines: [{ partId: lead.id, qty: 30, weight: 3360 }],
     });
 
     expect(preview.loads).toEqual([
-      { loadNumber: 1, qty: 15, weight: 1905 },
-      { loadNumber: 2, qty: 15, weight: 1905 },
+      { loadNumber: 1, qty: 15, weight: 1680 },
+      { loadNumber: 2, qty: 15, weight: 1680 },
     ]);
-    expect(preview.totalWeightCents).toBe("381000");
+    expect(preview.totalWeightCents).toBe("336000");
     expect(await prisma.order.count()).toBe(beforeCount);
     expect(await persistedPreviewBoundary()).toEqual(before);
     expect(await prisma.partProcessRevision.findFirstOrThrow({ where: { partId: lead.id } }))
@@ -103,54 +103,54 @@ describe("previewOrderEntry", () => {
     const preview = await previewOrderEntry({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 30, weight: "3810.00" },
-        { partId: rider.id, qty: 1, weight: "127.00" },
+        { partId: lead.id, qty: 30, weight: "3360.00" },
+        { partId: rider.id, qty: 1, weight: "112.00" },
       ],
     });
 
     expect(preview.totalQty).toBe(31);
-    expect(preview.totalWeightCents).toBe("393700");
+    expect(preview.totalWeightCents).toBe("347200");
     expect(preview.loads).toEqual([
-      { loadNumber: 1, qty: 15, weight: 1905 },
-      { loadNumber: 2, qty: 15, weight: 1905 },
-      { loadNumber: 3, qty: 1, weight: 127 },
+      { loadNumber: 1, qty: 15, weight: 1680 },
+      { loadNumber: 2, qty: 15, weight: 1680 },
+      { loadNumber: 3, qty: 1, weight: 112 },
     ]);
   });
 
   it("uses explicit weight-only, both-cap and uncapped order adjustments", async () => {
     const { customer, lead, rider } = await entryFixture();
     const lines = [
-      { partId: lead.id, qty: 30, weight: 3810 },
-      { partId: rider.id, qty: 1, weight: 127 },
+      { partId: lead.id, qty: 30, weight: 3360 },
+      { partId: rider.id, qty: 1, weight: 112 },
     ];
 
     const weightOnly = await previewOrderEntry({
       customerId: customer.id,
       lines,
-      loadAdjustment: { source: "order", loadQty: null, loadWeight: 2000 },
+      loadAdjustment: { source: "order", loadQty: null, loadWeight: 1700 },
     });
     expect(weightOnly).toMatchObject({
       source: "order",
       defaults: { loadQty: 15, loadWeight: null },
-      effective: { loadQty: null, loadWeight: 2000 },
+      effective: { loadQty: null, loadWeight: 1700 },
       loads: [
-        { loadNumber: 1, qty: 15, weight: 1905 },
-        { loadNumber: 2, qty: 15, weight: 1905 },
-        { loadNumber: 3, qty: 1, weight: 127 },
+        { loadNumber: 1, qty: 15, weight: 1680 },
+        { loadNumber: 2, qty: 15, weight: 1680 },
+        { loadNumber: 3, qty: 1, weight: 112 },
       ],
     });
 
     const both = await previewOrderEntry({
       customerId: customer.id,
       lines,
-      loadAdjustment: { source: "order", loadQty: 20, loadWeight: "1270.00" },
+      loadAdjustment: { source: "order", loadQty: 20, loadWeight: "1120.00" },
     });
-    expect(both.effective).toEqual({ loadQty: 20, loadWeight: 1270 });
+    expect(both.effective).toEqual({ loadQty: 20, loadWeight: 1120 });
     expect(both.loads).toEqual([
-      { loadNumber: 1, qty: 10, weight: 1270 },
-      { loadNumber: 2, qty: 10, weight: 1270 },
-      { loadNumber: 3, qty: 10, weight: 1270 },
-      { loadNumber: 4, qty: 1, weight: 127 },
+      { loadNumber: 1, qty: 10, weight: 1120 },
+      { loadNumber: 2, qty: 10, weight: 1120 },
+      { loadNumber: 3, qty: 10, weight: 1120 },
+      { loadNumber: 4, qty: 1, weight: 112 },
     ]);
 
     const uncapped = await previewOrderEntry({
@@ -159,7 +159,7 @@ describe("previewOrderEntry", () => {
       loadAdjustment: { source: "order", loadQty: null, loadWeight: null },
     });
     expect(uncapped.effective).toEqual({ loadQty: null, loadWeight: null });
-    expect(uncapped.loads).toEqual([{ loadNumber: 1, qty: 31, weight: 3937 }]);
+    expect(uncapped.loads).toEqual([{ loadNumber: 1, qty: 31, weight: 3472 }]);
   });
 
   it.each(invalidInputs)("rejects %s through the shared input bounds", async (_label, build) => {
@@ -236,24 +236,24 @@ describe("previewOrderEntry", () => {
     const first = await previewOrderEntry({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 10, weight: 1270 },
-        { partId: rider.id, qty: 20, weight: 2540 },
+        { partId: lead.id, qty: 10, weight: 1120 },
+        { partId: rider.id, qty: 20, weight: 2240 },
       ],
       loadAdjustment: adjustment,
     });
     const normalized = await previewOrderEntry({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 10, weight: "1270.00" },
-        { partId: rider.id, qty: 20, weight: "2540" },
+        { partId: lead.id, qty: 10, weight: "1120.00" },
+        { partId: rider.id, qty: 20, weight: "2240" },
       ],
       loadAdjustment: adjustment,
     });
     const redistributed = await previewOrderEntry({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 20, weight: 2540 },
-        { partId: rider.id, qty: 10, weight: 1270 },
+        { partId: lead.id, qty: 20, weight: 2240 },
+        { partId: rider.id, qty: 10, weight: 1120 },
       ],
       loadAdjustment: adjustment,
     });
@@ -266,8 +266,8 @@ describe("previewOrderEntry", () => {
     const changedDefault = await previewOrderEntry({
       customerId: customer.id,
       lines: [
-        { partId: lead.id, qty: 10, weight: 1270 },
-        { partId: rider.id, qty: 20, weight: 2540 },
+        { partId: lead.id, qty: 10, weight: 1120 },
+        { partId: rider.id, qty: 20, weight: 2240 },
       ],
       loadAdjustment: adjustment,
     });
@@ -448,7 +448,7 @@ describe("previewOrderEntry", () => {
 
     await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 30, weight: "3810.00" }],
+      lines: [{ partId: lead.id, qty: 30, weight: "3360.00" }],
     }));
 
     const captured = await prisma.partProcessRevision.findFirstOrThrow({ where: { partId: lead.id } });
@@ -482,7 +482,7 @@ describe("previewOrderEntry", () => {
 
     await asSystem(() => createOrder({
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 30, weight: "3810.00" }],
+      lines: [{ partId: lead.id, qty: 30, weight: "3360.00" }],
       expectedPreviewFingerprint: before.fingerprint,
     }));
 

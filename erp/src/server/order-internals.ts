@@ -100,7 +100,8 @@ export type OrderDetail = {
 /** What `GET /api/orders/[id]` answers: the detail, and the id of the order's finalized invoice or
  *  null (#472, owner ruling R-Q5 of 2026-10-08). `getOrder` (order-edit.ts) adds the field. It is
  *  NOT part of `OrderDetail` and `readDetail` does not read it, so no mutation response carries it. */
-export type OrderRead = OrderDetail & { finalizedInvoiceId: string | null };
+/** `settleable`: whether the hub offers Mark settled (#1180), a display fact like `finalizedInvoiceId`. */
+export type OrderRead = OrderDetail & { finalizedInvoiceId: string | null; settleable: boolean };
 
 // Kept in sync with prisma/schema.prisma's @db.Decimal declarations on the order tables.
 //

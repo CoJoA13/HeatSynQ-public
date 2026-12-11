@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  priceOrder, selectBreak, roundCents, surchargeOnLines, surchargeLine,
+  priceOrder, selectBreak, roundCents, surchargeOnLines, surchargeLine, minimumOnLines, minimumPlacement,
   type PricingInput, type PriceRowInput, type OrderLineInput, type SurchargeInput, type SurchargeRule,
 } from "@/server/pricing";
 import type { InvoiceLineKindValue } from "@/lib/invoice-constants";
@@ -21,8 +21,11 @@ function row(over: Partial<PriceRowInput> = {}): PriceRowInput {
   };
 }
 
+// PER_LINE by default: these cases pin Ruling 13's per-line floor, which a quote keeps (#1111 ruling
+// 4). The invoice's ONCE_PER_STEP rule has its own describe below.
 function input(over: Partial<PricingInput> = {}): PricingInput {
   return {
+    minimums: "PER_LINE",
     lines: [{
       orderLineId: "ol1", position: 1,
       partNumber: "DEMO-9001-000", partName: "CROSS ARM-FR ASSY", partDescription: "",
@@ -665,11 +668,210 @@ describe("pricing — what each line snapshots", () => {
   });
 });
 
+// #1111 (owner rulings 2026-12-03): an invoice charges a step code's minimum once per order. Each part's
+// operation line bills its extended price and setup; one minimum line carries the shortfall.
+describe("pricing — the minimum once per step code (ONCE_PER_STEP)", () => {
+  const LB = (over: Partial<PriceRowInput> = {}) =>
+    row({ pricePer: "LB", unitPrice: 0.25, minimumCharge: 175, ...over });
+  function invoice(over: Partial<PricingInput> = {}): PricingInput {
+    return input({
+      minimums: "ONCE_PER_STEP",
+      lines: [
+        line({ orderLineId: "ol1", partNumber: "P1", shippedWeight: 10, prices: [LB()] }),
+        line({ orderLineId: "ol2", partNumber: "P2", shippedWeight: 12, prices: [LB()] }),
+        line({ orderLineId: "ol3", partNumber: "P3", shippedWeight: 8, prices: [LB()] }),
+      ],
+      ...over,
+    });
+  }
+  const ops = (r: ReturnType<typeof priceOrder>) => r.lines.filter((l) => l.kind === "OPERATION");
+
+  it("bills three parts on one step one minimum, not three (the #1111 order)", () => {
+    const r = priceOrder(invoice({ surcharges: [sur({ rate: 0.04 })] }));
+    const lines = ops(r);
+    expect(lines.map((l) => l.amount)).toEqual([2.5, 3, 2, 167.5]);
+    expect(lines.slice(0, 3).every((l) => !l.minimumApplied)).toBe(true);
+    expect(r.subtotal).toBe(175);
+    // The surcharge counts the minimum as work: 4% of 175.
+    expect(r.lines.find((l) => l.kind === "SURCHARGE")!.amount).toBe(7);
+  });
+
+  it("writes the minimum line as an operation of the step, under the last part on it and no order line", () => {
+    const r = priceOrder(invoice({ surcharges: [sur({})] }));
+    const minimum = ops(r).at(-1)!;
+    const lastPart = r.lines.filter((l) => l.kind === "PART").at(-1)!;
+    expect(minimum).toMatchObject({
+      kind: "OPERATION", parentKey: lastPart.key, orderLineId: null, processStepCodeId: "sc1",
+      description: "Minimum charge, Austemper", minimumCharge: 175, minimumApplied: true,
+      glAccountId: "gl1", glAccountName: "4010", pricePer: null, unitPrice: null, needsPrice: false,
+      priceSource: "PART_PRICE", partNumber: "",
+    });
+    // #1133 (owner ruling B2(i), 2026-12-06): right after that part's operation on the step, and so
+    // above the surcharges here, where the last part's only operation ends the part lines.
+    expect(r.lines.map((l) => l.kind)).toEqual(["PART", "OPERATION", "PART", "OPERATION", "PART", "OPERATION", "OPERATION", "SURCHARGE"]);
+    expect(r.lines.indexOf(minimum)).toBe(r.lines.indexOf(lastPart) + 2);
+  });
+
+  // #1133 (owner rulings 2026-12-06, B2(i)): each minimum line goes right after its step's operation
+  // line in the LAST part that carries that step, tied to that part, so a step on the first and last
+  // parts puts its minimum in the last, and a step on the middle part alone puts its own there.
+  it("places a minimum line by the last operation of its step that is tied to a part of the set (#1133)", () => {
+    const op = (key: string, step: string | null, parentKey: string | null, over: object = {}) => ({
+      key, kind: "OPERATION", orderLineId: "ol", processStepCodeId: step, pricePer: "LB" as const,
+      minimumApplied: false, parentKey, ...over,
+    });
+    const part = (key: string) => ({ ...op(key, null, null), kind: "PART" });
+    const lines = [
+      part("p1"), op("a", "sc1", "p1"), op("b", "sc2", "p1"),
+      part("p2"), op("c", "sc1", "p2"),
+      op("d", "sc1", "gone"), // its part line removed: tied to no part of the set
+      op("e", "sc1", null), // untied
+      op("m", "sc1", "p2", { orderLineId: null, pricePer: null, minimumApplied: true }), // a minimum line
+    ];
+    const parts = ["p1", "p2"];
+    expect(minimumPlacement(lines, parts, "sc1")).toEqual({ at: 5, parentKey: "p2" });
+    expect(minimumPlacement(lines, parts, "sc2")).toEqual({ at: 3, parentKey: "p1" });
+    expect(minimumPlacement(lines, parts, "sc3")).toBeNull();
+    expect(minimumPlacement(lines, [], "sc1")).toBeNull();
+    // The last PART, not the last line: a line of an earlier part riding at the end does not move it,
+    // and the last line of the last part wins.
+    const trailing = [...lines, op("f", "sc1", "p1"), op("g", "sc2", "p1")];
+    expect(minimumPlacement(trailing, parts, "sc1")).toEqual({ at: 5, parentKey: "p2" });
+    expect(minimumPlacement(trailing, parts, "sc2")).toEqual({ at: 10, parentKey: "p1" });
+    expect(minimumPlacement(trailing, ["p2", "p1"], "sc1")).toEqual({ at: 9, parentKey: "p1" });
+  });
+
+  it("puts each minimum line after its step's operation in the last part carrying the step (#1133)", () => {
+    const quench = (over: Partial<PriceRowInput> = {}) =>
+      LB({ processStepCodeId: "sc7", stepName: "Quench", unitPrice: 0.4, minimumCharge: 60, ...over });
+    const draw = LB({ processStepCodeId: "sc8", stepName: "Draw", unitPrice: 0.3, minimumCharge: 45 });
+    const r = priceOrder(invoice({
+      lines: [
+        line({ orderLineId: "ol1", partNumber: "Q1", shippedWeight: 20, prices: [quench()] }),
+        line({ orderLineId: "ol2", partNumber: "Q2", shippedWeight: 20, prices: [draw, quench({ minimumCharge: 0 })] }),
+        line({ orderLineId: "ol3", partNumber: "Q3", shippedWeight: 20, prices: [quench(), draw] }),
+      ],
+      surcharges: [sur({})],
+    }));
+    const part = (n: string) => r.lines.find((l) => l.kind === "PART" && l.partNumber === n)!.key;
+    expect(r.lines.map((l) => [l.kind, l.description, l.parentKey])).toEqual([
+      ["PART", "", null],
+      ["OPERATION", "Quench", part("Q1")],
+      ["PART", "", null],
+      ["OPERATION", "Draw", part("Q2")],
+      ["OPERATION", "Quench", part("Q2")],
+      ["PART", "", null],
+      ["OPERATION", "Quench", part("Q3")],
+      ["OPERATION", "Minimum charge, Quench", part("Q3")],
+      ["OPERATION", "Draw", part("Q3")],
+      ["OPERATION", "Minimum charge, Draw", part("Q3")],
+      ["SURCHARGE", "EnergyFee", null],
+    ]);
+    // The money is the rule's, wherever the line sits: Quench's work 3 × 8.00 under 60, Draw's 2 × 6.00 under 45.
+    expect(ops(r).filter((l) => l.orderLineId === null).map((l) => l.amount)).toEqual([36, 33]);
+  });
+
+  it("takes the highest minimum among the step's lines, and that row's source", () => {
+    const r = priceOrder(invoice({
+      lines: [
+        line({ orderLineId: "ol1", shippedWeight: 10, prices: [LB({ minimumCharge: 175 })] }),
+        line({ orderLineId: "ol2", shippedWeight: 10,
+               prices: [LB({ minimumCharge: 275, priceSource: "QUOTE", sourceQuoteNumber: 42, glAccountId: "gl9" })] }),
+      ],
+    }));
+    expect(ops(r).at(-1)).toMatchObject({ amount: 270, minimumCharge: 275, priceSource: "QUOTE", sourceQuoteNumber: 42, glAccountId: "gl9" });
+  });
+
+  it("keeps each step code's minimum apart", () => {
+    const r = priceOrder(invoice({
+      lines: [
+        line({ orderLineId: "ol1", shippedWeight: 10, prices: [LB(), LB({ processStepCodeId: "sc2", stepName: "Temper", minimumCharge: 100 })] }),
+        line({ orderLineId: "ol2", shippedWeight: 10, prices: [LB()] }),
+      ],
+    }));
+    const minimums = ops(r).filter((l) => l.orderLineId === null);
+    // Each in its own place (#1133): Temper's after part 1's Temper, Austemper's after part 2's.
+    expect(minimums.map((l) => [l.processStepCodeId, l.amount])).toEqual([["sc2", 97.5], ["sc1", 170]]);
+  });
+
+  it("writes no minimum line where the step's work reaches its minimum", () => {
+    const r = priceOrder(invoice({
+      lines: [line({ orderLineId: "ol1", shippedWeight: 400, prices: [LB()] }),
+              line({ orderLineId: "ol2", shippedWeight: 300, prices: [LB()] })],
+    }));
+    expect(ops(r).map((l) => l.amount)).toEqual([100, 75]);
+  });
+
+  it("bills setup on top: setup does not count toward the minimum", () => {
+    const r = priceOrder(invoice({
+      lines: [line({ orderLineId: "ol1", shippedWeight: 10, prices: [LB({ setupCharge: 50 })] })],
+    }));
+    // 2.50 of work and 50 of setup on the part line; the minimum line tops the work up to 175.
+    expect(ops(r).map((l) => l.amount)).toEqual([52.5, 172.5]);
+    expect(r.subtotal).toBe(225);
+  });
+
+  it("bills a flat fee entered as $0/lb with the fee as its minimum once per order (ruling 7)", () => {
+    const flat = (over: Partial<PriceRowInput> = {}) => LB({ unitPrice: 0, minimumCharge: 275, ...over });
+    const r = priceOrder(invoice({
+      lines: [line({ orderLineId: "ol1", prices: [flat()] }), line({ orderLineId: "ol2", prices: [flat()] }),
+              line({ orderLineId: "ol3", prices: [flat()] })],
+    }));
+    expect(r.subtotal).toBe(275);
+  });
+
+  it("leaves a quote's per-line floor alone (PER_LINE)", () => {
+    const r = priceOrder(invoice({ minimums: "PER_LINE" }));
+    expect(ops(r).map((l) => l.amount)).toEqual([175, 175, 175]);
+    expect(ops(r).every((l) => l.orderLineId !== null)).toBe(true);
+  });
+});
+
+describe("pricing — minimumOnLines over a final line set", () => {
+  const op = (over: Partial<Parameters<typeof minimumOnLines>[0][number]> = {}) => ({
+    kind: "OPERATION" as InvoiceLineKindValue, orderLineId: "ol1" as string | null, processStepCodeId: "sc1" as string | null,
+    pricePer: "LB" as PriceRowInput["pricePer"] | null,
+    minimumApplied: false, amount: 10, setupCharge: null as number | null, minimumCharge: 175 as number | null, ...over,
+  });
+
+  it("counts a typed amount less its setup as work (the owner's answer of 2026-12-03)", () => {
+    expect(minimumOnLines([op({ amount: 60, setupCharge: 50 }), op({ orderLineId: "ol2", amount: 100 })]))
+      .toEqual([{ processStepCodeId: "sc1", minimum: 175, shortfall: 65 }]);
+  });
+
+  it("never counts a minimum line, a line with no step code, or another kind", () => {
+    expect(minimumOnLines([
+      op(),
+      op({ orderLineId: null, pricePer: null, minimumApplied: true, amount: 165 }),
+      op({ orderLineId: "ol2", processStepCodeId: null, amount: 500 }),
+      op({ kind: "SURCHARGE", orderLineId: null, amount: 500 }),
+    ])).toEqual([{ processStepCodeId: "sc1", minimum: 175, shortfall: 165 }]);
+  });
+
+  it("counts a price typed under its setup as no work, never negative work", () => {
+    expect(minimumOnLines([op({ amount: 0, setupCharge: 50 }), op({ orderLineId: "ol2", amount: 100 })]))
+      .toEqual([{ processStepCodeId: "sc1", minimum: 175, shortfall: 75 }]);
+  });
+
+  it("counts a part line floored under the old rule whose order line is gone as work, not as a minimum line", () => {
+    // Its order line deleted under a draft (`onDelete: SetNull`): it keeps its basis, so it is no
+    // minimum line, and its 175 meets the minimum.
+    expect(minimumOnLines([op({ orderLineId: null, minimumApplied: true, amount: 175 })]))
+      .toEqual([{ processStepCodeId: "sc1", minimum: 175, shortfall: 0 }]);
+  });
+
+  it("answers a step with work past its minimum at zero, and leaves out one with no minimum", () => {
+    expect(minimumOnLines([op({ amount: 200 }), op({ processStepCodeId: "sc2", minimumCharge: null })]))
+      .toEqual([{ processStepCodeId: "sc1", minimum: 175, shortfall: 0 }]);
+  });
+});
+
 describe("pricing — the caller's order is the paper order", () => {
   it("consumes each array as given and re-sorts nothing", () => {
     // `listPartPrices` / `listSurcharges` already order by `position asc, id asc`; re-deriving an
     // order here would be a second, competing rule (Task 4 review carry-in 1).
     const r = priceOrder({
+      minimums: "PER_LINE",
       lines: [
         line({ orderLineId: "ol2", position: 9, partNumber: "P2" }),
         line({ orderLineId: "ol1", position: 1, partNumber: "P1",
@@ -692,7 +894,9 @@ describe("pricing — the caller's order is the paper order", () => {
 
 describe("pricing — nothing to price", () => {
   it("returns no lines and zero totals", () => {
-    const r = priceOrder({ lines: [], surcharges: [], charges: [], freight: null, cert: null, tax: null });
+    const r = priceOrder({
+      minimums: "ONCE_PER_STEP", lines: [], surcharges: [], charges: [], freight: null, cert: null, tax: null,
+    });
     expect(r.lines).toEqual([]);
     expect(r).toMatchObject({
       subtotal: 0, surchargeTotal: 0, chargeTotal: 0, certTotal: 0, freightTotal: 0, taxTotal: 0, total: 0,

@@ -1,5 +1,6 @@
 "use client";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
+import { isMinimumLine, minimumAddedNote } from "@/lib/invoice-minimum-line";
 // The invoice page's body (design spec §11 "/invoicing/[id]"). Remounted per id by page.tsx's
 // `key={id}` (HANDOFF §5.12 — a Critical in Phase 2B): every field bound straight to `invoice`
 // below and every bulk-grid overlay is therefore guaranteed fresh per invoice id, never carrying
@@ -80,6 +81,7 @@ import { HeldLine } from "@/components/HeldMark";
 import { useSavedMarks } from "@/lib/use-saved-marks";
 import { BADGE_WARNING, BUTTON_NEUTRAL, BUTTON_PRIMARY, CARD, INPUT_COMPACT, LINK, NOTICE } from "@/lib/ui-classes";
 import { focusAddedRow } from "@/lib/focus-new-row";
+import { partLabel } from "@/lib/part-label";
 
 // ---------------------------------------------------------------------------------------------
 // Types. Local mirrors of src/server/invoices.ts's InvoiceDetail/InvoiceLineDetail — not imported
@@ -134,6 +136,8 @@ export type InvoiceDetailData = {
  *  shape. `.../credit` answers with the same shape but describing a DIFFERENT document — see the
  *  top comment on why that one is never routed through `applyMutation`. */
 export type InvoiceMutationResult = { invoice: InvoiceDetailData; warnings: string[] };
+/** Save lines' answer (#1134): the step of each minimum line the save added (`saveInvoiceLines`). */
+export type InvoiceLinesSaveResult = InvoiceMutationResult & { addedMinimums: string[] };
 /** Which one-shot write holds the page busy (#651): none, Create credit, Finalize or Recalculate. */
 type InvoiceBusy = null | "credit" | "finalize" | "recalc";
 
@@ -240,6 +244,17 @@ function sourceLabel(row: { priceSource: string; sourceQuoteNumber: string }): s
   return label;
 }
 
+/** #1111: a minimum line's grid row. It names its step code and no order line, so it offers no step
+ *  pick: a picked step would change the line's identity, which Recalculate keys it by. */
+function minimumRow(row: LineFields): boolean {
+  return isMinimumLine({
+    kind: row.kind, orderLineId: row.orderLineId === "" ? null : row.orderLineId,
+    processStepCodeId: row.processStepCodeId === "" ? null : row.processStepCodeId,
+    pricePer: row.pricePer === "" ? null : row.pricePer,
+    minimumApplied: row.minimumApplied === "true",
+  });
+}
+
 /** A manually-added line — always kind CHARGE (the one ad-hoc addition that needs no order-side
  *  or surcharge-side link) and pre-stamped MANUAL/needsPrice=false, the same reasoning as the
  *  amount-edit stamp above: a line the operator typed in themselves is never "needs price". */
@@ -285,6 +300,10 @@ export function InvoiceLinesGrid({
   // The message goes when this grid comes to rest (src/lib/grid-message.ts).
   const [saveMessage, onError] = useState<string | null>(null);
   useMessageClearedAtRest(gridAtRest(grid.dirty, grid.canEdit), onError);
+  // #1134 (owner rulings 2026-12-08): one note per minimum line a Save lines ADDED, under Save
+  // lines, in a slot of its own that stays until the next Save lines (never cleared at rest, which a
+  // landed save is). A line re-figured, kept or dropped says nothing.
+  const [addedNotes, setAddedNotes] = useState<string[]>([]);
   const rows = grid.rows;
   const partOpRows = rows.filter((r) => r.kind === "PART" || r.kind === "OPERATION");
   const otherRows = rows.filter((r) => r.kind !== "PART" && r.kind !== "OPERATION");
@@ -305,6 +324,7 @@ export function InvoiceLinesGrid({
   }
 
   async function save() {
+    setAddedNotes([]);
     // One pass over every box through the one rule, before anything is built or sent: the draft
     // stays as typed, and the message lists every refusal, one per line (#517).
     const refusals = invoiceLineRefusals(rows);
@@ -351,9 +371,9 @@ export function InvoiceLinesGrid({
     try {
       await applyMutation(async () => {
         if (!binding.dispatched(submission)) throw new Error("This draft is no longer available to save.");
-        let response: InvoiceMutationResult;
+        let response: InvoiceLinesSaveResult;
         try {
-          response = await api<InvoiceMutationResult>(`/api/invoices/${invoiceId}/lines`, {
+          response = await api<InvoiceLinesSaveResult>(`/api/invoices/${invoiceId}/lines`, {
             method: "PUT", body: JSON.stringify(submission.payload),
           });
         } catch (error) {
@@ -363,6 +383,8 @@ export function InvoiceLinesGrid({
         binding.settle(submission, { kind: "persisted", response: { ...submission.submitted.baseline,
           rows: response.invoice.lines.map(row => ({ id: row.id, fields: toLineFields(row) })),
         } });
+        // The lines are written whatever the page does with this answer next, so their note is too.
+        setAddedNotes(response.addedMinimums.map(minimumAddedNote));
         return response;
       });
       onError(null);
@@ -380,7 +402,7 @@ export function InvoiceLinesGrid({
           {INVOICE_LINE_KIND_LABELS[row.kind as InvoiceLineKindValue] ?? row.kind}
         </td>
         <td className="pr-2">
-          {kind === "INVOICE" && row.kind === "OPERATION" ? (
+          {kind === "INVOICE" && row.kind === "OPERATION" && !minimumRow(row) ? (
             <StepWordsBox value={row.description} suggestions={suggestionsFor(row.orderLineId, stepSuggestions)}
                           disabled={!linesGate.allowed} title={linesGate.title} ariaLabel={`Line ${i + 1} description`}
                           onType={(value) => patchFields(row, typedPatch(value, lines.find((l) => l.id === row.key)))}
@@ -391,7 +413,7 @@ export function InvoiceLinesGrid({
                    aria-label={`Line ${i + 1} description`}
                    className={`${INPUT_COMPACT} w-full disabled:bg-surface-50`} />
           )}
-          {row.partNumber && <div className="text-xs text-ink-500">{row.partNumber} · {row.partName}</div>}
+          {row.partNumber && <div className="text-xs text-ink-500">{partLabel(row.partNumber, row.partName)}</div>}
           {row.kind === "OPERATION" && sourceLabel(row) && (
             // §7.5: every line names its source — "Quote #2418" reads the FROZEN sourceQuoteNumber.
             <div className="text-xs text-ink-500">{sourceLabel(row)}</div>
@@ -464,7 +486,7 @@ export function InvoiceLinesGrid({
         </td>
         <td className="pr-2">
           <div>{row.description}</div>
-          {row.partNumber && <div className="text-xs text-ink-500">{row.partNumber} · {row.partName}</div>}
+          {row.partNumber && <div className="text-xs text-ink-500">{partLabel(row.partNumber, row.partName)}</div>}
           {row.kind === "OPERATION" && readOnlyText(row) && (
             <div className="text-xs text-ink-500">{readOnlyText(row)}</div>
           )}
@@ -605,6 +627,9 @@ export function InvoiceLinesGrid({
           <SaveButton label="Save lines" section="Invoice lines" gate={recoveryGate}
                       dirty={grid.dirty} onSave={save} onDiscard={() => { grid.discard(); onError(null); }} />
         </div>
+      )}
+      {!readOnly && addedNotes.length > 0 && (
+        <p role="status" className={`${NOTICE.info} mt-2 whitespace-pre-line`}>{addedNotes.join("\n")}</p>
       )}
       <PanelMessage message={saveMessage} />
     </section>

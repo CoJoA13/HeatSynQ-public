@@ -160,6 +160,9 @@ describe("report display formatting", () => {
     expect(tableRows(html, "tbody")[0]).toEqual(["CHK-1234", "09/11/2026", "C · Customer", "Check", "1,234.50"]);
     expect(tableRows(html, "tfoot")[0]).toEqual(["Total", "1,234.50"]);
     expect(html).toContain("$1,234.50");
+    // #1147 item 4: "Basis:" once, before the date basis; the chip reads its population alone.
+    expect(html.match(/Basis:/g)).toEqual(["Basis:"]);
+    expect(html).toMatch(/Basis: Received date <span[^>]*>Posted payments only<\/span>/);
   });
 
   it("retains one decimal for turnaround averages and civil dates for detail", () => {
@@ -272,7 +275,7 @@ describe("audit display formatting", () => {
     const html = renderToStaticMarkup(<AuditPage />);
     const cells = tableRows(html, "tbody")[0];
     expect(cells[0]).toMatch(/^09\/11\/2026,? 0?1:04:05[ \u202f]PM$/);
-    expect(cells[2]).toBe("order abcdefgh…");
+    expect(cells[2]).toBe("Order abcdefgh…");
     expect(html).toContain('title="abcdefgh12345678"');
     expect(html).toMatch(/<span[^>]*class="[^"]*text-ink-500[^"]*"[^>]*>abcdefgh…<\/span>/);
   });
@@ -280,7 +283,7 @@ describe("audit display formatting", () => {
   it("does not append an ellipsis to an identifier that fits", () => {
     fixture.audit = [{ id: "entry", at: "2026-09-11T00:00:00Z", actorName: "Operator", entity: "order", entityId: "short-id", action: "UPDATE", reason: null }];
     const html = renderToStaticMarkup(<AuditPage />);
-    expect(tableRows(html, "tbody")[0][2]).toBe("order short-id");
+    expect(tableRows(html, "tbody")[0][2]).toBe("Order short-id");
     expect(html).toContain('title="short-id"');
   });
 });

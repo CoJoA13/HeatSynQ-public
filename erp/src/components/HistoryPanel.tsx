@@ -12,6 +12,8 @@ import { historyAccess } from "@/lib/history-access";
 // here so a foreign row is LABELLED by the same source of truth that decided to include it, and
 // the panel can never render a row it cannot name.
 import { auditChildLabel } from "@/lib/audit-children";
+// The action in words (#1172): Created, Changed, Deleted.
+import { auditActionLabel } from "@/lib/audit-words";
 import { gate, type HeldPermissions } from "@/lib/permission-ui";
 import { PermissionNotice } from "./PermissionNotice";
 
@@ -155,7 +157,7 @@ export function HistoryPanel({ entity, entityId, perms, permsError }: {
                       {section}
                     </span>
                   )}
-                  <b>{e.actorName}</b> — {e.action}{e.reason ? ` (${e.reason})` : ""}
+                  <b>{e.actorName}</b> — {auditActionLabel(e.action)}{e.reason ? ` (${e.reason})` : ""}
                 </span>
                 <span className="text-ink-500">{formatDateTime(e.at)}</span>
               </div>

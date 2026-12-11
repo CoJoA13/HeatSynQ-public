@@ -36,6 +36,10 @@ preset and keep it lit.
 The coloured dot beside the status is the **traffic light** against the request date — on
 target, close, or late. It is a metric, not a gate: nothing stops you shipping a late order.
 
+**Shipped** shows how many pieces have gone out on live shipments against how many were ordered,
+`40 of 100`. A voided or reversed shipment no longer counts. It is a record of what has shipped,
+not a gate.
+
 ### Finding work
 
 The filters across the top narrow the board by search text, status, customer and date range.
@@ -46,6 +50,10 @@ stand; change a filter or the sort and the board goes back to its 200. Export to
 writes every matching order.
 Tab to an **order number** and press **Enter** to open it. To sort, Tab to a column heading and
 press **Enter** or **Space**; activate it again to reverse the direction.
+
+An open or partially shipped order has a **Ship** button at the end of its row: it asks which of
+the customer's other orders go on the same truck, then opens a new shipment with them added.
+Nothing is saved until you press **Save shipment**.
 
 **Global search at the very top of the screen** searches orders, parts and customers together.
 Focus that box before scanning a **traveler barcode**, or type the complete order number and
@@ -137,8 +145,8 @@ the plan. Check it and click Save only again; the app does not silently save a d
 
 **Save only** saves without printing. **Save & Print** saves first, then prints the selected persisted loads as one archived PDF.
 The default is all loads; choose **Selected loads** to print a nonempty subset. A changed load
-plan resets that subset to all loads. Thirty pieces at 127 lb with a fifteen-piece cap make two
-loads of fifteen pieces and 1,905 lb each, totaling 3,810 lb. Containers do not decide the traveler
+plan resets that subset to all loads. Thirty pieces at 112 lb with a fifteen-piece cap make two
+loads of fifteen pieces and 1,680 lb each, totaling 3,360 lb. Containers do not decide the traveler
 count. Long instructions can make one traveler's sheets span several pages.
 
 A save warning must be acknowledged before printing. Reloading or returning with Back does not
@@ -203,6 +211,14 @@ Every tab stays loaded: switching tabs keeps your unsaved grid edits in place, a
 sections hold unsaved work shows an **Unsaved changes** badge. Use Left/Right Arrow or Home/End
 on the tabs to switch. The address carries the tab, so Back leaves the order and a link into a
 section opens its tab.
+
+**Ship**, in the **Shipments** section of the **Shipping & certs** tab, starts a new shipment for
+this order. If the customer has other orders with something left to ship, it first lists them under
+**Ship with this order:**; tick any going on the same truck and press **Ship**. The new shipment
+opens with the customer picked and the orders added, each with what is left to ship. Nothing is
+saved until you press **Save shipment**.
+
+![Ship's list of the customer's other orders](img/interaction-orders-ship-pick.png)
 
 The title row shows the order number, the customer, the PO and the status, with **More actions**
 (Link another order, Unlink from group) and **Void order** at the right. The **At a glance** card

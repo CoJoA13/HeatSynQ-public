@@ -13,10 +13,9 @@ Enter your username and password and press **Sign in**. There is no "remember me
 self-service password reset: if you are locked out, an administrator resets you from the Users
 page (chapter 12).
 
-> **The first account.** A brand-new installation has one administrator, `admin`, with the
-> password `admin`. Until that password is changed the app shows an amber banner on every
-> screen saying so. Change it immediately — the banner is the app telling you the shop's books
-> are currently protected by a password everyone knows.
+> **The first account.** A brand-new installation has one administrator, `admin`. Its first
+> password is generated at installation and shown once to whoever installed the app. Sign in
+> with it and change it on the Users page (chapter 12) before anyone else uses the app.
 
 ## The screen
 
@@ -124,8 +123,9 @@ A ticked box such as **Include voided** is named only while it is ticked.
 Dates on lists and reports use **MM/DD/YYYY**, such as **09/11/2026**. History and
 print timestamps use your browser's local time. Date-entry controls follow your
 browser's own date picker. A date the app fills in as today, such as a new order's
-**Received date** or a new shipment's **Ship date**, is the date in UTC, so from
-7 PM Central (6 PM in winter) it is already tomorrow's date.
+**Received date**, a new shipment's **Ship date**, a new batch's **Deposit date** or a
+payment's **Received date**, is the date in UTC, so from 7 PM Central (6 PM in winter)
+it is already tomorrow's date.
 
 Money shows a dollar sign, grouping and two decimal places: **$1,234.50** or
 **-$1,234.50** for a negative amount. Read-only unit prices keep four decimal

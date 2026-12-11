@@ -24,7 +24,7 @@ export async function entryFixture(page, ctx, partNumber, options = {}) {
   assert.equal(typeof ctx.fixtures.orderCustomerCode, "string", "Entry fixtures require the owned order customer code");
   assert.equal(typeof partNumber, "string", "Entry fixture part number must be explicit");
   const created = await mutate(page, ctx, "/api/parts", { customerId: ctx.fixtures.orderCustomerId, partNumber,
-    eachWeight: 127, loadQty: 15, ...options });
+    eachWeight: 112, loadQty: 15, ...options });
   // Part creation intentionally returns only {id}; resolve the saved picker identity
   // through its public read instead of treating the acknowledgement as a Part row.
   assert.equal(typeof created.id, "string", "Part creation must acknowledge a saved ID");
@@ -79,7 +79,7 @@ export async function keyboardFill(page, locator, value) {
   await page.keyboard.type(value);
 }
 /** The primary button's name once the plan is current (PR 2: no middot, the owner's rename). */
-export const SAVE_PRINT = count => `Save & Print ${count} travelers`;
+export const SAVE_PRINT = count => `Save & Print ${count} ${count === 1 ? "traveler" : "travelers"}`;
 /** Clicks "Save only", New order's non-printing save (PR 2's rename of "Save"). */
 export async function saveOnly(page) {
   await page.getByRole("button", { name: "Save only", exact: true }).click();

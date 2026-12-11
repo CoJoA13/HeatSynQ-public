@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ListTabs } from "@/components/ListTabs";
 import { BUTTON_PRIMARY, BUTTON_PRIMARY_COMPACT, CARD, CARD_FLUSH, INPUT_COMPACT, LINK, NOTICE, TABLE_CELL, TABLE_HEAD } from "@/lib/ui-classes";
 import { addRowEnter } from "@/lib/add-row-enter";
+import { formatDateOnly, todayDateOnly } from "@/lib/business-days";
 import { FilteredList } from "@/components/PageStatus";
 import { filteredListState } from "@/lib/list-filters";
 import { batchesEmptyWords } from "@/lib/filtered-list-words";
@@ -79,7 +80,9 @@ export function ReceivablesList() {
   // navigate straight to the new batch's own page — the `InvoiceDetail.tsx` `raiseCredit`
   // `router.push` precedent (create a resource, land on its detail rather than the list).
   // ---------------------------------------------------------------------------------------
-  const [depositDate, setDepositDate] = useState("");
+  // #1145 (owner 2026-12-05): the box starts at today's date, the app's UTC day (#526), kept from
+  // the moment the form opened (the Statements and Aging precedent), and can be changed.
+  const [depositDate, setDepositDate] = useState(() => formatDateOnly(todayDateOnly()));
   const [controlTotal, setControlTotal] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);

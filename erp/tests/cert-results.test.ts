@@ -296,7 +296,7 @@ describe("seedLineIntoLiveCerts across two live certs (#625)", () => {
     }
     // Each cert's growth is its own audited update.
     for (const cert of certs) {
-      expect((await readAudit("cert", cert.id)).filter((e) => e.reason === "Rider line added to the order (ruling 28)"))
+      expect((await readAudit("cert", cert.id)).filter((e) => e.reason === "Rider line added to the order"))
         .toHaveLength(1);
     }
   });

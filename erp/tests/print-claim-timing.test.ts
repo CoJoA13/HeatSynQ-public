@@ -71,10 +71,9 @@
  *   MEASURE_556_TICK_MS=20            lag meter interval
  *   MEASURE_556_JSON=<path>           append one JSON line per measurement with the full traces
  *
- * Full run, from erp/: first pause both runner slots with their `paused` files, so no CI job shares
- * the machine, stay on mains and set the full-clock profile the 2026-10-18 run used, Performance
- * (ops/github/runner/README.md, "A host's power profile"; on the laptop `system76-power profile
- * performance`). Record the config line, which prints both budgets, platform_profile, the governor,
+ * Full run, from erp/: first make sure nothing else heavy shares the machine, stay on mains and set
+ * the full-clock power profile the 2026-10-18 run used, Performance (for example
+ * `powerprofilesctl set performance`). Record the config line, which prints both budgets, platform_profile, the governor,
  * the AC state, the load average and the Postgres timeouts; each measured line prints its own
  * profile and load average. With NODE_OPTIONS=--expose-gc each measurement collects garbage first
  * (gc_before=yes), so a major collection of the fixture's garbage does not land inside the print.

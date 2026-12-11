@@ -176,7 +176,7 @@ Three uses — **Ship to**, **Bill to** and **Received from** — listed with **
 address that use goes to.
 
 **There is one default per use, not one per customer.** The first active address of a use becomes
-that use's default on its own; after that, **make default** moves it. The app keeps this tidy for
+that use's default on its own; after that, **Make default** moves it. The app keeps this tidy for
 you — an address that is deleted or deactivated never keeps the default, and it falls to another
 live address of that use.
 

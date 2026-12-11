@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { answerModal, askConfirm, askPassword, askReason, currentModal, makeCloseTracker, sendPassword, splitReasonText, subscribeModal, _resetModalsForTests } from "@/lib/modal";
+import { answerModal, askConfirm, askPassword, askPick, askReason, currentModal, makeCloseTracker, sendPassword, splitReasonText, subscribeModal, _resetModalsForTests } from "@/lib/modal";
 import { reasonPromptText } from "@/lib/reason-prompt";
 
 /**
@@ -19,6 +19,25 @@ describe("splitReasonText", () => {
 
 describe("the modal queue", () => {
   it("starts empty", () => { expect(currentModal()).toBeNull(); });
+
+  // #1146 (owner ruling 2026-12-08, round 2 §1a, §1e): a list of tick boxes. The answer is the
+  // ticked values in the list's own order, whatever order they were ticked in; Cancel and Escape
+  // answer null. Mutation: resolve the host's answer as given and the order case reds; drop the
+  // filter and the stray value comes through.
+  it("a pick list answers its ticked values in the list's order, and null on Cancel", async () => {
+    const options = [{ value: "c", label: "#1003" }, { value: "b", label: "#1002" }, { value: "a", label: "#1001" }];
+    const picked = askPick({ title: "Ship with this order:", options, confirm: "Ship" });
+    expect(currentModal()).toMatchObject({ kind: "pick", title: "Ship with this order:", options, confirm: "Ship" });
+    answerModal(currentModal()!.id, ["a", "stray", "c"]);
+    expect(await picked).toEqual(["c", "a"]);
+    const none = askPick({ title: "Ship with this order:", options, confirm: "Ship" });
+    answerModal(currentModal()!.id, []);
+    expect(await none).toEqual([]);
+    const cancelled = askPick({ title: "Ship with this order:", options, confirm: "Ship" });
+    answerModal(currentModal()!.id, null);
+    expect(await cancelled).toBeNull();
+    expect(currentModal()).toBeNull();
+  });
 
   it("queues: the second request opens when the first is answered", async () => {
     const a = askConfirm({ title: "A", body: "", confirm: "Yes" });

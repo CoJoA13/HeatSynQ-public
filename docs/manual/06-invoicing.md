@@ -266,6 +266,8 @@ with no step picked, unless its amount is $0.00; a credit memo is not refused.
 There is no "revert to computed" button, by design. Remove the manual row, save, and recalculate —
 the computed line comes back.
 
+**A step's minimum is charged once per order.** When the work on all the lines of one step comes to less than the highest minimum among them, one more line, **Minimum charge, <step>**, bills the difference. Delete that line to waive the minimum; **Recalculate lines** leaves it out until you restore it. When **Save lines** adds that line, a note under **Save lines** says so — *"Minimum charge, Austemper added: the lines on Austemper come to less than its minimum. Remove the line to waive it."* — and stays until the next **Save lines**.
+
 ### Removing a computed line
 
 Remove a line the app worked out — an operation, a surcharge, the freight, a charge, the

@@ -185,6 +185,19 @@ function sampleCert(overrides: Partial<CertPdfData> = {}): CertPdfData {
 // -------------------------------------------------------------------------------------------
 
 describe("buildCertDefinition", () => {
+  it("heads a part with no name by its number alone on a multi-part cert (#1147 item 3)", () => {
+    const base = sampleCert();
+    const [part] = base.parts; const [req] = base.requirements;
+    const twoParts = (name: string) => sampleCert({
+      parts: [part, { ...part, partNumber: "DEMO02-HT", partName: name }],
+      requirements: [req, { ...req, lineIdentity: "line-2", linePosition: 2, partNumber: "DEMO02-HT", partName: name }],
+    });
+    const headings = (text: string[]) => text.filter((t) => t.startsWith("DEMO0"));
+    expect(headings(allText(buildCertDefinition(twoParts(""))))).toContain("DEMO02-HT");
+    expect(headings(allText(buildCertDefinition(twoParts(""))))).not.toContain("DEMO02-HT — ");
+    expect(headings(allText(buildCertDefinition(twoParts("Bracket"))))).toContain("DEMO02-HT — Bracket");
+  });
+
   it("returns a plain-JSON definition (the template-as-data contract, spec §10)", () => {
     const def = buildCertDefinition(sampleCert());
     expect(JSON.parse(JSON.stringify(def))).toEqual(def);

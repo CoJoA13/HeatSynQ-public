@@ -219,8 +219,8 @@ describe("each list's words (WORDING.md 3.3)", () => {
   });
   it("the Audit log", () => {
     expect(auditEmptyWords({ entity: "", actor: "" })).toEqual({ sentence: "No events yet.", line: null });
-    expect(auditEmptyWords({ entity: "user", actor: "Pat" }))
-      .toEqual({ sentence: "No events match these filters.", line: "Filters: Entity: user · Actor: Pat" });
+    expect(auditEmptyWords({ entity: "customerAddress", actor: "Pat" }))
+      .toEqual({ sentence: "No events match these filters.", line: "Filters: Entity: Customer address · Actor: Pat" });
   });
   it("Addresses, Contacts and Pick lists say their sentence by Show inactive", () => {
     expect(inactiveEmptySentence("addresses", false)).toBe("No active addresses.");

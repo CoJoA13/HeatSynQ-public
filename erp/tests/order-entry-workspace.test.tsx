@@ -90,7 +90,7 @@ describe("compact order-entry workspace", () => {
     expect(entry).toMatch(/<select[^>]*id="entry-cert-required"/);
     expect(entry).not.toMatch(/type="checkbox" id="entry-cert-required"/);
     for (const old of ["VS order #", "Customer job #", "\n                      Scope\n"]) expect(entry).not.toContain(old);
-    expect(entry).toContain("overridden — reset to resolved");
+    expect(entry).toContain("Overridden — reset to resolved");
     const hub = readFileSync(new URL("../src/app/orders/[id]/page.tsx", import.meta.url), "utf8");
     expect(hub).toContain('aria-label="VS reference"');
     expect(hub).toContain('aria-label="Customer job"');
@@ -101,7 +101,7 @@ describe("compact order-entry workspace", () => {
   it("page.tsx composes the actions the owner ruled and the menu's one item", () => {
     const src = readFileSync(new URL("../src/app/orders/new/page.tsx", import.meta.url), "utf8");
     const actions = src.slice(src.indexOf("headerActions={"), src.indexOf("summary={<OrderSummary"));
-    expect(actions.indexOf("Save &amp; Print")).toBeLessThan(actions.indexOf('"Save only"'));
+    expect(actions.indexOf("savePrintLabel(travelerCount)")).toBeLessThan(actions.indexOf('"Save only"'));
     expect(actions).toContain("<ActionMenu");
     expect(actions).toContain('label: "Back to orders"');
     expect(src).not.toContain("Back to board");
@@ -137,8 +137,8 @@ describe("current-draft summary", () => {
 const plan: EntryPlanPreview = {
   fingerprint: "a".repeat(64), leadPartId: "fictional-part", revisionNumber: 16, source: "part",
   defaults: { loadQty: 15, loadWeight: 2000 }, effective: { loadQty: 15, loadWeight: 2000 },
-  totalQty: 30, totalWeightCents: "381000",
-  loads: [{ loadNumber: 1, qty: 15, weight: 1905 }, { loadNumber: 2, qty: 15, weight: 1905 }],
+  totalQty: 30, totalWeightCents: "336000",
+  loads: [{ loadNumber: 1, qty: 15, weight: 1680 }, { loadNumber: 2, qty: 15, weight: 1680 }],
   process: { recipeNumber: "DEMO-24001", steps: [{ position: 10, code: "HEAT", codeName: "Heat",
     instruction: "Fictional controlled instruction", fields: [
       { label: "Temperature", type: "NUMBER", unit: "°F", value: "1500" },
@@ -153,11 +153,11 @@ describe("current-draft summary with a ready plan", () => {
   it("names the order's net weight, and keeps the unit in the value of both weight rows", () => {
     const html = renderToStaticMarkup(
       <OrderSummary customerName="Fictional Co" poNumber="" customerJobNo="" leadPartName="DEMO-008 — Tow bracket"
-        totalQty={30} totalWeight="3,810.00" eachWeight={127} containerCount={2}
+        totalQty={30} totalWeight="3,360.00" eachWeight={112} containerCount={2}
         preview={plan} availability="ready" travelerCount={2} />,
     );
-    expect(html).toMatch(/<dt\b[^>]*>Each weight \(lead\)<\/dt>\s*<dd\b[^>]*>127\.0000 lb<\/dd>/);
-    expect(html).toMatch(/<dt\b[^>]*>Net weight<\/dt>\s*<dd\b[^>]*>3,810\.00 lb<\/dd>/);
+    expect(html).toMatch(/<dt\b[^>]*>Each weight \(lead\)<\/dt>\s*<dd\b[^>]*>112\.0000 lb<\/dd>/);
+    expect(html).toMatch(/<dt\b[^>]*>Net weight<\/dt>\s*<dd\b[^>]*>3,360\.00 lb<\/dd>/);
   });
 });
 
@@ -198,11 +198,11 @@ describe("workspace details and status", () => {
       processesGate={allowed} quotePickGate={allowed} onChange={() => {}}
       line={{ id: "fictional-line", partId: "fictional-part", qty: "30", weightOverride: "4000.00", serials: [] }}
       parts={[{ id: "fictional-part", customerId: "fictional-customer", partNumber: "DEMO-008", name: "Tow bracket",
-        eachWeight: 127, serializationRequired: true, hasProcessSteps: true, certRequired: null, certScope: null,
+        eachWeight: 112, serializationRequired: true, hasProcessSteps: true, certRequired: null, certScope: null,
         inheritedCertRequired: false, inheritedCertScope: "ORDER" }]} />);
     // The weights design §11.3, O1 to O3: a heading carries the unit and the figure under it is
-    // bare. Heading and cell are compared together, tags and all: "127.0000" is inside "127.0000 lb".
-    expect(html).toMatch(/<span>Each weight \(lb\)<\/span><p\b[^>]*>127\.0000<\/p>/);
+    // bare. Heading and cell are compared together, tags and all: "112.0000" is inside "112.0000 lb".
+    expect(html).toMatch(/<span>Each weight \(lb\)<\/span><p\b[^>]*>112\.0000<\/p>/);
     expect(labelOf(html, "Line 1 weight")).toBe("Net weight (lb)");
     expect(labelOf(html, "Line 1 quantity")).toBe("Qty");
     expect(html).toContain('aria-label="Line 1 weight"');
@@ -271,11 +271,11 @@ describe("coherent read-only process and load display", () => {
     expect(html).toMatch(/Operator note: <\/dt><dd[^>]*>—/);
     expect(html).toContain("15 pieces and 2,000.00 lb / load");
     // The weights design §11.3, O5 and O6: the load plan's heading carries the unit and each load's
-    // figure is bare. Each cell is compared whole: "1,905.00" is inside "1,905.00 lb".
+    // figure is bare. Each cell is compared whole: "1,680.00" is inside "1,680.00 lb".
     expect(headingRowsOf(html)).toEqual([["Step", "Operation", "Instruction"], ["Load", "Pieces", "Net weight (lb)"]]);
-    expect(html.match(/<td\b[^>]*>1,905\.00[^<]*<\/td>/g))
-      .toEqual(['<td class="p-2">1,905.00</td>', '<td class="p-2">1,905.00</td>']);
-    expect(html).toContain("3,810.00 / 3,810.00 lb");
+    expect(html.match(/<td\b[^>]*>1,680\.00[^<]*<\/td>/g))
+      .toEqual(['<td class="p-2">1,680.00</td>', '<td class="p-2">1,680.00</td>']);
+    expect(html).toContain("3,360.00 / 3,360.00 lb");
     expect(html).not.toContain("<textarea");
   });
 

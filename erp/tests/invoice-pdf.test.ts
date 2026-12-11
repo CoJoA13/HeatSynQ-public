@@ -34,6 +34,7 @@ import { CUSTOMER_FOLDERS_MARKER } from "@/lib/invoice-folder-entry";
 import { PRINT_NO_FOLDER, PRINT_NOT_CONNECTED } from "@/lib/customer-folder-words";
 import { INVOICE_DEFAULT_CONFIG, normalizeStoredConfig, validateConfig, type TemplateConfig } from "@/lib/template-contracts/index";
 import { Prisma, type Customer, type Part } from "../prisma/generated/prisma/client";
+import type { PricePerValue } from "@/lib/part-constants";
 
 import { POST as printRoute } from "@/app/api/invoices/[id]/print/route";
 import { GET as invoiceDocumentsRoute } from "@/app/api/invoices/[id]/documents/route";
@@ -115,14 +116,14 @@ async function giveSteps(partId: string): Promise<void> {
   });
 }
 
-async function savedOrder(): Promise<{ order: OrderDetail; part: Part; customer: Customer }> {
+async function savedOrder(qty = 168): Promise<{ order: OrderDetail; part: Part; customer: Customer }> {
   const customer = await makeCustomer();
   await makeBillTo(customer.id);
   const part = await makePart(customer.id);
   await giveSteps(part.id);
   const { order } = await asSystem(() => createOrder({
     customerId: customer.id, poNumber: "61372",
-    lines: [{ partId: part.id, qty: 168, weight: "3192.00" }],
+    lines: [{ partId: part.id, qty, weight: (qty * 19).toFixed(2) }],
   }));
   return { order, part, customer };
 }
@@ -141,13 +142,13 @@ function oneOrderInput(order: OrderDetail) {
 }
 
 /** A fully-shipped order priced at $5.69/each with a $500 minimum — the fixture invoice's numbers. */
-async function pricedShippedOrder() {
-  const { order, part, customer } = await savedOrder();
+async function pricedShippedOrder(pricePer: PricePerValue = "EACH", qty = 168) {
+  const { order, part, customer } = await savedOrder(qty);
   const { shipper } = await createShipper(oneOrderInput(order), { canOverrideCreditHold: false });
   const gl = await prisma.glAccount.create({ data: { name: "4010", description: "Sales" } });
   const code = await prisma.processStepCode.create({ data: { code: "AUST", name: "Austemper", glAccountId: gl.id } });
   await asSystem(() => addPartPrice(part.id, {
-    processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH",
+    processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer,
   }));
   return { order: await getOrder(order.id), part, customer, shipper, stepCode: code, glAccount: gl };
 }
@@ -659,7 +660,7 @@ describe("printInvoice", () => {
     expect(data.parts).toEqual([
       { qty: 168, partNumber: part.partNumber, partName: "CROSS ARM-FR ASSY", partDescription: "", eachWeight: 19, totalWeight: 3192 },
     ]);
-    expect(data.priceRows[0]).toMatchObject({ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: 500, amount: 955.92 });
+    expect(data.priceRows[0]).toMatchObject({ description: "Austemper", pricePerLabel: "Each", unitPrice: 5.69, minimumCharge: null, amount: 955.92 });
     expect(data.subtotal).toBe(955.92);
     expect(data.surchargeRows).toEqual([{ description: "EnergyFee", amount: 38.24 }]);
     expect(data.total).toBe(994.16);
@@ -668,6 +669,83 @@ describe("printInvoice", () => {
     expect(text).toContain("955.92");
     expect(text).toContain("EnergyFee");
     expect(text).toContain("994.16");
+  });
+
+  // #1137 item 2 (owner ruling 2026-12-04): the price line names its basis once. The basis names on
+  // screens say "Per lb", "Per 100", "Per 1,000" and "Lot (flat)", and pasted after the label
+  // "Price per" they printed "Price per Per lb". Each basis is priced through the real path
+  // (`addPartPrice` → `createInvoice` → `readInvoicePdfData` → the builder), and the whole printed
+  // line is pinned, so "Price per Lot" cannot pass as a prefix of "Price per Lot (flat)".
+  it.each([
+    ["EACH", "Price per Each:  $5.69"],
+    ["LB", "Price per lb:  $5.69"],
+    ["PER_100", "Price per 100:  $5.69"],
+    ["PER_1000", "Price per 1,000:  $5.69"],
+    ["LOT", "Price per Lot:  $5.69"],
+  ] as const)("an operation priced %s prints %j", async (pricePer, line) => {
+    const { order } = await pricedShippedOrder(pricePer);
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    const data = await readInvoicePdfData(prisma, invoice.id);
+    const priceLines = allText(buildInvoiceDefinition(data)).filter((t) => t.startsWith("Price per"));
+    expect(priceLines).toEqual([line]);
+  });
+
+  // #1137 item 1 (owner rulings 2026-12-06): since #1111 an invoice charges a step's minimum once per
+  // order, on a minimum line of its own, so "Or" and "Minimum Charge" print only where the minimum
+  // was applied: under that line, and under a part's price an older invoice floored to its minimum
+  // (ruling A2-i). Every case runs the real path (`createInvoice` → `readInvoicePdfData` → the builder).
+  describe("the minimum prints where it was applied (#1137 item 1)", () => {
+    const details = (data: InvoicePdfData) => allText(buildInvoiceDefinition(data))
+      .filter((t) => t.startsWith("Price per") || t.startsWith("Minimum Charge"));
+
+    it("prints no minimum under a part's price, and prints it under the minimum line", async () => {
+      const { order } = await pricedShippedOrder("EACH", 10); // 10 × $5.69 = $56.90, short of $500
+      const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+      const data = await readInvoicePdfData(prisma, invoice.id);
+      expect(data.priceRows.map((r) => [r.description, r.minimumCharge])).toEqual([
+        ["Austemper", null], ["Minimum charge, Austemper", 500],
+      ]);
+      expect(details(data)).toEqual(["Price per Each:  $5.69", "Minimum Charge:  $500.00"]);
+    });
+
+    // #1133 (owner rulings 2026-12-06, B2(i)): the minimum line is tied to the last part on its step,
+    // so it prints in that part's group, above the group's one rule, not in a group of its own.
+    it("prints the minimum line in its part's group (#1133)", async () => {
+      const { order } = await pricedShippedOrder("EACH", 10);
+      const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+      const data = await readInvoicePdfData(prisma, invoice.id);
+      expect(data.priceRows.map((r) => [r.description, r.partIndex])).toEqual([
+        ["Austemper", 0], ["Minimum charge, Austemper", 0],
+      ]);
+      // One group, so one rule (#589's 0.5-point stroke below the PRICE heading), where a group of
+      // its own for the minimum line drew two.
+      const pdf = await renderPdf(buildInvoiceDefinition(data));
+      const heading = textRunsWithY(pdf)[0].find((r) => r.text.trim() === "PRICE")!;
+      const rules = strokedLines(pdf)[0].filter((l) => l.y1 === l.y2 && l.width === 0.5 && l.y1 > 792 - heading.y);
+      expect(rules).toHaveLength(1);
+    });
+
+    it("keeps \"Or\" and the minimum under a part's price an older invoice floored (ruling A2-i)", async () => {
+      const { order } = await pricedShippedOrder("EACH", 10);
+      const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+      // The paper the old per-line rule wrote: the part's line floored to the minimum, no minimum line.
+      const lines = await prisma.invoiceLine.findMany({ where: { invoiceId: invoice.id, kind: "OPERATION" } });
+      const part = lines.find((l) => l.orderLineId !== null)!;
+      await prisma.invoiceLine.deleteMany({ where: { id: { in: lines.filter((l) => l !== part).map((l) => l.id) } } });
+      await prisma.invoiceLine.update({ where: { id: part.id }, data: { amount: "500.00", minimumApplied: true } });
+      const data = await readInvoicePdfData(prisma, invoice.id);
+      expect(details(data)).toEqual(["Price per Each:  $5.69   Or", "Minimum Charge:  $500.00"]);
+    });
+
+    it("prints a credit memo the same way", async () => {
+      const { order } = await pricedShippedOrder("EACH", 10);
+      const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+      await asSystem(() => finalizeInvoice(invoice.id));
+      const credit = await asSystem(() => createCredit(invoice.id));
+      const data = await readInvoicePdfData(prisma, credit.id);
+      expect(data.title).toBe("Credit");
+      expect(details(data)).toEqual(["Price per Each:  $5.69", "Minimum Charge:  $500.00"]);
+    });
   });
 
   it("archives kind INVOICE and reprints the identical stored bytes", async () => {

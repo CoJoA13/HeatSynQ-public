@@ -249,7 +249,7 @@ describe("LinesSection: the two boxes", () => {
       expect(choice().condition.getText(source)).toBe("repickLineId === line.id && !editGate.disabled");
     });
 
-    it("otherwise the line shows the change button, which opens the re-pick and carries the edit gate", () => {
+    it("otherwise the line shows the Change button, which opens the re-pick and carries the edit gate", () => {
       const button = unwrapped(choice().whenFalse);
       if (!ts.isJsxElement(button)) throw new Error("the other side must be one JSX element");
       const opening = button.openingElement;
@@ -260,7 +260,7 @@ describe("LinesSection: the two boxes", () => {
       // reason, and never an open re-pick.
       expect(attribute(opening, "disabled")).toBe("{editGate.disabled}");
       expect(attribute(opening, "title")).toBe("{editGate.title}");
-      expect(button.children.map((c) => c.getText(source).trim()).join("")).toBe("change");
+      expect(button.children.map((c) => c.getText(source).trim()).join("")).toBe("Change");
     });
   });
 });

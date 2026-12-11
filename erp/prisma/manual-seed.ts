@@ -1171,14 +1171,13 @@ async function orderBook(env: Env, cust: Cust, parts: Parts, quotes: Quotes) {
     lines: [{ partId: parts.asFitting, qty: 8000, weight: "8800.00" }],
   });
 
-  // --- Plain SHIPPED-complete work that is never invoiced, so the Turnaround report (which only
-  // counts orders CURRENTLY `SHIPPED`) has a population.
-  // Shipped-complete work. The FIRST SEVEN are invoiced in `invoicing` — they are the invoiced
-  // volume that keeps the A/R aging the right shape (see that function's header). The LAST FOUR
-  // are deliberately never invoiced, so the Turnaround report — whose population is orders
-  // CURRENTLY `SHIPPED` — still has a real spread of completion dates once the first seven have
-  // moved on to INVOICED. Keyed, because `invoicing` has to address specific ones by name rather
-  // than by a positional index that a later edit would silently shift.
+  // Shipped-complete work, which the Turnaround report counts. The FIRST SEVEN are invoiced in
+  // `invoicing` — they are the invoiced volume that keeps the A/R aging the right shape (see that
+  // function's header). The LAST FOUR are never invoiced. Turnaround counts both kinds: its
+  // population is orders whose status is SHIPPED or INVOICED (#1144), so the first seven stay in
+  // it after they move on to INVOICED. (Before #1144 it counted SHIPPED alone, which is why the
+  // last four were kept back.) Keyed, because `invoicing` has to address specific ones by name
+  // rather than by a positional index that a later edit would silently shift.
   const shippedSpec: {
     key: string; c: string; p: string; qty: number; w: string; po: string; recv: number; ship: number;
   }[] = [

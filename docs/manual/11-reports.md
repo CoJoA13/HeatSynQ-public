@@ -136,10 +136,9 @@ Total row, because averages do not total.
 
 Two things to know before quoting this number to a customer:
 
-> **It counts only orders sitting at Shipped.** Once an order is invoiced it leaves this report
-> entirely. Run the same month twice a few weeks apart and the average will have moved, because
-> billing has removed the finished work from underneath it. This is worth understanding before you
-> use turnaround as a performance measure.
+> **It counts shipped and invoiced orders.** Invoicing an order does not take it off this report or
+> change its Completed date. An order reopened by a reversed shipment leaves this report and shows on
+> Backlog; it comes back once its status is Shipped or Invoiced again.
 
 > **Grouped *By part*, the Orders column over-counts.** An order covering three parts is counted
 > once under each of them, so the column adds up to more than the order count in the sentence above
@@ -189,7 +188,7 @@ customer*, *By received month*, *By payment type*.
 Detail columns are **Reference**, **Received**, **Customer**, **Payment type** and **Amount ($)**, with
 the count and total above the table.
 
-The screen carries its basis as a permanent label — **Basis: Posted payments only**. Money keyed
+The screen carries its basis as a permanent label beside the date basis — **Posted payments only**. Money keyed
 into a receipt batch that has not been posted yet does not appear here at all (chapter 7). If the
 report looks light against what you know came in the door, an unposted batch is the first thing to
 check.

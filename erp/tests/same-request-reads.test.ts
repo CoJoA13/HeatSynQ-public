@@ -349,7 +349,9 @@ describe("create takes the lead line's price rows from the pricing read (#622, i
     const statements = await statementsOf(() => asSystem(async () => { created = await createInvoice({ orderId: order.id }); }));
     expect(selectsByTable(statements).PartPrice).toBe(1);
     expect(created?.invoice.processNames).toBe(lead.stepName);
-    expect(created?.invoice.lines.filter((l) => l.kind === "OPERATION").map((l) => l.description).sort())
+    // The parts' own operation lines; each step's minimum line (#1111) names no order line.
+    expect(created?.invoice.lines.filter((l) => l.kind === "OPERATION" && l.orderLineId !== null)
+      .map((l) => l.description).sort())
       .toEqual([lead.stepName, rider.stepName].sort());
   });
 
@@ -369,7 +371,8 @@ describe("create takes the lead line's price rows from the pricing read (#622, i
     const statements = await statementsOf(() => asSystem(async () => { created = await createInvoice({ orderId: order.id }); }));
     expect(selectsByTable(statements).PartPrice).toBe(2);
     expect(created?.invoice.processNames).toBe(lead.stepName);
-    expect(created?.invoice.lines.filter((l) => l.kind === "OPERATION").map((l) => l.description)).toEqual([rider.stepName]);
+    expect(created?.invoice.lines.filter((l) => l.kind === "OPERATION" && l.orderLineId !== null)
+      .map((l) => l.description)).toEqual([rider.stepName]);
   });
 });
 

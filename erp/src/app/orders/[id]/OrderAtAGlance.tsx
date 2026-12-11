@@ -6,6 +6,7 @@
 // drawn here too, so a link locator on the hub finds it once. The strip's links are plain
 // anchors: RecordTabs opens the tab a hash names and scrolls to it.
 import { AtAGlance } from "@/components/AtAGlance";
+import { partLabel } from "@/lib/part-label";
 import { ORDER_STATUS_LABELS } from "@/lib/order-constants";
 import { LIGHT_DOT_CLASS, LIGHT_LABELS } from "@/lib/traffic-light";
 import type { OrderDetail } from "./page";
@@ -16,7 +17,7 @@ export function OrderAtAGlance({ order }: { order: OrderDetail }) {
   const lead = order.lines.find((line) => line.position === 1);
   return (
     <AtAGlance rows={[
-      { label: "Lead part", value: lead ? `${lead.part.partNumber} · ${lead.part.name}` : "No lead part" },
+      { label: "Lead part", value: lead ? partLabel(lead.part.partNumber, lead.part.name) : "No lead part" },
       { label: "PO", value: order.poNumber || "—" },
       { label: "Status", value: (
         <span className="flex flex-wrap items-center gap-1">

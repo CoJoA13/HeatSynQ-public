@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { callsBareIdentifier } from "./helpers/ts-parse";
-import { closeMonthFrom, closeTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning } from "@/lib/close-screen";
+import { closeConfirm, closeMonthFrom, closeTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning } from "@/lib/close-screen";
 import ts from "typescript";
 import { vi } from "vitest";
 import { all, run } from "./helpers/source-lift";
@@ -21,7 +21,7 @@ const schedule = (variance: number) => ({
   discountTotal: 0, writeOffTotal: 0, endingAr: 0, agingEndingAr: 0, variance,
 });
 const prelim = (p: { year: number; month: number }, variance = 0) =>
-  ({ ...p, schedule: schedule(variance), unpostedBatchCount: 0, alreadyClosed: false });
+  ({ ...p, schedule: schedule(variance), unpostedBatchCount: 0, alreadyClosed: false, monthEnded: true });
 const gaps = (p: { year: number; month: number }, n = 0) =>
   ({ ...p, gaps: Array.from({ length: n }, (_, i) => ({ kind: "step-code" as const, id: `g${i}`, label: `Gap ${i}`, href: "/x" })) });
 
@@ -197,5 +197,74 @@ describe("the warning before an export that reverses (R25)", () => {
     expect(asked).toEqual([]);
     expect(sent).toEqual(["GET /api/receivables/close/p1/reversals"]);
     expect(messages.at(-1)).toEqual({ id: "p1", text: "Cannot export August 2026: 1 GL account gap must be resolved first. Pick August 2026 above to see it." });
+  });
+});
+
+// #1143 (owner rulings 2026-12-05): Close period asks first, in the owner's words, the same question
+// for every month (a closed or reopened one too), with a warning line added while the month has not
+// ended, which the preliminary read answers on the server's day.
+describe("the question Close period asks (#1143)", () => {
+  const LOCKS = "Postings will not be allowed into it until it is reopened.";
+  it("names the month and what closing locks, and warns while the month has not ended", () => {
+    expect(closeConfirm("November 2026", true)).toEqual({ title: "Close November 2026?", body: LOCKS, confirm: "Close period" });
+    expect(closeConfirm("December 2026", false)).toEqual({
+      title: "Close December 2026?",
+      body: `${LOCKS}\n\nDecember 2026 has not ended yet. Until it is reopened, nothing dated in it can post — not even an invoice finalized today.`,
+      confirm: "Close period",
+    });
+  });
+
+  /** Close.tsx's own `doClose`, run over stand-ins: it answers the requests it sent, the questions
+   *  it asked and the messages it kept. */
+  async function closeWith(preliminary: ReturnType<typeof prelim> & { monthEnded: boolean } | null,
+    answer: boolean, opts: { mountedAfter?: boolean; refusal?: Error } = {}) {
+    const file = join(process.cwd(), "src/app/receivables/close/Close.tsx");
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const found = all(source, ts.isFunctionDeclaration).filter((f) => f.name?.text === "doClose");
+    expect(found).toHaveLength(1);
+    const sent: string[] = []; const asked: unknown[] = []; const messages: unknown[] = [];
+    const mounted = { current: true };
+    const api = vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
+      sent.push(`${init?.method ?? "GET"} ${path} ${init?.body ?? ""}`);
+      if (opts.refusal) throw opts.refusal;
+      return {};
+    });
+    const askConfirm = vi.fn(async (q: unknown) => { asked.push(q); mounted.current = opts.mountedAfter ?? true; return answer; });
+    const periodLabel = (y: number, m: number) => `Month ${m} of ${y}`;
+    const doClose = run<(p: unknown) => Promise<void>>(found[0].getText(source), {
+      api, askConfirm, closeConfirm, periodLabel, mounted, setClosing: vi.fn(), setRefresh: vi.fn(),
+      setCloseMessage: (m: unknown) => messages.push(m),
+    });
+    await doClose(preliminary);
+    return { sent, asked, messages };
+  }
+
+  it("asks before it sends, and closes only on the answer, the month the question named", async () => {
+    const ended = { ...prelim(other), monthEnded: true };
+    const yes = await closeWith(ended, true);
+    expect(yes.asked).toEqual([closeConfirm("Month 8 of 2026", true)]);
+    expect(yes.sent).toEqual([`POST /api/receivables/close ${JSON.stringify({ year: 2026, month: 8 })}`]);
+    const no = await closeWith(ended, false);
+    expect(no.asked).toHaveLength(1);
+    expect(no.sent).toEqual([]);
+    const gone = await closeWith(ended, true, { mountedAfter: false });
+    expect(gone.sent).toEqual([]);
+  });
+
+  it("a month that has not ended is asked about with the warning line", async () => {
+    const { asked } = await closeWith({ ...prelim(period), monthEnded: false }, true);
+    expect(asked).toEqual([closeConfirm("Month 9 of 2026", false)]);
+  });
+
+  it("with no figures for the period, asks nothing and sends nothing", async () => {
+    const { asked, sent } = await closeWith(null, true);
+    expect(asked).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it("a refused close is kept with the period it was raised for", async () => {
+    const { messages } = await closeWith({ ...prelim(other), monthEnded: true }, true,
+      { refusal: new Error("The prior period 2026-07 is not closed") });
+    expect(messages.at(-1)).toEqual({ year: 2026, month: 8, text: "The prior period 2026-07 is not closed" });
   });
 });

@@ -69,7 +69,7 @@ describe("the template editor's section and field ↑/↓ say why they are disab
   });
 
   it("the pinned section's own pair still shows its lock reason", () => {
-    expect(STEPS_LOCK).toMatch(/Step-fields ruling/);
+    expect(STEPS_LOCK).toMatch(/^Typed step fields print in a fixed place/);
     expect(at("steps").own).toEqual({ up: LOCKED, down: LOCKED });
   });
 

@@ -458,9 +458,19 @@ export async function run(page, shot, ctx) {
   await quantitiesStatus.waitFor({ state: "hidden" });
   assert.equal(await containerRow.getByText("flex column (fills remaining width)", { exact: true }).count(), 1,
     "the Container column still reads as flex");
+  // The save is made from Appearance, and the editor stays there (#1099): the read that follows a
+  // save used to unmount the tabs, which came back on Sections, or on the last tab an Edit fields and
+  // widths asked for. Appearance is neither, so the tab below is the save's own.
+  await openRecordTab(page, "Appearance");
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.locator("span", { hasText: /^Saved$/ }).waitFor({ state: "visible" });
+  // "Saving…" goes back to "Save draft" only once the read after the save has landed.
+  await page.getByRole("button", { name: "Save draft", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("tabpanel", { name: "Appearance", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("tab", { name: "Appearance", exact: true }).getAttribute("aria-selected"), "true",
+    "Save draft kept the tab it was made on");
   await shot("editor-conflict-overwrite-saved");
+  await openRecordTab(page, "Fields & widths");
   // The template — logo bytes and the now-saved config — is reaped by name in teardown.
 
   // --- Discard beside Save draft (the 2026-11-26 review's "Three more answers", row 2): it shows

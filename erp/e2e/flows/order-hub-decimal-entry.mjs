@@ -21,7 +21,7 @@ export async function run(page, shot, ctx) {
   const part = await entryFixture(page, ctx, "E2E-DECIMAL-HUB");
   const saved = await mutate(page, ctx, "/api/orders", {
     clientRequestId: crypto.randomUUID(), customerId: ctx.fixtures.orderCustomerId, poNumber: "DECIMAL-HUB",
-    lines: [{ partId: part.id, qty: 10, weight: 1270 }],
+    lines: [{ partId: part.id, qty: 10, weight: 1120 }],
     containers: [{ typeId: ctx.fixtures.containerTypeId, count: 2 }],
   });
   const orderId = saved.order.id;
@@ -33,7 +33,7 @@ export async function run(page, shot, ctx) {
     };
   };
   const starting = await stored();
-  assert.deepEqual(starting, { containers: [{ count: 2, tareEach: null, scaleGross: null }], weight: 1270 },
+  assert.deepEqual(starting, { containers: [{ count: 2, tareEach: null, scaleGross: null }], weight: 1120 },
     "the order's starting rows");
 
   await page.goto(`${ctx.baseURL}/orders/${orderId}`);
@@ -68,7 +68,7 @@ export async function run(page, shot, ctx) {
   // 2. A Lines Net weight the rule refuses: Not saved, named by place, nothing sent.
   const lines = await hubSection(page, "Lines");
   const leadWeight = lines.getByLabel("Lead weight", { exact: true });
-  await waitForValue(leadWeight, "1270");
+  await waitForValue(leadWeight, "1120");
   const patches = watchRequests(page, "PATCH", `/api/orders/${orderId}/lines/`);
   const sentence = "Lead, Net weight (lb): enter a number without $ or commas, such as 0.36.";
   await leadWeight.fill("1e2");
@@ -83,7 +83,7 @@ export async function run(page, shot, ctx) {
     "the refusal must be under the line, by the box's place");
   await shot("hub-line-weight-refused");
   assert.equal(patches.count(), 0, "a refused Net weight must send nothing");
-  assert.equal((await stored()).weight, 1270, "a refused Net weight must not be stored");
+  assert.equal((await stored()).weight, 1120, "a refused Net weight must not be stored");
 
   // 3. `.5` is a figure: it saves, reads Saved, takes the refusal off the section's message, and is stored.
   const answered = page.waitForResponse((res) =>

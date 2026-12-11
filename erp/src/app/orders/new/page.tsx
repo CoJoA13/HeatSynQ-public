@@ -15,6 +15,8 @@ import Link from "next/link";
 import { api, ApiError, READ_ANSWER_UNREADABLE, UnreadableAnswerError } from "@/lib/fetcher";
 import { decimalRefusal, readDecimal, readFinishedDecimal } from "@/lib/decimal-entry";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { savePrintLabel } from "@/lib/count-words";
+import { partLabel } from "@/lib/part-label";
 import { CHARGE_AMOUNT, LINE_NET_WEIGHT, SCALE_GROSS, TARE_EACH } from "@/lib/order-boxes";
 import { prepareOrderPrintIntent, storeOrderPrintIntent, type CreatedOrderForPrint, type OrderPrintIntent } from "@/lib/order-print-intent";
 import { INT4_MAX } from "@/lib/order-constants";
@@ -259,6 +261,7 @@ export default function NewOrderPage() {
   // renders the controls disabled with that reason (§5.16), never a made-up "No".
   const linePartRows = draft.lines.map((l) => (l.partId ? customerParts.find((p) => p.id === l.partId) ?? null : null));
   const leadPartRow = linePartRows[0];
+  const leadPartLabel = leadPartRow ? partLabel(leadPartRow.partNumber, leadPartRow.name, " — ") : null;
   const resolvedCertRequired: boolean | null = leadPartRow
     ? linePartRows.some((p) => p !== null && (p.certRequired ?? p.inheritedCertRequired))
     : null;
@@ -794,7 +797,7 @@ export default function NewOrderPage() {
                   <button type="button" onClick={() => void handleSave(true)} disabled={saving || savePrintGate.disabled || !!printProblem}
                     title={savePrintGate.title ?? printProblem ?? undefined} aria-describedby={printReasonShown ? "entry-print-reason" : undefined}
                     className={BUTTON_PRIMARY}>
-                    Save &amp; Print{travelerCount === null ? "" : ` ${formatNumber(travelerCount)} travelers`}
+                    {savePrintLabel(travelerCount)}
                   </button>
                   <button id="entry-save" type="button" onClick={() => void handleSave()} disabled={saving || saveGate.disabled || waitingOnPlan}
                     title={saveGate.title} className={BUTTON_NEUTRAL}>
@@ -805,7 +808,7 @@ export default function NewOrderPage() {
                   <ActionMenu items={[{ label: "Back to orders", onSelect: () => { void (async () => { if (await askDiscard({ action: "Leave New order?" })) router.push("/"); })(); } }]} />
                 </>}
                 summary={<OrderSummary customerName={selectedCustomer?.name ?? null} poNumber={displayedPo} customerJobNo={draft.customerJobNo}
-                  leadPartName={leadPartRow ? `${leadPartRow.partNumber} — ${leadPartRow.name}` : null} totalQty={totalQty}
+                  leadPartName={leadPartLabel} totalQty={totalQty}
                   totalWeight={totalWeightCents === null ? null : formatEntryWeightCents(String(totalWeightCents))} eachWeight={leadPartRow?.eachWeight ?? null}
                   containerCount={containerCount} preview={preview} availability={planAvailability} travelerCount={travelerCount} />}
                 detailsPanel={<div className="space-y-4"><section id="entry-customer" className={CARD}>
@@ -905,7 +908,7 @@ export default function NewOrderPage() {
                       {draft.certRequiredOverride !== null && (
                         <button type="button" onClick={() => patch({ certRequiredOverride: null })}
                                 className={`${LINK} text-xs`}>
-                          overridden — reset to resolved
+                          Overridden — reset to resolved
                         </button>
                       )}
                     </span>
@@ -933,7 +936,7 @@ export default function NewOrderPage() {
                     ) : (
                       <button type="button" onClick={() => patch({ certScopeOverride: null })}
                               className={`${LINK} mt-1 text-xs`}>
-                        overridden — reset to resolved
+                        Overridden — reset to resolved
                       </button>
                     ))}
                   </div>
@@ -1005,7 +1008,7 @@ export default function NewOrderPage() {
                 <button id={ADD_CONTAINER_ID} type="button" onClick={addContainer} className={`${LINK} text-sm`}>Add container</button>
                 <OrderTotalsTable totals={totals} />
               </section></div>}
-                processPanel={<ProcessLoadsPanel leadPartName={leadPartRow ? `${leadPartRow.partNumber} — ${leadPartRow.name}` : null}
+                processPanel={<ProcessLoadsPanel leadPartName={leadPartLabel}
                   processesGate={processesGate} preview={preview} availability={planAvailability} error={currentState?.error ?? null}
                   adjustment={draft.loadAdjustmentDraft} onAdjustmentChange={loadAdjustmentDraft => patch({ loadAdjustmentDraft })}
                   selection={selection} onSelectionChange={travelerSelection => patch({ travelerSelection })}

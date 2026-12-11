@@ -1334,8 +1334,8 @@ describe("the canvas profile (design 2026-11-08 §4.1)", () => {
     expect(TRAVELER_CONTRACT.canvas).toEqual(TRAVELER_CANVAS);
     expect(TRAVELER_CANVAS.tables.map((t) => t.key)).toEqual(["lines", "quantities", "inspections", "steps"]);
     expect(TRAVELER_CANVAS.required).toEqual([
-      { kind: "barcode", reason: "every traveler prints one (spec §8)" },
-      { kind: "table", key: "steps", reason: "every traveler prints its steps (spec §5.6)" },
+      { kind: "barcode", reason: "every traveler prints one" },
+      { kind: "table", key: "steps", reason: "every traveler prints its steps" },
     ]);
     expect(TRAVELER_CANVAS.rowFloor).toBe(24);
     expect(TRAVELER_CANVAS.firstTableRoom).toBe(54);

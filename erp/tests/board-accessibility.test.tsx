@@ -55,6 +55,7 @@ function hasAccessibleName(html: string, tag: string, name: string): boolean {
 const row: BoardRow = {
   id: "order-17",
   orderNumber: 1042,
+  customerId: "customer-17",
   customerCode: "ACME",
   customerName: "Acme Heat Treating",
   leadPartNumber: "PART-1",
@@ -62,6 +63,7 @@ const row: BoardRow = {
   vsOrderNumber: "VS-4",
   qty: 12,
   weight: 35,
+  shipped: 0,
   receivedDate: "2026-09-01",
   requestDate: "2026-09-10",
   targetDate: "2026-09-08",
@@ -153,7 +155,7 @@ describe("order board: the weight column's words (the weights design §11.3, O12
     );
     // The whole heading row. "Order #" carries the arrow of the default sort.
     expect(headingRowsOf(html)).toEqual([[
-      "Order # ▼", "Customer", "Lead part", "PO", "Qty", "Net weight (lb)", "Received", "Request", "Target",
+      "Order # ▼", "Customer", "Lead part", "PO", "Qty", "Shipped", "Net weight (lb)", "Received", "Request", "Target",
       "Status", "Loads", "Linked", "VS #"]]);
   });
 

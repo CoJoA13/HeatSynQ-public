@@ -9,6 +9,7 @@ import { QUOTE_BOX } from "./quote-box-ids";
 import { QUOTE_INTERNAL_NOTES, QUOTE_NOTES, RFQ_NUMBER } from "./quote-boxes";
 import { textRefusal } from "./text-entry";
 import { denialSentence } from "./permission-words";
+import { partLabel } from "./part-label";
 
 export type QuoteDraft = Readonly<{ header: HeaderForm; lines: LineForm[]; breakDrafts: BreakDrafts; seq: number }>;
 type NamedOption = { id: string; name: string; active: boolean };
@@ -165,7 +166,7 @@ export const quoteRecoveryAdapter: Adapter<QuoteDraft, QuoteBaseline, Record<str
     }
     data.lines.forEach((l, i) => {
       const prefix = `Line ${i + 1}`;
-      fields.push({ label: `${prefix} part`, value: l.partId ? name(l.partId, names.parts.map(p => ({ id: p.id, name: `${p.partNumber} — ${p.name}` }))) : l.partNumberText });
+      fields.push({ label: `${prefix} part`, value: l.partId ? name(l.partId, names.parts.map(p => ({ id: p.id, name: partLabel(p.partNumber, p.name, " — ") }))) : l.partNumberText });
       for (const [key, title] of [["partNameText", "name"], ["partDescriptionText", "description"]] as const)
         fields.push({ label: `${prefix} ${title}`, value: l[key] });
       fields.push({ label: `${prefix} material`, value: l.materialId ? name(l.materialId, names.materials ?? []) : l.materialText });

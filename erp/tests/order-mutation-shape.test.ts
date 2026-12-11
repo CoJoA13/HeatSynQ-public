@@ -120,8 +120,9 @@ describe("the six order edit routes answer the bare order", () => {
 
   it.each(SIX)("%s answers the order itself: no `order` wrapper and no `warnings` key", async (_name, call) => {
     const s = await scene();
-    // A bare order's keys: the full read's, less the one field only that read carries.
-    const bareKeys = Object.keys(await getOrder(s.id)).filter((key) => key !== "finalizedInvoiceId").sort();
+    // A bare order's keys: the full read's, less the two fields only that read carries (#1180 added the second).
+    const bareKeys = Object.keys(await getOrder(s.id))
+      .filter((key) => key !== "finalizedInvoiceId" && key !== "settleable").sort();
     expect(bareKeys).toContain("loads");
     expect(bareKeys).not.toContain("warnings");
     expect(bareKeys).not.toContain("order");

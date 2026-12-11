@@ -17,7 +17,7 @@ function request(cookie: string | undefined, body: unknown): Request {
 
 const bodyFor = (customerId: string, partId: string) => ({
   customerId,
-  lines: [{ partId, qty: 30, weight: 3810 }],
+  lines: [{ partId, qty: 30, weight: 3360 }],
 });
 
 beforeEach(async () => {
@@ -53,8 +53,8 @@ describe("POST /api/orders/preview", () => {
     expect(limitedResponse.status).toBe(200);
     const limitedPreview = await limitedResponse.json();
     expect(limitedPreview.loads).toEqual([
-      { loadNumber: 1, qty: 15, weight: 1905 },
-      { loadNumber: 2, qty: 15, weight: 1905 },
+      { loadNumber: 1, qty: 15, weight: 1680 },
+      { loadNumber: 2, qty: 15, weight: 1680 },
     ]);
     expect(limitedPreview).not.toHaveProperty("process");
 
@@ -132,7 +132,7 @@ describe("POST /api/orders/preview", () => {
       null,
       [],
       { customerId: customer.id, lines: [] },
-      { customerId: customer.id, lines: [{ partId: lead.id, qty: 0, weight: 3810 }] },
+      { customerId: customer.id, lines: [{ partId: lead.id, qty: 0, weight: 3360 }] },
       { customerId: customer.id, lines: [{ partId: lead.id, qty: 30, weight: "junk" }] },
     ];
 

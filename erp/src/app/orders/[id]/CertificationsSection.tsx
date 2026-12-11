@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/fetcher";
+import { yesNo } from "@/lib/format";
 import type { Gate } from "@/lib/permission-ui";
 import { useLatest } from "@/lib/use-latest";
 import { CERT_SCOPE_LABELS, type CertScopeValue } from "@/lib/cert-constants";
@@ -465,7 +466,7 @@ export function CertificationsSection({
                   )}
                 </td>
                 <td className="text-ink-500">{subject(r)}</td>
-                <td>{r.printedAt ? "yes" : "no"}</td>
+                <td>{yesNo(r.printedAt !== null)}</td>
                 <td>{results(r)}</td>
               </tr>
             ))}

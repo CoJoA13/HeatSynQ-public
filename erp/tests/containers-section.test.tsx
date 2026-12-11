@@ -73,7 +73,7 @@ function retain(label: string) {
     { label, href: "/orders/order-1" }, scalarAdapter);
   const detach = binding.attach("leaving-view");
   const readId = binding.beginRead();
-  binding.acceptRead({ kind: "authorized", readId, baseline: { value: "1905" }, editable: true }, { value: "1905" });
+  binding.acceptRead({ kind: "authorized", readId, baseline: { value: "1680" }, editable: true }, { value: "1680" });
   binding.change(() => ({ value: "1888" }));
   detach();
 }

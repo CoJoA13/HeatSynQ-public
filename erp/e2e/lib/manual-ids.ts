@@ -412,10 +412,32 @@ async function discover() {
     }),
   );
 
+  // ---- Order for Ship's list (#1146) -------------------------------------------------------------
+  // The hub's Ship lists the customer's other Open and Partially shipped orders, so the picture needs
+  // a customer holding at least two. The customer holding the most wins, and of its orders the newest
+  // (the candidates come newest first, and `pick` keeps the earlier of equal scores). Null when no
+  // customer holds two.
+  const shippable = await prisma.order.findMany({
+    where: { deletedAt: null, status: { in: ["OPEN", "PARTIAL_SHIPPED"] } },
+    orderBy: { orderNumber: "desc" },
+    take: CANDIDATES,
+    select: { id: true, orderNumber: true, status: true, customerId: true, customer: { select: { name: true } } },
+  });
+  const openPerCustomer = new Map<string, number>();
+  for (const o of shippable) openPerCustomer.set(o.customerId, (openPerCustomer.get(o.customerId) ?? 0) + 1);
+  const shipOrder = pick(
+    shippable.filter((o) => (openPerCustomer.get(o.customerId) ?? 0) >= 2),
+    (o) => openPerCustomer.get(o.customerId) ?? 0,
+    (o) => ({
+      label: `Order #${o.orderNumber} (${o.status}) — ${o.customer.name}`,
+      why: `${(openPerCustomer.get(o.customerId) ?? 0) - 1} other open order(s) for the customer`,
+    }),
+  );
+
   return {
     order, part, customer, invoice, draftInvoice, quote, cert, shipper,
     batch, openBatch, documentTemplate, ticketTemplate, bolTemplate, certTemplate, invoiceTemplate,
-    statementTemplate, quoteTemplate, containerTagTemplate, tagOrder,
+    statementTemplate, quoteTemplate, containerTagTemplate, tagOrder, shipOrder,
   };
 }
 

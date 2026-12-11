@@ -17,7 +17,7 @@ export async function entryFixture() {
       customerId: customer.id,
       partNumber: "DEMO-008",
       name: "Demo lead",
-      eachWeight: "127.0000",
+      eachWeight: "112.0000",
       loadQty: 15,
     },
   });
@@ -26,7 +26,7 @@ export async function entryFixture() {
       customerId: customer.id,
       partNumber: "DEMO-008-R",
       name: "Demo rider",
-      eachWeight: "127.0000",
+      eachWeight: "112.0000",
     },
   });
   const revision = await prisma.partProcessRevision.create({

@@ -41,7 +41,7 @@ export async function run(page, shot, ctx) {
   const contentType = response.headers()["content-type"] ?? "";
   assert.ok(contentType.includes("spreadsheetml"), `unexpected export content-type: ${contentType}`);
 
-  await page.getByRole("button", { name: "dismiss" }).click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await panel.waitFor({ state: "hidden" });
   await shot("panel-dismissed");
 }

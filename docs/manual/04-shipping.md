@@ -7,6 +7,9 @@ and — when the carrier wants one — the **bill of lading**. One shipment can 
 for the same customer, which is why the app calls the document a Packing List rather than an
 "order shipment".
 
+The Orders board is where you find what is left to ship; this list is the record of what has gone
+out.
+
 ## The shipping list
 
 ![The shipping list](img/shipping.png)
@@ -33,7 +36,9 @@ it a new **Reversed by N** label pointing to the new packing list.
 
 ## Building a shipment
 
-**New Shipment** opens a blank one. It is a single form with a single **Save shipment** in the
+**New Shipment** opens a blank one. **Ship**, on an order's **Shipping & certs** tab or at the end
+of its row on the Orders board, opens one with the customer picked and the orders you chose already
+added, their remaining quantities filled in. It is a single form with a single **Save shipment** in the
 title row (**Back to shipping** sits under More actions): nothing is written, and no number is
 used up, until you press it. Shipment entry
 does not autosave to the server. If browser Back or Forward leaves the form without a
@@ -56,7 +61,8 @@ them shows the customer, how many orders are on the form, and the net, tare and 
    the same truck. If the order has shipped since the list was read, or the form changed while it
    was being added, the order stays off and the card says *"This order can no longer be added.
    Check the saved records again, then pick an order."*, with a button that reads the saved records
-   and the list again. **Shipment totals** sit under the last panel.
+   and the list again. An order that has shipped or changed since you picked it on the order is left
+   off, and the panel says which. **Shipment totals** sit under the last panel.
 3. **Freight & review** — Bill freight, amount, **Terms** (**Prepaid** or **Collect**), class,
    description, **Package count**, **Pro number** and SCAC. Leaving Package count blank uses the
    current container count, and the field says so.
@@ -374,6 +380,18 @@ Reversing also:
   order drops back to Partially shipped; and
 - puts any order carrying a **finalized invoice** into **Reopened** — the one place that status
   ever comes from.
+
+A Reopened order stays Reopened until its invoice is unlocked. Unlocking returns the order to the
+status its shipments give it, normally Partially shipped, so what is owed can be shipped again; then
+Recalculate and Finalize the invoice. An invoice cannot be unlocked while payments, credits or
+write-offs are applied to it, or while the month it was finalized in is closed. Raising a credit
+does not change the order's status.
+
+When the correction is settled by a credit and nothing will ship again, use **Mark settled** in the
+order's **More actions** menu instead. It shows only on a Reopened order whose invoice has a finalized
+credit against it, and needs the "unlock invoice" special action. It asks for a reason, then returns
+the order to **Invoiced**, so it leaves Backlog and the board's Open orders. Unlocking the invoice still
+works afterwards.
 
 **Once a reversal exists, the pair is frozen.** Every editing control on both documents is
 disabled, with a banner at the top of the page saying which:

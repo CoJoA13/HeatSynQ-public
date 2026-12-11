@@ -137,7 +137,7 @@ export async function seedLineIntoLiveCerts(tx: Db, orderId: string, orderLineId
           min: insp.min, max: insp.max, sampleQty: insp.sampleQty, location: insp.location,
         })),
       });
-    }, { tx, reason: "Rider line added to the order (ruling 28)" });
+    }, { tx, reason: "Rider line added to the order" });
   }
 }
 

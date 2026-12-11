@@ -106,7 +106,7 @@ const full = (): QuotePdfData => lineWith({
     { ...LINE().prices[0], breaks: [{ threshold: 500, price: 0.12 }, { threshold: 1000, price: 0.1 }] },
     {
       stepName: "Temper", notes: "", setupCharge: null, unitPrice: 0.0555, minimumCharge: 75,
-      pricePerLabel: "Per lb", pricedPerLb: true, breaks: [{ threshold: 1000, price: 0.05 }, { threshold: 2500.5, price: 0.0425 }],
+      pricePerLabel: "lb", pricedPerLb: true, breaks: [{ threshold: 1000, price: 0.05 }, { threshold: 2500.5, price: 0.0425 }],
       amount: 55.5,
     },
   ],
@@ -184,7 +184,7 @@ const CASES: Record<string, () => Case> = {
   "a blank quantity (quotedQty null)": () => ({ data: lineWith({ quotedQty: null, totalLbs: null }) }),
   "breaks in pieces": () => ({ data: priceWith({ breaks: [{ threshold: 500, price: 0.12 }, { threshold: 1000, price: 0.1 }] }) }),
   "breaks on an LB row": () => ({
-    data: priceWith({ pricePerLabel: "Per lb", pricedPerLb: true, breaks: [{ threshold: 1000, price: 0.05 }, { threshold: 2500.5, price: 0.0425 }] }),
+    data: priceWith({ pricePerLabel: "lb", pricedPerLb: true, breaks: [{ threshold: 1000, price: 0.05 }, { threshold: 2500.5, price: 0.0425 }] }),
   }),
   "a blank Material": () => ({ data: lineWith({ material: "" }) }),
   "a line with no price rows": () => ({ data: lineWith({ prices: [], surcharges: [] }) }),

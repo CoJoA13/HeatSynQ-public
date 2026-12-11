@@ -1,4 +1,5 @@
 import type { DraftSession } from "./draft-session";
+import { countOf } from "./count-words";
 import type { Adapter, Draft, EditorBinding, EditorKey, Outcome, Stamp, Submission } from "./draft-store";
 import { contractFor, type TemplateConfig, type TemplateDocTypeString } from "./template-contracts";
 import { canvasLayoutSchema } from "./template-contracts/canvas";
@@ -151,7 +152,7 @@ export const documentTemplateRecoveryAdapter: Adapter<DocumentTemplateDraft, Doc
         ...(formats.dateFormat === undefined ? [] : [field("Date format", formats.dateFormat)]),
         field("Logo placement", config.logo ? config.logo.placement.replaceAll("-", " ") : "None"),
         ...(config.logo ? [field("Logo width", String(config.logo.width))] : []), field("Page footer", config.pageFooter ? "Shown" : "Hidden"),
-        field("Layout", config.layout ? `Canvas (${config.layout.items.length} items)` : "Sections")];
+        field("Layout", config.layout ? `Canvas (${countOf(config.layout.items.length, "item", "items")})` : "Sections")];
     };
     return [...describe(data.config), ...(data.stashed ? describe(data.stashed, "Set-aside — ") : [])];
   },

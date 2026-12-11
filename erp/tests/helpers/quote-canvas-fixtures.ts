@@ -158,7 +158,7 @@ export function richQuote(over: Partial<QuotePdfData> = {}): QuotePdfData {
         },
         {
           stepName: "Temper", notes: "", setupCharge: null, unitPrice: 0.08, minimumCharge: null,
-          pricePerLabel: "Per lb", pricedPerLb: true,
+          pricePerLabel: "lb", pricedPerLb: true,
           breaks: [{ threshold: 1000, price: 0.07 }, { threshold: 5000, price: 0.06 }], amount: 80,
         },
       ],

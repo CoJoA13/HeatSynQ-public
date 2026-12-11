@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { truncateAll } from "./helpers/db";
 import { runWithContext } from "@/server/context";
-import { closePeriod, listClosePeriods, preliminaryReport, reopenPeriod } from "@/server/close-periods";
+import { closePeriod, listClosePeriods, monthHasEnded, preliminaryReport, reopenPeriod } from "@/server/close-periods";
 import { finalizeInvoice } from "@/server/invoices";
 import { NOTHING_SHIPPED_FINGERPRINT } from "./helpers/invoice-fingerprint";
 import { HttpError } from "@/server/errors";
@@ -508,5 +508,30 @@ describe("preliminaryReport runs at Repeatable Read (ruling 10, #630)", () => {
     expect(levels.length).toBeGreaterThan(0);
     expect(levels[levels.length - 1]).toBe("RepeatableRead");
     expect(levels).not.toContain("Serializable");
+  });
+});
+
+// #1143 (owner rulings 2026-12-05): closing the month still in progress is allowed, but Close period's
+// question warns while the month has not ended. Whether it has is the server's to say, on the app's
+// UTC day (`todayDateOnly`, the day finalize's period lock dates by, #526), never the browser's.
+describe("whether a month has ended (#1143)", () => {
+  it("a month ends when its last day is over: on the first day of the next one", () => {
+    expect(monthHasEnded(2026, 12, parseDateOnly("2026-12-01"))).toBe(false);
+    expect(monthHasEnded(2026, 12, parseDateOnly("2026-12-31"))).toBe(false); // its last day is still in it
+    expect(monthHasEnded(2026, 12, parseDateOnly("2027-01-01"))).toBe(true);
+    expect(monthHasEnded(2026, 11, parseDateOnly("2026-12-04"))).toBe(true);
+    expect(monthHasEnded(2027, 1, parseDateOnly("2026-12-04"))).toBe(false); // a later month has not begun
+    expect(monthHasEnded(2027, 2, parseDateOnly("2027-01-31"))).toBe(false);
+  });
+
+  it("the preliminary report says so on the server's own day", async () => {
+    const today = todayDateOnly();
+    const cy = today.getUTCFullYear();
+    const cm = today.getUTCMonth() + 1;
+    const prior = cm === 1 ? { y: cy - 1, m: 12 } : { y: cy, m: cm - 1 };
+    const next = cm === 12 ? { y: cy + 1, m: 1 } : { y: cy, m: cm + 1 };
+    expect((await preliminaryReport(cy, cm)).monthEnded).toBe(false);
+    expect((await preliminaryReport(prior.y, prior.m)).monthEnded).toBe(true);
+    expect((await preliminaryReport(next.y, next.m)).monthEnded).toBe(false);
   });
 });

@@ -153,7 +153,7 @@ export function CustomFieldsSection({
                   <button type="button" onClick={() => setValue(r.fieldId, "")}
                           disabled={!canEdit.allowed} title="Clear this field (unset)"
                           className="text-xs text-ink-500 underline">
-                    clear
+                    Clear
                   </button>
                 )}
               </span>

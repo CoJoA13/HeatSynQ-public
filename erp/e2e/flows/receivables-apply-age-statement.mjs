@@ -150,6 +150,8 @@ export async function run(page, shot, ctx) {
   const depositDate = page.getByLabel("Deposit date", { exact: true });
   assert.equal(await depositDate.evaluate((el) => el === document.activeElement), true,
     "the header's New batch button puts the cursor in Deposit date");
+  // #1145: the box already holds today's date, the app's UTC day, before anything is typed.
+  assert.equal(await depositDate.inputValue(), today, "Deposit date starts at today's date (UTC)");
   await depositDate.fill(today);
   assert.equal(batchPosts, 0, "the header's New batch button creates nothing");
   page.off("request", countPosts);
@@ -182,11 +184,15 @@ export async function run(page, shot, ctx) {
   await page.locator("label", { hasText: "Payment type" }).locator("select").selectOption(fixtures.arPaymentTypeId);
   await page.getByLabel("Amount", { exact: true }).fill("700.00");
   await page.getByLabel("Check #", { exact: true }).fill("E2E-1001");
-  await page.getByLabel("Received date", { exact: true }).fill(today);
+  // #1145: Received date starts at today's date (UTC) too, and goes back to it once the payment lands.
+  const receivedDate = page.getByLabel("Received date", { exact: true });
+  assert.equal(await receivedDate.inputValue(), today, "Received date starts at today's date (UTC)");
+  await receivedDate.fill(today);
   await page.getByRole("button", { name: "Add payment", exact: true }).click();
 
   const paymentRow = page.locator("tr").filter({ has: page.getByText(fixtures.arPaymentTypeName, { exact: true }) });
   await paymentRow.waitFor({ state: "visible", timeout: 15000 });
+  await waitForValue(receivedDate, today); // after Add payment lands, Received date reads today's date again
   await shot("payment-added");
 
   // --- Apply: a partial payment + a small write-off, leaving an on-account remainder (see the

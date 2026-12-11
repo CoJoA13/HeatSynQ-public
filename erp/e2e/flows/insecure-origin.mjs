@@ -45,7 +45,7 @@ export async function run(page, shot, ctx) {
   const code = f.stepCodeB; // never stepCodeA: see the header
 
   const part = await mutate(page, ctx, "/api/parts", {
-    customerId: f.orderCustomerId, partNumber: f.insecurePartNumber, eachWeight: 127, loadQty: 15,
+    customerId: f.orderCustomerId, partNumber: f.insecurePartNumber, eachWeight: 112, loadQty: 15,
   });
   assert.equal(typeof part.id, "string", "The owned part must be created");
 
@@ -105,7 +105,7 @@ export async function run(page, shot, ctx) {
   // Save charges captures the submission's. The part is orderable now that step 1 saved.
   const created = await mutate(page, ctx, "/api/orders", {
     clientRequestId: randomUUID(), customerId: f.orderCustomerId, poNumber: "INSECURE-ORIGIN",
-    lines: [{ partId: part.id, qty: 31, weight: 3937 }],
+    lines: [{ partId: part.id, qty: 31, weight: 3472 }],
   });
   const orderId = created.order?.id;
   assert.equal(typeof orderId, "string", "The owned order must be created");

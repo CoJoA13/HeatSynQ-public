@@ -23,6 +23,8 @@ export type ContinuitySchedule = {
 };
 export type PreliminaryReport = ClosePeriodKey & {
   schedule: ContinuitySchedule; unpostedBatchCount: number; alreadyClosed: boolean;
+  /** False while the month is still in progress (or has not begun), on the server's day (#1143). */
+  monthEnded: boolean;
 };
 /** The readiness gaps as the screen stores them: with the period they were read for. */
 export type PeriodReadiness = ClosePeriodKey & { gaps: ReadinessGap[] };
@@ -118,6 +120,21 @@ export function closeTitle(input: {
 export function messageFor(message: PeriodMessage | null, period: ClosePeriodKey | null): string | null {
   if (message === null || period === null || !samePeriod(message, period)) return null;
   return message.text;
+}
+
+/** What Close period asks before it closes (#1143; worded by the owner 2026-12-05): one question for
+ *  every month, a closed or reopened one too, naming the month as the screen names it (`label`) and
+ *  what closing locks. While the month has not ended (`monthEnded`, the preliminary read's answer on
+ *  the server's day), the owner's warning line follows. Not red (the owner's ruling), as Post batch and
+ *  Export's question are not. */
+export function closeConfirm(label: string, monthEnded: boolean): { title: string; body: string; confirm: string } {
+  const locks = "Postings will not be allowed into it until it is reopened.";
+  return {
+    title: `Close ${label}?`,
+    body: monthEnded ? locks
+      : `${locks}\n\n${label} has not ended yet. Until it is reopened, nothing dated in it can post — not even an invoice finalized today.`,
+    confirm: "Close period",
+  };
 }
 
 /** What Export to GL asks before an export that reverses events already exported (owner ruling R25,

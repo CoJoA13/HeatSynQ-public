@@ -300,7 +300,7 @@ breaks. The process step stays."*
 
 **The setup charge sits on top of the minimum, never inside it.** The work is priced, the minimum is
 applied if the work comes to less, and then setup is added. A $50 minimum with a $25 setup on a
-small job bills $75.
+small job bills $75. That is how a quote prices each line. An invoice charges the minimum once per order instead, across every line on the same step, on a line of its own (chapter 6).
 
 ### Price breaks
 
@@ -366,10 +366,10 @@ If the shop needs to record something the app has no box for — a customer's dr
 nadcap flag, a re-qualification date — an administrator defines it once under **Part custom fields**
 (chapter 12) and it appears on every part.
 
-Fields can be **TEXT**, **NUMBER**, **DATE** or **CHECKBOX**. Unlike the rest of the screen this
+Fields can be **Text**, **Number**, **Date** or **Checkbox**. Unlike the rest of the screen this
 section is a batch save: fill in what you need and press **Save custom fields**.
 
-A tick box you have touched counts as filled in, even when unticked. That is what the small **clear**
+A tick box you have touched counts as filled in, even when unticked. That is what the small **Clear**
 link beside it is for — it returns the field to genuinely unset, which is what an administrator needs
 before the field's type can be changed or the field retired.
 

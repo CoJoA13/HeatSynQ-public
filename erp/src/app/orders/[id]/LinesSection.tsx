@@ -37,6 +37,7 @@ import { partOptions } from "@/lib/menu-options";
 import { addRowEnter } from "@/lib/add-row-enter";
 import { focusAddedRowOnceKnown, newRowKey } from "@/lib/focus-new-row";
 import { permissionPhrase } from "@/lib/permission-words";
+import { hasPartName } from "@/lib/part-label";
 
 function lineLabel(line: OrderLine): string {
   return line.position === 1 ? "Lead" : `Line ${line.position}`;
@@ -124,7 +125,7 @@ function LineQuoteRepick({
     return (
       <span className="ml-2 text-xs text-ink-500">
         Re-pick requires {permissionPhrase(["orders.view"])}.{" "}
-        <button onClick={onClose} className={LINK}>close</button>
+        <button onClick={onClose} className={LINK}>Close</button>
       </span>
     );
   }
@@ -132,7 +133,7 @@ function LineQuoteRepick({
     return (
       <span className="ml-2 text-xs text-accent-600">
         Could not check quotes: {fetchError}{" "}
-        <button onClick={onClose} className={LINK}>close</button>
+        <button onClick={onClose} className={LINK}>Close</button>
       </span>
     );
   }
@@ -164,7 +165,7 @@ function LineQuoteRepick({
           {line.quoteLineId !== null && <option value="none">No quote</option>}
         </select>
       )}
-      <button onClick={onClose} disabled={saving} className={LINK}>close</button>
+      <button onClick={onClose} disabled={saving} className={LINK}>Close</button>
     </span>
   );
 }
@@ -730,7 +731,7 @@ export function LinesSection({
                       <span className="text-xs text-ink-500">Line {line.position}</span>
                     )}
                   </td>
-                  <td className="font-mono">{line.part.customer.code} · {line.part.partNumber} <span className="font-sans text-ink-500">— {line.part.name}</span></td>
+                  <td className="font-mono">{line.part.customer.code} · {line.part.partNumber}{hasPartName(line.part.name) && <> <span className="font-sans text-ink-500">— {line.part.name}</span></>}</td>
                   <td>
                     <input value={qty.text} inputMode="numeric" onFocus={(e) => noteFocus(qtyKey, e)}
                            disabled={editGate.disabled} title={editGate.title}
@@ -785,7 +786,7 @@ export function LinesSection({
                       <button onClick={() => setRepickLineId(line.id)}
                               disabled={editGate.disabled} title={editGate.title}
                               className={`${LINK} ml-2 text-xs`}>
-                        change
+                        Change
                       </button>
                     )}
                   </td>

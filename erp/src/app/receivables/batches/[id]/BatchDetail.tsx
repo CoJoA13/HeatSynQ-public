@@ -548,7 +548,9 @@ export function BatchDetail({ id }: { id: string }) {
   const [payTypeId, setPayTypeId] = useState("");
   const [payAmount, setPayAmount] = useState("");
   const [payReference, setPayReference] = useState("");
-  const [payReceivedDate, setPayReceivedDate] = useState("");
+  // #1145 (owner 2026-12-05): Received date starts at today's date, the app's UTC day (#526), kept
+  // from the moment the page opened, and goes back to the then-current today after each payment.
+  const [payReceivedDate, setPayReceivedDate] = useState(() => formatDateOnly(todayDateOnly()));
   const [addingPayment, setAddingPayment] = useState(false);
   // Add payment's own message, under its form (owner ruling R1, P6 step 5b), never the banner.
   const [addPaymentMessage, setAddPaymentMessage] = useState<string | null>(null);
@@ -577,7 +579,7 @@ export function BatchDetail({ id }: { id: string }) {
           reference: payReference, receivedDate: payReceivedDate,
         }),
       }));
-      setPayCustomerId(""); setPayTypeId(""); setPayAmount(""); setPayReference(""); setPayReceivedDate("");
+      setPayCustomerId(""); setPayTypeId(""); setPayAmount(""); setPayReference(""); setPayReceivedDate(formatDateOnly(todayDateOnly()));
       setAddPaymentMessage(null);
       // Ruling 3 (the owner's answer of 2026-11-30): a new payment's row has no box, so the cursor
       // goes back to the Add payment row's first box, ready for the next.

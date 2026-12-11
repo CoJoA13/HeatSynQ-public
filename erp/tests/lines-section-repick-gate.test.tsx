@@ -10,7 +10,7 @@ import type { OrderLine } from "../src/app/orders/[id]/page";
 // its edit gate is open. tests/lines-section-wiring.test.ts pins that condition in the source; this
 // file shows what it puts on screen.
 //
-// vitest has no DOM, so nothing here clicks "change". The line whose re-pick is open is injected
+// vitest has no DOM, so nothing here clicks "Change". The line whose re-pick is open is injected
 // through the `useState` seam below (the lines-section-offer.test.tsx precedent). A static render
 // runs no effect, so a mounted re-pick shows its first state, "Loading…", which nothing
 // else in the section renders. The first case asserts that text for the seeded line, which is what
@@ -64,10 +64,10 @@ function rows(repickLineId: string, editGate: Gate): string[] {
     seeded.repickLineId = null;
   }
 }
-const CHANGE = /<button\b[^>]*>change<\/button>/;
+const CHANGE = /<button\b[^>]*>Change<\/button>/;
 
 describe("LinesSection: an open quote re-pick and the edit gate (#472)", () => {
-  it("under an open gate the opened line shows its re-pick, and the other line its change button", () => {
+  it("under an open gate the opened line shows its re-pick, and the other line its Change button", () => {
     const [lead, rider] = rows("L2", open);
     expect(rider).toContain("Loading…");
     expect(rider).not.toMatch(CHANGE);
@@ -78,7 +78,7 @@ describe("LinesSection: an open quote re-pick and the edit gate (#472)", () => {
     expect(change![0]).not.toContain("title=");
   });
 
-  it("under a gate that has closed, the opened line shows the change button again, greyed and titled with the gate's reason", () => {
+  it("under a gate that has closed, the opened line shows the Change button again, greyed and titled with the gate's reason", () => {
     const [lead, rider] = rows("L2", invoiced);
     expect(rider).not.toContain("Loading…");
     for (const row of [lead, rider]) {

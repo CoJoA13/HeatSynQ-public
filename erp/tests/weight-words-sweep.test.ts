@@ -206,7 +206,7 @@ describe("the three rules, on small sources", () => {
     ["a sentence that starts with the word", 'const s = "Weight does not count.";'],
     ["money per pound", 'const u = { LB: "Per lb" };'],
     ["\"net\" for money", 'const m = "Invoiced — net total"; const h = <th>Net</th>; const b = "Net balance:";'],
-    ["\"lb\", the unit", 'const s = `${n} lb`; const t = "1,905.00 lb";'],
+    ["\"lb\", the unit", 'const s = `${n} lb`; const t = "1,680.00 lb";'],
     ["\"lbs\" inside another word", 'const s = "bulbs"; const t = "albs"; const u = "lbsx";'],
     ["a line comment", '// 5 lbs already shipped\nconst s = "ok";'],
     ["a block comment", 'const s = /* Ship now lbs */ "ok";'],

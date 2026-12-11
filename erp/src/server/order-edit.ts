@@ -34,6 +34,7 @@ import { CERT_SCOPES } from "../lib/cert-constants";
 import { INVOICE_FREEZE } from "../lib/invoice-freeze";
 import { LINE_NOT_FOUND } from "../lib/line-removals";
 import { trafficSettings } from "./order-board";
+import { settleable } from "./order-settle";
 import {
   LINE, SERIAL_ITEM, CONTAINER_ITEM, CHARGE_ITEM, LINE_QTY,
   parseDate, lineLabel, shipmentBlockerTail, resolveLineParts, resolveQuoteLinks, createSerials,
@@ -49,7 +50,9 @@ import {
  *  guard's reader also loads the order number, with a second statement this read has no use for. */
 export async function getOrder(id: string): Promise<OrderRead> {
   const detail = await readDetail(prisma, id, await trafficSettings());
-  return { ...detail, finalizedInvoiceId: await finalizedInvoiceIdFor(prisma, id) };
+  const finalizedInvoiceId = await finalizedInvoiceIdFor(prisma, id);
+  // #1180: asked of a Reopened order alone, so no other order's read gains a statement.
+  return { ...detail, finalizedInvoiceId, settleable: await settleable(detail.status, finalizedInvoiceId) };
 }
 
 // -------------------------------------------------------------------------------------------

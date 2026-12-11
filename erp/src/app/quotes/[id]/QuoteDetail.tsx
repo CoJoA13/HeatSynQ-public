@@ -80,6 +80,7 @@ import { inMenuOrder } from "@/lib/menu-order";
 import { addRowEnter } from "@/lib/add-row-enter";
 import { focusAddedRow, newRowKey } from "@/lib/focus-new-row";
 import { denialSentence } from "@/lib/permission-words";
+import { hasPartName } from "@/lib/part-label";
 
 // Picker option slices (local mirrors, never src/server/** imports — CLAUDE.md).
 type ContactOption = { id: string; name: string; active: boolean };
@@ -777,7 +778,7 @@ export function QuoteDetail({ id }: { id: string }) {
               <div className="block">
                 Part
                 <div className="mt-1 rounded border bg-surface-50 px-2 py-1" title={linkLockTitle}>
-                  <span className="font-mono">{display?.partNumber}</span> — {display?.name}
+                  <span className="font-mono">{display?.partNumber}</span>{hasPartName(display?.name) && <> — {display.name}</>}
                 </div>
               </div>
             ) : (
@@ -911,7 +912,7 @@ export function QuoteDetail({ id }: { id: string }) {
         {line.prices.length === 0 && (
           <p className="mb-2 text-sm text-ink-500">
             No priced operations yet — an empty agreement invoices as needs-price, never part
-            prices (ruling 4).
+            prices.
           </p>
         )}
         <div className="mb-2 space-y-3">
@@ -1143,7 +1144,7 @@ export function QuoteDetail({ id }: { id: string }) {
             Their stored links keep pricing them — invoices for these orders will still use this
             quote&apos;s rows (judged at link time).
           </p>
-          <button onClick={() => setCloseWarning(null)} className="text-ink-500">dismiss</button>
+          <button onClick={() => setCloseWarning(null)} className="text-ink-500">Dismiss</button>
         </div>
       )}
       {blocked && (

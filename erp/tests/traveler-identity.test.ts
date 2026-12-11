@@ -5,12 +5,12 @@ import { printExpectationFor } from "@/server/traveler-identity";
 const saved: PrintExpectationInput = {
   id: "order-demo-008", customerId: "customer-demo",
   lines: [
-    { partId: "part-lead", revisionNumber: 1, qty: 20, weight: 2540 },
-    { partId: "part-rider", revisionNumber: null, qty: 10, weight: 1270 },
+    { partId: "part-lead", revisionNumber: 1, qty: 20, weight: 2240 },
+    { partId: "part-rider", revisionNumber: null, qty: 10, weight: 1120 },
   ],
   loads: [
-    { loadNumber: 1, qty: 15, weight: 1905 },
-    { loadNumber: 2, qty: 15, weight: 1905 },
+    { loadNumber: 1, qty: 15, weight: 1680 },
+    { loadNumber: 2, qty: 15, weight: 1680 },
   ],
 };
 
@@ -29,7 +29,7 @@ describe("saved traveler print identity", () => {
     expect(printExpectationFor(reordered)).toBe(printExpectationFor(saved));
     expect(reordered.loads.map((load) => load.loadNumber)).toEqual([2, 1]);
     expect(printExpectationFor(saved)).toMatch(/^[a-f0-9]{64}$/);
-    expect(JSON.parse(canonicalPrintExpectation(saved)).lines[0].weightCents).toBe("254000");
+    expect(JSON.parse(canonicalPrintExpectation(saved)).lines[0].weightCents).toBe("224000");
   });
 
   it.each(["line", "load"])("a one-cent %s change changes the expectation", (target) => {

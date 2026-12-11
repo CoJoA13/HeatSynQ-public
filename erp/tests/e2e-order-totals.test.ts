@@ -14,11 +14,11 @@ type Pass = { caption: string | null; tag: string | null; rows: { heading: strin
   notes: string[]; weighed: string[]; paragraphs: number };
 
 const ROWS = [
-  { heading: "Parts", cells: ["30", "3,810.00", "", ""] },
+  { heading: "Parts", cells: ["30", "3,360.00", "", ""] },
   { heading: "Containers", cells: ["Not entered", "", "Incomplete", ""] },
-  { heading: "Order", cells: ["", "3,810.00", "Incomplete", "Not available"] },
+  { heading: "Order", cells: ["", "3,360.00", "Incomplete", "Not available"] },
 ];
-/** One container row with no Pieces and no Tare each, on an order of 30 pieces and 3,810.00 lb. */
+/** One container row with no Pieces and no Tare each, on an order of 30 pieces and 3,360.00 lb. */
 const pass = (over: Partial<Pass> = {}): Pass => ({ caption: "Order totals", tag: null, rows: ROWS,
   notes: ["1 row has no Tare each"], weighed: [], paragraphs: 1, ...over });
 /** That pass as a reading. */
@@ -76,7 +76,7 @@ describe("orderTotalsBlock and readTotals (e2e/lib/order-totals.mjs)", () => {
   });
 
   it("gives null for no note, the tag when there is one, and each weighed line in order", async () => {
-    const weighed = ["Weighed net 3,937.00 lb · 127.00 lb over", "Implied pieces 31 · 1 over"];
+    const weighed = ["Weighed net 3,472.00 lb · 112.00 lb over", "Implied pieces 31 · 1 over"];
     expect(await readTotals(block(pass({ notes: [], weighed, paragraphs: 2 })))).toEqual({ ...READING, note: null, weighed });
     expect(await readTotals(block(pass({ tag: "Unsaved totals" })))).toEqual({ ...READING, tag: "Unsaved totals" });
   });
@@ -85,7 +85,7 @@ describe("orderTotalsBlock and readTotals (e2e/lib/order-totals.mjs)", () => {
     ["has no caption", { caption: null }],
     ["has two rows", { rows: ROWS.slice(0, 2) }],
     ["has its rows out of order", { rows: [ROWS[1], ROWS[0], ROWS[2]] }],
-    ["has a row of three cells", { rows: [ROWS[0], ROWS[1], { heading: "Order", cells: ["", "3,810.00", "Incomplete"] }] }],
+    ["has a row of three cells", { rows: [ROWS[0], ROWS[1], { heading: "Order", cells: ["", "3,360.00", "Incomplete"] }] }],
     ["has two status paragraphs", { notes: ["1 row has no Pieces", "1 row has no Tare each"], paragraphs: 2 }],
     ["has a paragraph that is neither the note nor a weighed line", { paragraphs: 2 }],
   ])("refuses a pass that %s", async (_what, over) => {
@@ -104,7 +104,7 @@ describe("waitForTotals (e2e/lib/order-totals.mjs)", () => {
   it.each<[string, Record<string, unknown>]>([
     ["a note that must be gone", { rows: READING.rows, note: null }],
     ["a tag that is not there", { rows: READING.rows, tag: "Unsaved totals" }],
-    ["a weighed line that is not there", { rows: READING.rows, weighed: ["Weighed net 3,937.00 lb"] }],
+    ["a weighed line that is not there", { rows: READING.rows, weighed: ["Weighed net 3,472.00 lb"] }],
     ["one row of the three", { rows: { Parts: ROWS[0].cells } }],
   ])("holds every key it is given, whole: %s", async (_what, expected) => {
     await expect(waitForTotals(block(pass()), expected, 300)).rejects.toMatchObject({
@@ -156,6 +156,6 @@ describe("waitForTotals (e2e/lib/order-totals.mjs)", () => {
 
 describe("pounds (e2e/lib/order-totals.mjs)", () => {
   it("prints a weight as the screens do: grouped, with two decimals", () => {
-    expect([3810, 60, 1234.5, 0].map((weight) => pounds.format(weight))).toEqual(["3,810.00", "60.00", "1,234.50", "0.00"]);
+    expect([3360, 60, 1234.5, 0].map((weight) => pounds.format(weight))).toEqual(["3,360.00", "60.00", "1,234.50", "0.00"]);
   });
 });

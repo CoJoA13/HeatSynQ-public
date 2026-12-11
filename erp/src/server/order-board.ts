@@ -11,16 +11,21 @@ import { prisma } from "./db";
 import { HttpError } from "./errors";
 import { toXlsx } from "./excel";
 import { getSetting } from "./settings";
+import { ID_CHUNK_SIZE, inChunks, shippedTotals } from "./ship-ledger";
 import { LIST_WINDOW, cutToWindow, type ListWindow } from "../lib/list-window";
 import { formatDateOnly, parseDateOnly, todayDateOnly } from "../lib/business-days";
 import { computeLight, LIGHT_LABELS, type TrafficLight } from "../lib/traffic-light";
 import { NET_WEIGHT_LB } from "../lib/weight-terms";
 
 export type BoardRow = {
-  id: string; orderNumber: number; customerCode: string; customerName: string;
+  id: string; orderNumber: number; customerId: string; customerCode: string; customerName: string;
   leadPartNumber: string; poNumber: string; vsOrderNumber: string;
   /** Σ over the order's lines. */
   qty: number; weight: number;
+  /** Σ over the order's lines of the pieces on LIVE shipments, through the ship ledger's one
+   *  derivation (`shippedTotals`): a voided shipment counts nothing, a reversal nets out, and an
+   *  over-shipment shows as it is (#1146, owner ruling 2026-12-08). */
+  shipped: number;
   receivedDate: string; requestDate: string; targetDate: string | null;
   status: OrderStatus; voided: boolean; light: TrafficLight;
   loadCount: number; linked: boolean;
@@ -64,11 +69,11 @@ function parseDate(value: string, field: string): Date {
 const BOARD_SELECT = {
   id: true, orderNumber: true, poNumber: true, vsOrderNumber: true,
   receivedDate: true, requestDate: true, targetDate: true, status: true,
-  deletedAt: true, linkGroupId: true,
+  deletedAt: true, linkGroupId: true, customerId: true,
   customer: { select: { code: true, name: true } },
   lines: {
     orderBy: { position: "asc" },
-    select: { position: true, qty: true, weight: true, part: { select: { partNumber: true } } },
+    select: { id: true, position: true, qty: true, weight: true, part: { select: { partNumber: true } } },
   },
   _count: { select: { loads: true } },
 } satisfies Prisma.OrderSelect;
@@ -157,17 +162,23 @@ async function readBoard(filter: OrderFilter, take?: number): Promise<BoardRow[]
   const traffic = await trafficSettings();
   const today = todayDateOnly();
   const rows = await prisma.order.findMany({ where, select: BOARD_SELECT, orderBy, ...(take === undefined ? {} : { take }) });
+  // The unbounded read (the export) can name more lines than one statement may bind, so the
+  // shipped sum reads in slices; each slice is the ledger's own derivation, never a copy of it.
+  const lineIds = rows.flatMap((row) => row.lines.map((l) => l.id));
+  const shipped = new Map(await inChunks(lineIds, ID_CHUNK_SIZE,
+    async (ids) => [...(await shippedTotals(prisma, ids)).entries()]));
 
   return rows.map((row) => {
     const cents = row.lines.reduce((sum, l) => sum + Math.round(l.weight.toNumber() * 100), 0);
     const lead = row.lines.find((l) => l.position === 1);
     return {
-      id: row.id, orderNumber: row.orderNumber,
+      id: row.id, orderNumber: row.orderNumber, customerId: row.customerId,
       customerCode: row.customer.code, customerName: row.customer.name,
       leadPartNumber: lead?.part.partNumber ?? "",
       poNumber: row.poNumber, vsOrderNumber: row.vsOrderNumber,
       qty: row.lines.reduce((sum, l) => sum + l.qty, 0),
       weight: cents / 100,
+      shipped: row.lines.reduce((sum, l) => sum + (shipped.get(l.id)?.qty ?? 0), 0),
       receivedDate: formatDateOnly(row.receivedDate),
       requestDate: formatDateOnly(row.requestDate),
       targetDate: row.targetDate === null ? null : formatDateOnly(row.targetDate),
@@ -202,6 +213,8 @@ const BOARD_COLUMNS = [
   { key: "leadPartNumber", header: "Lead part" },
   { key: "poNumber", header: "PO" },
   { key: "qty", header: "Qty" },
+  // #1146: pieces on live shipments, a number (owner ruling 2026-12-08, round 2 §3c).
+  { key: "shipped", header: "Shipped" },
   { key: "weight", header: NET_WEIGHT_LB },
   { key: "receivedDate", header: "Received" },
   { key: "requestDate", header: "Request" },

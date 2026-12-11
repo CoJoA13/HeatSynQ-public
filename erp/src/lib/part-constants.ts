@@ -4,9 +4,21 @@ export type PricePerValue = (typeof PRICE_PER)[number];
 export const PRICE_PER_LABELS: Record<PricePerValue, string> = {
   EACH: "Each", LB: "Per lb", PER_100: "Per 100", PER_1000: "Per 1,000", LOT: "Lot (flat)",
 };
+/** The basis as the invoice and the quote print it after their `price_per` label (#1137 item 2, owner rulings
+ *  2026-12-04 for the invoice and 2026-12-05 for the quote): "Price per Each", "Price per lb", "Price per 100",
+ *  "Price per 1,000", "Price per Lot". The screens' names above read as options on their own, and pasted after
+ *  "Price per" they printed "Price per Per lb"; the paper keeps its own words here and the screens keep theirs, so
+ *  do not fold the two back into one map. It lives here, not in a builder, because no builder writes "lb" itself
+ *  (tests/printed-unit-sweep.test.ts): the word comes with the data, through `invoicePdfDataFromDetail`
+ *  (`invoices.ts`, the print path's and `readInvoicePdfData`'s) and `readQuotePdfData` (`quotes.ts`). */
+export const PRICE_PER_PAPER_LABELS: Record<PricePerValue, string> = {
+  EACH: "Each", LB: "lb", PER_100: "100", PER_1000: "1,000", LOT: "Lot",
+};
 
 export const PART_FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "CHECKBOX"] as const;
 export type PartFieldTypeValue = (typeof PART_FIELD_TYPES)[number];
+/** Each type as the Part fields screen names it (#1147 item 5c). */
+export const PART_FIELD_TYPE_LABELS: Record<PartFieldTypeValue, string> = { TEXT: "Text", NUMBER: "Number", DATE: "Date", CHECKBOX: "Checkbox" };
 
 /** Column order for spreadsheet paste (Task 9), as the schema keys them; the hint above the paste
  *  box and the too-many-columns sentence name them by `PART_PASTE_LABELS` (`part-boxes.ts`).

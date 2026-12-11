@@ -649,10 +649,10 @@ export function ReferenceTable({ kind, holds, selector }: {
               </td>
               <td className="p-2 text-right">
                 <button onClick={() => setOpenHistory(openHistory === r.id ? null : r.id)}
-                        className="mr-3 text-xs text-ink-500">history</button>
+                        className="mr-3 text-xs text-ink-500">History</button>
                 <button onClick={() => remove(r)} disabled={canDelete.disabled} title={canDelete.title}
                         className="text-xs text-red-600">
-                  delete
+                  Delete
                 </button>
                 {openHistory === r.id && <HistoryPanel entity={kind} entityId={r.id} perms={perms} permsError={permsError} />}
               </td>

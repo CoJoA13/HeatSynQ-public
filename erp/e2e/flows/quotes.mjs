@@ -441,12 +441,12 @@ export async function run(page, shot, ctx) {
   await shot("order-hub-linked-quote");
 
   // ---------------------------------------------------------------------------------------
-  // 6. Ship complete, then raise the DRAFT invoice; its one operation row names "Quote #N"
-  //    and nothing needs a price (tier-1 wholesale substitution — the part has NO PartPrice,
-  //    so the priced row can only be the quote's, and the amount is the quote's arithmetic in
-  //    the 5A "Setup … Plus / Price per … Or / Minimum" reading: 25.00 setup + max(10 × 4.50,
-  //    50.00 minimum) = 75 — the minimum beats the 45.00 unit total, and the 100-piece break is
-  //    not reached).
+  // 6. Ship complete, then raise the DRAFT invoice; its operation row names "Quote #N" and
+  //    nothing needs a price (tier-1 wholesale substitution — the part has NO PartPrice, so the
+  //    priced row can only be the quote's). The quote's arithmetic, with the minimum charged once
+  //    per order on its own line (#1111): the part's row is 10 × 4.50 + 25.00 setup = 70, and the
+  //    minimum line is the 50.00 minimum less the 45.00 of work = 5, still 75 in all (the
+  //    100-piece break is not reached).
   // ---------------------------------------------------------------------------------------
   await startNewShipment(page, ctx, fixtures.quoteCustomerId, [order]);
   const panel = orderPanel(page, `#${order.number}`);
@@ -477,13 +477,19 @@ export async function run(page, shot, ctx) {
 
   // The heading uses the parent read; the line grid admits its own fresh record/access read.
   // Wait for this quote's source in the admitted grid before taking row-count snapshots.
-  await page.getByText(`Quote #${quote.number}`, { exact: true }).waitFor({ state: "visible" });
-  assert.equal(await page.locator("td", { hasText: "Operation" }).count(), 1,
-    "the quote's single priced operation must produce exactly one OPERATION row");
+  // #1111: the minimum is charged once per order on a line of its own, sourced from the quote row
+  // too, so two rows name this quote: the part's operation and its minimum line.
+  await page.getByText(`Quote #${quote.number}`, { exact: true }).first().waitFor({ state: "visible" });
+  assert.equal(await page.getByText(`Quote #${quote.number}`, { exact: true }).count(), 2,
+    "the part's operation and its minimum line both name the quote as their source");
+  assert.equal(await page.locator("td", { hasText: "Operation" }).count(), 2,
+    "the quote's single priced operation must produce one OPERATION row and one minimum line");
   assert.equal(await page.locator("td", { hasText: "needs price" }).count(), 0,
     "the quote-priced line must resolve — the part has no PartPrice, so needs-price here would mean the link failed");
-  const opRow = page.locator("tr").filter({ has: page.locator("td", { hasText: "Operation" }) });
-  await waitForValue(opRow.getByLabel(/amount$/), "75");
+  const opRows = page.locator("tr").filter({ has: page.locator("td", { hasText: "Operation" }) });
+  // The part's row: 10 × 4.50 + 25.00 setup; the minimum line: the 50.00 minimum less the 45.00 of work.
+  await waitForValue(opRows.nth(0).getByLabel(/amount$/), "70");
+  await waitForValue(opRows.nth(1).getByLabel(/amount$/), "5");
   await shot("invoice-draft-quote-sourced");
   // DELIBERATELY not finalized — see the file header (close warning + closed month + close scope).
 

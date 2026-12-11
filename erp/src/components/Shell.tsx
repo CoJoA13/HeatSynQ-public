@@ -22,6 +22,7 @@ import { useDraftCount } from "@/lib/use-recoverable-draft";
 import type { NavigationAttempt } from "@/lib/navigation-attempts";
 import { captureDiscardNavigation, invalidateDiscardNavigation, confirmDiscard } from "@/lib/use-unsaved-section";
 import { newId } from "@/lib/client-id";
+import { partLabel } from "@/lib/part-label";
 
 type Me = { id: string; displayName: string; permissions: string[] };
 
@@ -595,7 +596,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           <button key={p.id} type="button" onMouseDown={(e) => e.preventDefault()}
                                   onClick={() => selectResult(`/parts/${p.id}`)}
                                   {...optionProps(results.orders.length + index)}>
-                            {p.customerCode} · {p.partNumber} — {p.name}
+                            {p.customerCode} · {partLabel(p.partNumber, p.name, " — ")}
                           </button>
                         ))}
                       </div>

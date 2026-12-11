@@ -13,9 +13,9 @@ import { orderTotalsBlock, pounds, waitForTotals } from "../lib/order-totals.mjs
  *  query never consumed is left for the flow's own checks to report. */
 
 // The weighed order this flow keys (the weights design §10.5): 30 pieces, in 6 containers that
-// weigh 10 lb each when empty, on a scale that reads 3,997 lb. The container row's Pieces is the
+// weigh 10 lb each when empty, on a scale that reads 3,532 lb. The container row's Pieces is the
 // parts' 30 by the time these figures are read.
-const WEIGHED = { pieces: 30, containers: 6, tareEachLb: 10, scaleGrossLb: 3997 };
+const WEIGHED = { pieces: 30, containers: 6, tareEachLb: 10, scaleGrossLb: 3532 };
 
 /**
  * What the order totals read for that order: the table's three rows, the two weighed lines under
@@ -78,14 +78,14 @@ export async function run(page, shot, ctx) {
   await waitForValue(type, ctx.fixtures.containerTypeId);
   await keyboardFill(page, page.getByLabel("Container 1 count", { exact: true }), "6");
   const save = page.getByRole("button", { name: "Save only", exact: true });
-  // Order totals, under the container rows. The one part line is 30 pieces at 127 lb each:
-  // 3,810.00 lb. The fixture's container type has no default tare each and none is typed here, so
+  // Order totals, under the container rows. The one part line is 30 pieces at 112 lb each:
+  // 3,360.00 lb. The fixture's container type has no default tare each and none is typed here, so
   // in all three states below both Tare cells read Incomplete, the note counts the row, and there
   // is no gross. Only the containers' pieces move: nothing stated, then 24, then 30.
   const entryTotalsBlock = orderTotalsBlock(page);
   const untaredTotals = containerPieces => ({
-    rows: { Parts: ["30", "3,810.00", "", ""], Containers: [containerPieces, "", "Incomplete", ""],
-      Order: ["", "3,810.00", "Incomplete", "Not available"] },
+    rows: { Parts: ["30", "3,360.00", "", ""], Containers: [containerPieces, "", "Incomplete", ""],
+      Order: ["", "3,360.00", "Incomplete", "Not available"] },
     note: "1 row has no Tare each", weighed: [],
   });
   await waitForTotals(entryTotalsBlock, untaredTotals("Not entered"));
@@ -167,8 +167,8 @@ export async function run(page, shot, ctx) {
   })), { tag: "SPAN", classes: "", inLink: false, last: true },
   "The weighed figure is the top line's last figure, as plain text: a span with no class, not inside a link");
   const saved = await readJson(page, ctx, `/api/orders/${first.order.id}`);
-  assert.deepEqual(loadsOnly(saved.loads), [{ loadNumber: 1, qty: 15, weight: 1905 }, { loadNumber: 2, qty: 15, weight: 1905 }]);
-  assert.deepEqual(saved.lines.map(({ qty, weight }) => ({ qty, weight })), [{ qty: 30, weight: 3810 }]);
+  assert.deepEqual(loadsOnly(saved.loads), [{ loadNumber: 1, qty: 15, weight: 1680 }, { loadNumber: 2, qty: 15, weight: 1680 }]);
+  assert.deepEqual(saved.lines.map(({ qty, weight }) => ({ qty, weight })), [{ qty: 30, weight: 3360 }]);
   assert.deepEqual(
     saved.containers.map((row) => ({ count: row.count, pieces: row.pieces, tareEach: row.tareEach, scaleGross: row.scaleGross })),
     [{ count: WEIGHED.containers, pieces: WEIGHED.pieces, tareEach: WEIGHED.tareEachLb, scaleGross: WEIGHED.scaleGrossLb }]);
@@ -187,7 +187,7 @@ export async function run(page, shot, ctx) {
   await openHubTabSettled(page, hubTabLabel("loads"));
   const secondDoc = await archiveEvidence(page, ctx, second, [1, 3], shot, "selected-loads", true);
   assert.deepEqual(loadsOnly((await readJson(page, ctx, `/api/orders/${second.order.id}`)).loads), [
-    { loadNumber: 1, qty: 15, weight: 1905 }, { loadNumber: 2, qty: 15, weight: 1905 }, { loadNumber: 3, qty: 1, weight: 127 },
+    { loadNumber: 1, qty: 15, weight: 1680 }, { loadNumber: 2, qty: 15, weight: 1680 }, { loadNumber: 3, qty: 1, weight: 112 },
   ]);
   const printedUrl = page.url();
   await page.reload();
@@ -206,7 +206,7 @@ export async function run(page, shot, ctx) {
   await waitPlan(page, 3);
   const adjusted = await saveEntry(page, ctx);
   assert.deepEqual(loadsOnly((await readJson(page, ctx, `/api/orders/${adjusted.order.id}`)).loads), [
-    { loadNumber: 1, qty: 10, weight: 1270 }, { loadNumber: 2, qty: 10, weight: 1270 }, { loadNumber: 3, qty: 10, weight: 1270 },
+    { loadNumber: 1, qty: 10, weight: 1120 }, { loadNumber: 2, qty: 10, weight: 1120 }, { loadNumber: 3, qty: 10, weight: 1120 },
   ]);
   assert.equal((await readJson(page, ctx, `/api/orders/${adjusted.order.id}/documents`)).length, 0, "Save is separate from printing");
   assert.equal((await ownedOrders(page, ctx)).length, before.length + 3, "Exactly three persisted orders");

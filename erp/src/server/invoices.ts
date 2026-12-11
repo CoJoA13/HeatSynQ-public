@@ -24,7 +24,7 @@ import { invoiceShipToAddressId, type ShipToCandidate } from "../lib/invoice-shi
 import { getSetting, allocateNumber } from "./settings";
 import { shippedTotals, recomputeOrderStatus } from "./ship-ledger";
 import {
-  priceOrder, taxOnLines, surchargeOnLines, surchargeLine,
+  priceOrder, taxOnLines, surchargeOnLines, surchargeLine, minimumOnLines, minimumLine, minimumSource, minimumPlacement,
   type PricingInput, type OrderLineInput, type PriceRowInput, type ChargeInput,
   type GlRef, type ComputedLine, type SurchargeRule,
 } from "./pricing";
@@ -35,10 +35,11 @@ import {
   type InvoicePrinted, type InvoiceBalance,
 } from "../lib/invoice-constants";
 import { invoiceOpenBalance } from "./ar-balances";
-import { PRICE_PER, PRICE_PER_LABELS, type PricePerValue } from "../lib/part-constants";
+import { PRICE_PER, PRICE_PER_PAPER_LABELS, type PricePerValue } from "../lib/part-constants";
 import { ORDER_STATUS_LABELS } from "../lib/order-constants";
 import { printedSince, selectedPrintRefusal } from "../lib/invoice-printed";
 import { readRemovedLines, removedLineLabel, NOT_REMOVED, type RemovedLine } from "../lib/invoice-removed-lines";
+import { isMinimumLine, minimumLineDescription } from "../lib/invoice-minimum-line";
 import { shipmentFingerprintSource, type ShipmentFingerprintInput } from "../lib/invoice-shipment-fingerprint";
 import { LIST_WINDOW, cutToWindow, type ListWindow } from "../lib/list-window";
 import { renderPdf, joinPdfs, jpegDataUri, pngDataUri } from "./pdf/render";
@@ -47,6 +48,7 @@ import { storeDocument, assertPrintable } from "./documents";
 import { nextFilingTicket, type CustomerFiling } from "./customer-folders";
 import { resolveTemplateForPrint } from "./template-assignments";
 import { templatePlacesLogo } from "../lib/template-contracts/template-logo";
+import { partLabel } from "../lib/part-label";
 
 // -------------------------------------------------------------------------------------------
 // Task 11 (P5A §5.4/§5.7/§10): where pricing becomes a customer-facing invoice. `listInvoice
@@ -865,7 +867,7 @@ async function buildPricingInput(
   const tax = taxRate !== null ? { ...glRef(config.salesTaxGlAccountId), rate: taxRate } : null;
 
   return {
-    input: { lines, surcharges: buildSurcharges(surcharges, customer), charges, freight, cert, tax },
+    input: { minimums: "ONCE_PER_STEP", lines, surcharges: buildSurcharges(surcharges, customer), charges, freight, cert, tax },
     otherChargeGlName,
     shipmentFingerprint: shipmentFingerprint(shipmentInputs),
     shipToAddressId: invoiceShipToAddressId(shipmentInputs.shipToCandidates),
@@ -946,11 +948,15 @@ function mapComputedLines(computedLines: readonly ComputedLine[], otherChargeGl:
  */
 function overrideKey(l: {
   kind: InvoiceLineKindValue; orderLineId: string | null; processStepCodeId: string | null;
-  surchargeId: string | null; orderChargeId: string | null;
+  surchargeId: string | null; orderChargeId: string | null; minimumApplied: boolean;
+  pricePer: PricePerValue | null;
 }): string | null {
   switch (l.kind) {
     case "PART": return l.orderLineId === null ? null : `PART:${l.orderLineId}`;
     case "OPERATION":
+      // #1111: a minimum line belongs to no order line; its step code is its whole identity, one
+      // per step code per invoice, so it can be removed (#594) and typed over (#61) like any line.
+      if (isMinimumLine(l)) return `MINIMUM:${l.processStepCodeId}`;
       return l.orderLineId === null
         ? null : `OPERATION:${l.orderLineId}:${l.processStepCodeId ?? ""}`;
     case "SURCHARGE": return l.surchargeId === null ? null : `SURCHARGE:${l.surchargeId}`;
@@ -966,8 +972,10 @@ function overrideKey(l: {
  *  `replaceInvoiceLines` asks it of every line an invoice's Save sends, typed or not. */
 function isPickedStep(l: {
   kind: InvoiceLineKindValue; processStepCodeId: string | null; pricePer: PricePerValue | null;
+  orderLineId: string | null; minimumApplied: boolean;
 }): boolean {
-  return l.kind === "OPERATION" && l.processStepCodeId !== null && l.pricePer === null;
+  // A minimum line (#1111) also names a step code and has no price row, and is no picked step.
+  return l.kind === "OPERATION" && l.processStepCodeId !== null && l.pricePer === null && !isMinimumLine(l);
 }
 
 /** #587 (Amendment 17): the GL account each picked step's code carries (`isPickedStep`), keyed by
@@ -980,7 +988,10 @@ function isPickedStep(l: {
  *  code. */
 async function pickedStepGl(
   tx: Db,
-  lines: readonly { kind: InvoiceLineKindValue; processStepCodeId: string | null; pricePer: PricePerValue | null }[],
+  lines: readonly {
+    kind: InvoiceLineKindValue; processStepCodeId: string | null; pricePer: PricePerValue | null;
+    orderLineId: string | null; minimumApplied: boolean;
+  }[],
 ): Promise<Map<string, GlRef>> {
   const ids = [...new Set(lines.filter(isPickedStep).map((l) => l.processStepCodeId!))];
   if (ids.length === 0) return new Map();
@@ -1289,7 +1300,7 @@ export async function invoiceWarnings(detail: InvoiceDetail): Promise<string[]> 
     if (l.needsPrice) {
       // A CHARGE line (and any other non-part line) carries a blank `partNumber` — fall back to
       // its own description as the label so the message never renders a dangling "·  —".
-      const label = l.partNumber === "" ? `${l.description} —` : `${l.partNumber} — ${l.description}`;
+      const label = l.partNumber === "" ? `${l.description} —` : partLabel(l.partNumber, l.description, " — ");
       warnings.push(`Line ${l.position} · ${label} needs a price`);
     }
   }
@@ -1305,7 +1316,7 @@ export async function invoiceWarnings(detail: InvoiceDetail): Promise<string[]> 
     if (l.glAccountId === null && Math.round(l.amount * 100) !== 0) {
       // A CHARGE/FREIGHT/CERT line carries a blank part number — fall back to its own description,
       // the same label rule the needs-price warning above uses.
-      const label = l.partNumber === "" ? l.description : `${l.partNumber} — ${l.description}`;
+      const label = l.partNumber === "" ? l.description : partLabel(l.partNumber, l.description, " — ");
       warnings.push(`Line ${l.position} · ${label} has no GL account`);
     }
   }
@@ -1319,7 +1330,7 @@ export async function invoiceWarnings(detail: InvoiceDetail): Promise<string[]> 
     // thing the recalculate must not do silently. #587: Finalize now refuses such a line on an
     // invoice when it bills (`typedPriceStandingIn`, which both read); a draft is still warned.
     if (typedPriceStandingIn(l)) {
-      const label = l.partNumber === "" ? l.description : `${l.partNumber} — ${l.description}`;
+      const label = l.partNumber === "" ? l.description : partLabel(l.partNumber, l.description, " — ");
       warnings.push(
         `Line ${l.position} · ${label} is a typed price standing in for every priced operation on ` +
         "this part — re-check it after any pricing change");
@@ -1503,6 +1514,70 @@ function lineColumns(l: LineInput) {
 }
 
 /**
+ * Save lines' minimum step (#1111; the owner's answer of 2026-12-03): which payload lines are kept,
+ * and at what amount, once each COMPUTED minimum line (`isMinimumLine`, not typed) is figured again
+ * over the operation lines being saved, typed prices included, by `minimumOnLines`, the engine's own
+ * rule. A step code no longer short (or no longer named by any operation line) drops its line; every
+ * other line, a typed minimum line included, is kept at its own amount; a kept computed line takes the
+ * minimum now charged too. Pure, and parallel to `lines`, like `computedSurcharges`. A step code short
+ * with no minimum line at all is `missingMinimums`'s.
+ */
+function computedMinimums(
+  lines: readonly {
+    kind: InvoiceLineKindValue; orderLineId: string | null; processStepCodeId: string | null;
+    pricePer: PricePerValue | null; minimumApplied: boolean; priceSource: PriceSourceValue | null;
+    amount: number; setupCharge: number | null; minimumCharge: number | null;
+  }[],
+): { keep: boolean[]; amounts: number[]; minimums: (number | null)[] } {
+  const keep = lines.map(() => true);
+  const amounts = lines.map((l) => l.amount);
+  const minimums = lines.map((l) => l.minimumCharge);
+  const steps = new Map(minimumOnLines(lines).map((m) => [m.processStepCodeId, m]));
+  for (const [i, l] of lines.entries()) {
+    if (!isMinimumLine(l) || l.priceSource === "MANUAL") continue;
+    const step = steps.get(l.processStepCodeId!);
+    if (step === undefined || step.shortfall <= 0) keep[i] = false;
+    else { amounts[i] = step.shortfall; minimums[i] = step.minimum; }
+  }
+  return { keep, amounts, minimums };
+}
+
+/**
+ * Save lines' other minimum step (#1111): a minimum line for each step code that the lines being saved
+ * leave short and that holds no minimum line, computed or typed, and was not removed (#594, the
+ * waiver, judged by the marks this Save writes). The owner chose Save lines' re-figure so that what
+ * Finalize freezes always adds up: a price typed above the minimum drops the line, and one typed below
+ * it again must bring it back without a Recalculate. Each line is built as the engine builds its own,
+ * from the operation line whose minimum is the one charged (its account and source) and the step
+ * code's name (`names`, read by the caller on its transaction).
+ */
+function missingMinimums(
+  lines: readonly (Parameters<typeof minimumOnLines>[0][number] & {
+    glAccountId: string | null; glAccountName: string;
+    priceSource: PriceSourceValue | null; sourceQuoteNumber: number | null;
+  })[],
+  removed: ReadonlySet<string>, names: ReadonlyMap<string, string>,
+): ReturnType<typeof lineColumns>[] {
+  const held = new Set(lines.filter((l) => isMinimumLine(l)).map((l) => l.processStepCodeId));
+  return minimumOnLines(lines).flatMap((step) => {
+    if (step.shortfall <= 0 || held.has(step.processStepCodeId) || removed.has(`MINIMUM:${step.processStepCodeId}`)) return [];
+    const from = lines.find((l) => l.kind === "OPERATION" && !isMinimumLine(l)
+      && l.processStepCodeId === step.processStepCodeId && l.minimumCharge === step.minimum)!;
+    return [{
+      kind: "OPERATION" as const, orderLineId: null, processStepCodeId: step.processStepCodeId,
+      surchargeId: null, orderChargeId: null, glAccountId: from.glAccountId,
+      partNumber: "", partName: "", partDescription: "",
+      description: minimumLineDescription(names.get(step.processStepCodeId) ?? ""), glAccountName: from.glAccountName,
+      qty: null, weight: null, eachWeight: null, pricePer: null, unitPrice: null,
+      setupCharge: null, minimumCharge: step.minimum, breakThreshold: null, minimumApplied: true,
+      rate: null, priceSource: from.priceSource === "MANUAL" ? "PART_PRICE" as const : from.priceSource,
+      sourceQuoteNumber: from.priceSource === "MANUAL" ? null : from.sourceQuoteNumber,
+      needsPrice: false, wordsChosen: false, amount: step.shortfall,
+    }];
+  });
+}
+
+/**
  * Save lines' surcharge step (#586; owner rulings 586-1, 586-4, 586-6, Q-A, Q-B): which payload
  * lines are kept, and at what amount, once each COMPUTED surcharge line is judged over the operation
  * lines being saved. A computed surcharge line is a SURCHARGE that was not typed (`priceSource` is
@@ -1570,6 +1645,17 @@ function marksAfterSave(
 }
 
 export async function replaceInvoiceLines(id: string, input: unknown): Promise<InvoiceDetail> {
+  return (await saveInvoiceLines(id, input)).detail;
+}
+
+/** What Save lines answers (#1134): the invoice as written, and the step name of each minimum line
+ *  it ADDED (`missingMinimums`), in the order it added them, so the screen can say so. A minimum
+ *  line it re-figured, kept or dropped is not named (owner rulings 2026-12-08). */
+export type SavedInvoiceLines = { detail: InvoiceDetail; addedMinimums: string[] };
+
+/** Save lines (§5.5): the whole-array replace of a draft's lines. `replaceInvoiceLines` is the same
+ *  save answering the detail alone; the lines route takes this one for the names of what it added. */
+export async function saveInvoiceLines(id: string, input: unknown): Promise<SavedInvoiceLines> {
   const data = REPLACE_LINES.parse(input);
   // Seam #1's MANUAL half (#62) — read OUTSIDE the transaction, then applied to every account-less
   // CHARGE the payload carries, so a hand-typed charge can never be persisted posting to nothing.
@@ -1620,11 +1706,47 @@ export async function replaceInvoiceLines(id: string, input: unknown): Promise<I
     //    Only on an INVOICE: a credit's surcharge lines stay as copied or as typed (ruling 586-5),
     //    since the minimum floor would turn a credited surcharge positive. One mask filters the
     //    lines and the payload together, so `lineIdentities` maps each key to its own row.
-    const { keep, amounts } = invoice.kind === "INVOICE"
-      ? computedSurcharges(withGl, admin)
-      : { keep: withGl.map(() => true), amounts: withGl.map((c) => c.amount) };
-    const lines = withGl.map((c, i) => ({ ...c, amount: amounts[i] })).filter((_, i) => keep[i]);
-    const payload = data.filter((_, i) => keep[i]);
+    //    The computed minimum lines come first (#1111): a minimum line is work in a surcharge's base,
+    //    so the surcharges are figured over the minimums as re-figured.
+    const minimums = invoice.kind === "INVOICE"
+      ? computedMinimums(withGl)
+      : { keep: withGl.map(() => true), amounts: withGl.map((c) => c.amount), minimums: withGl.map((c) => c.minimumCharge) };
+    const minimumed = withGl.map((c, i) => ({ ...c, amount: minimums.amounts[i], minimumCharge: minimums.minimums[i] }));
+    // Only `key` and `parentKey` of the payload are read from here on (`lineIdentities`).
+    const keptPayload: { key?: string | null; parentKey?: string | null }[] = data.filter((_, i) => minimums.keep[i]);
+    const keptLines = minimumed.filter((_, i) => minimums.keep[i]);
+    //    A step code left short with no minimum line gets one (`missingMinimums`); its step code's
+    //    name is read here, on this transaction. #1133 (owner rulings 2026-12-06): each goes where
+    //    `priceOrder` puts its own (`minimumPlacement`), tied by its payload `parentKey` to the part
+    //    its anchor names; with no operation of its step tied to a part, after the part and
+    //    operation lines, with no parent. A minimum line already held stays where it was sent.
+    let addedMinimums: string[] = [];
+    if (invoice.kind === "INVOICE") {
+      const removed = new Set(removedLines.map((m) => m.identity));
+      // Which step codes need a line, asked with no names first, so the names are read only then.
+      const wanted = missingMinimums(keptLines, removed, new Map()).map((c) => c.processStepCodeId!);
+      const names = wanted.length === 0 ? new Map<string, string>() : new Map((await tx.processStepCode.findMany({
+        where: { id: { in: wanted } }, select: { id: true, name: true },
+      })).map((c) => [c.id, c.name]));
+      const added = wanted.length === 0 ? [] : missingMinimums(keptLines, removed, names);
+      // #1134: the step of each line added here, for the screen's note. Only these: a line this
+      // Save re-figured, kept or dropped is not named (owner rulings 2026-12-08).
+      addedMinimums = added.map((line) => names.get(line.processStepCodeId!) ?? "");
+      const partOrder = keptLines.flatMap((c, i) => (c.kind === "PART" && keptPayload[i].key ? [keptPayload[i].key!] : []));
+      for (const line of added) {
+        const spot = minimumPlacement(keptLines.map((c, i) => ({ ...c, parentKey: keptPayload[i].parentKey ?? null })),
+          partOrder, line.processStepCodeId!);
+        const after = keptLines.findIndex((c) => c.kind !== "PART" && c.kind !== "OPERATION");
+        const index = spot?.at ?? (after === -1 ? keptLines.length : after);
+        keptLines.splice(index, 0, line);
+        keptPayload.splice(index, 0, { key: null, parentKey: spot?.parentKey ?? null });
+      }
+    }
+    const surcharged = invoice.kind === "INVOICE" ? computedSurcharges(keptLines, admin) : null;
+    const lines = surcharged === null
+      ? keptLines
+      : keptLines.map((c, i) => ({ ...c, amount: surcharged.amounts[i] })).filter((_, i) => surcharged.keep[i]);
+    const payload = surcharged === null ? keptPayload : keptPayload.filter((_, i) => surcharged.keep[i]);
     // 3. Tax (#64's OTHER seam: re-deriving it only in `recalculateInvoice` let a taxable charge
     //    print under-taxed), on a credit too. Same rule as there: the rate is the invoice's own
     //    snapshot, and a MANUALLY overridden TAX line is left exactly as typed (the override wins,
@@ -1647,7 +1769,7 @@ export async function replaceInvoiceLines(id: string, input: unknown): Promise<I
       await tx.invoice.update({ where: { id }, data: { ...totalsFromLines(lines), removedLines } });
     }, { tx });
 
-    return readInvoiceDetail(tx, id);
+    return { detail: await readInvoiceDetail(tx, id), addedMinimums };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 }
 
@@ -1769,7 +1891,10 @@ async function recalculationPlan(
   // not there. The rebuilt surcharge block below leaves a removed surcharge out the same way.
   const removed = new Set(readRemovedLines(invoice.removedLines).map((m) => m.identity));
   const isRemoved = (l: ComputedLine) => { const k = overrideKey(l); return k !== null && removed.has(k); };
-  const engineLines = computed.lines.filter((l) => l.kind !== "SURCHARGE" && !isRemoved(l));
+  // #1111: the engine's minimum lines are set aside too, figured over its own operations; the block
+  // that replaces them is built below over the operation lines as they will print, as the surcharge
+  // block is.
+  const engineLines = computed.lines.filter((l) => l.kind !== "SURCHARGE" && !isMinimumLine(l) && !isRemoved(l));
   const otherChargeGl: GlRef = {
     glAccountId: deps.config.otherChargeGlAccountId, glAccountName: otherChargeGlName,
   };
@@ -1817,9 +1942,19 @@ async function recalculationPlan(
   const absorbed = new Set<string>(); // engine keys an override standing elsewhere already covers
   const keyByManualId = new Map<string, string>(); // a manual line -> its slot's key, or `manual:<id>` (below)
   const isClaimed = (key: string) => overrides.has(key) || absorbed.has(key);
+  // #1136 (owner ruling 2026-12-04, option A): a typed operation in its exact twin's slot (same order
+  // line and step code) takes that twin's minimum charge, the price row's as it stands now. A step
+  // picked on a Needs price line and typed carries the Needs price line's empty minimum; without this,
+  // once the part is priced under that step, the step code's minimum (`minimumOnLines`) was never
+  // billed. The line is written with it, so Save lines (`computedMinimums`) keeps the minimum line. A
+  // typed line with no step code (standing in for the whole order line) is left as ruled: once the
+  // part is priced it has no exact twin, and before that its twin, the Needs price line, has no minimum.
+  const engineByKey = new Map(engineLines.map((l) => [l.key, l]));
+  const twinMinimum = new Map<string, number | null>(); // a manual line's id -> its twin's minimum charge
 
   for (const m of manual) {
-    if (m.kind === "SURCHARGE") continue; // paired against the rebuilt block, below
+    // A typed surcharge or minimum line is paired against its rebuilt block, below (#586, #1111).
+    if (m.kind === "SURCHARGE" || isMinimumLine(m)) continue;
     const identity = overrideKey(m);
     const exact = identity === null ? undefined : computedKeyByIdentity.get(identity);
     // `isClaimed` keeps the FIRST claimant of a slot: a second manual line with the same identity
@@ -1870,22 +2005,57 @@ async function recalculationPlan(
       overrides.set(slot, m);
       for (const key of cover) absorbed.add(key);
       keyByManualId.set(m.id, slot);
+      if (slot === exact && m.kind === "OPERATION") twinMinimum.set(m.id, engineByKey.get(slot)!.minimumCharge);
     }
   }
+  /** A manual line's minimum charge as it will print: its exact twin's (#1136), or its own. */
+  const manualMinimum = (m: (typeof manual)[number]): number | null => (twinMinimum.has(m.id)
+    ? twinMinimum.get(m.id)! : m.minimumCharge === null ? null : m.minimumCharge.toNumber());
 
   // #586: the operation lines as they will print — the engine's in order, each overridden one
   // read as its manual line (that line's own step code and amount, so a typed price, and a typed
   // Needs price line's empty step code, are what the scope is judged on), each absorbed one
   // dropped, then every manual operation that found no slot, which will ride at the end.
-  const printedOperation = (m: (typeof manual)[number]) =>
-    ({ kind: m.kind, processStepCodeId: m.processStepCodeId, amount: m.amount.toNumber() });
+  const printedOperation = (m: (typeof manual)[number]) => ({
+    kind: m.kind, processStepCodeId: m.processStepCodeId, amount: m.amount.toNumber(),
+    orderLineId: m.orderLineId, minimumApplied: m.minimumApplied, pricePer: m.pricePer,
+    setupCharge: m.setupCharge === null ? null : m.setupCharge.toNumber(),
+    minimumCharge: manualMinimum(m),
+  });
   const operations = [
     ...engineLines.flatMap((l) => {
       if (l.kind !== "OPERATION" || absorbed.has(l.key)) return [];
       const m = overrides.get(l.key);
       return [m === undefined ? l : printedOperation(m)];
     }),
-    ...manual.filter((m) => m.kind === "OPERATION" && !keyByManualId.has(m.id)).map(printedOperation),
+    ...manual.filter((m) => m.kind === "OPERATION" && !isMinimumLine(m) && !keyByManualId.has(m.id))
+      .map(printedOperation),
+  ];
+  // #1111: the minimum block, one line for each step code whose work on the operation lines as they
+  // will print comes to less than its minimum (`minimumOnLines`, the engine's own rule), built as the
+  // engine builds its own (`minimumLine`) and keyed by its identity. A removed one stays out (#594).
+  // A step code no price row names now (its lines all typed, the row retired) has no minimum line.
+  const minimumBlock = minimumOnLines(operations).flatMap((step) => {
+    const source = minimumSource(input.lines, step);
+    const key = `MINIMUM:${step.processStepCodeId}`;
+    if (step.shortfall <= 0 || source === undefined || removed.has(key)) return [];
+    return [minimumLine(source, step, key)];
+  });
+  // A typed minimum line takes the slot of the block line with its exact identity, the first claimant
+  // winning; one matching no block line rides at the end as an addition (#61).
+  for (const m of manual) {
+    if (!isMinimumLine(m)) continue;
+    const slot = minimumBlock.find((l) => l.key === overrideKey(m))?.key;
+    if (slot !== undefined && !isClaimed(slot)) {
+      overrides.set(slot, m);
+      keyByManualId.set(m.id, slot);
+    }
+  }
+  // The surcharges' base: the operations, and every minimum line as it will print, typed or not.
+  const surchargeBase = [
+    ...operations,
+    ...minimumBlock.filter((l) => !overrides.has(l.key)),
+    ...manual.filter((m) => isMinimumLine(m)).map(printedOperation),
   ];
   // The surcharge block, in the engine's order: a line for each surcharge with an operation in its
   // scope, figured and built as the engine figures and builds its own (`surchargeOnLines`,
@@ -1894,14 +2064,9 @@ async function recalculationPlan(
   // prints above it: additions ride at the end (#61).
   const block = input.surcharges.flatMap((s) => {
     if (removed.has(`SURCHARGE:${s.surchargeId}`)) return []; // #594
-    const amount = surchargeOnLines(s, operations);
+    const amount = surchargeOnLines(s, surchargeBase);
     return amount === null ? [] : [surchargeLine(s, amount, `SURCHARGE:${s.surchargeId}`)];
   });
-  // `priceOrder`'s push order after its surcharges (pricing.ts), restated; each names the other.
-  const below = engineLines.findIndex((l) => ["FREIGHT", "CHARGE", "CERT", "TAX"].includes(l.kind));
-  const blockAt = below === -1 ? engineLines.length : below;
-  const derivedLines = [...engineLines.slice(0, blockAt), ...block, ...engineLines.slice(blockAt)];
-
   // A manual SURCHARGE takes the slot of the block line with its exact identity, the first claimant
   // winning, as every other kind's exact match does above.
   const blockKeyByIdentity = new Map(block.map((l) => [overrideKey(l), l.key]));
@@ -1923,21 +2088,29 @@ async function recalculationPlan(
   // An addition keeps its tie (plan Amendment 4, the owner's answer of 2026-10-21). Its saved parent
   // is a line of the previous set, whose row is deleted below, so the tie is carried by key. A
   // manual parent is named by that line's own key (its slot, or `manual:<id>`). A DERIVED parent is
-  // named by the key of the first line of the final derived set (`derivedLines`: the engine's lines
-  // and the rebuilt surcharge block) holding the old parent's identity (`overrideKey`), which is
+  // named by the key of the first line of the final derived set (the engine's lines, the minimum
+  // block and the rebuilt surcharge block) holding the old parent's identity (`overrideKey`), which is
   // also the key an override standing in that slot is written under, so a manual PART line in the
   // old PART line's slot becomes the parent. When no line of the final set has that identity (its
   // order line stopped shipping, say), or the old parent has none, the addition is left untied: it
   // is never tied by its own order line. Before this, a derived parent was dropped, so a typed price
   // whose operation stopped pricing printed apart from its part line, which still printed (#589).
+  //
+  // The final set is read here before the minimum lines are placed (#1133), since their place can
+  // follow an addition's tie. Placing them moves no other line and gives each a key of its own
+  // (`MINIMUM:<step>`, one line per step), so the first line holding each identity is the same in
+  // this order as in the final one.
+  const below = engineLines.findIndex((l) => ["FREIGHT", "CHARGE", "CERT", "TAX"].includes(l.kind));
+  const blockAt = below === -1 ? engineLines.length : below;
   const firstDerivedKeyByIdentity = new Map<string, string>();
-  for (const l of derivedLines) {
+  for (const l of [...engineLines.slice(0, blockAt), ...minimumBlock, ...block, ...engineLines.slice(blockAt)]) {
     const identity = overrideKey(l);
     if (identity !== null && !firstDerivedKeyByIdentity.has(identity)) firstDerivedKeyByIdentity.set(identity, l.key);
   }
   const previousById = new Map(previous.map((l) => [l.id, l]));
   const addedParentKey = (m: (typeof manual)[number]): string | null => {
-    if (m.parentLineId === null) return null;
+    // #1133: a typed minimum line with no slot rides at the end untied (#61), whatever it was tied to.
+    if (m.parentLineId === null || isMinimumLine(m)) return null;
     const manualParentKey = keyByManualId.get(m.parentLineId);
     if (manualParentKey !== undefined) return manualParentKey;
     const parent = previousById.get(m.parentLineId);
@@ -1947,6 +2120,52 @@ async function recalculationPlan(
     const identity = overrideKey(parent);
     return identity === null ? null : (firstDerivedKeyByIdentity.get(identity) ?? null);
   };
+
+  // #1133 (owner rulings 2026-12-06, B2(i)): each minimum line goes where `priceOrder` puts its own,
+  // right after its step's operation line in the last part carrying that step, tied to that part
+  // (`minimumPlacement`), judged over the lines as they will print: the head of the derived set (an
+  // overridden slot by its typed line's step code, an absorbed one not at all), then the additions
+  // riding at the end, each under its tie (`addedParentKey`), since a typed operation with no slot
+  // still bills its step. A minimum line whose place follows an addition is written right after it.
+  // A typed minimum line taking a block line's slot takes that slot's place and tie (the `ordered`
+  // walk below). One with no operation of its step tied to a part stays after the part and
+  // operation lines, untied. `priceOrder`'s push order after its surcharges (pricing.ts) is restated
+  // in `blockAt`, above; each names the other.
+  const head: ComputedLine[] = engineLines.slice(0, blockAt);
+  const addedTies = added.map((m) => addedParentKey(m));
+  // The parts in the order they will print: the head's, then any typed part line riding at the end.
+  const partOrder = [
+    ...head.filter((l) => l.kind === "PART").map((l) => l.key),
+    ...added.filter((m) => m.kind === "PART").map((m) => keyByManualId.get(m.id)!),
+  ];
+  const unplaced: ComputedLine[] = [];
+  const afterAdded = new Map<number, ComputedLine[]>(); // an addition's index -> the minimum lines right after it
+  for (const line of minimumBlock) {
+    const asPrinted = [
+      ...head.map((l) => {
+        if (absorbed.has(l.key)) return { ...l, processStepCodeId: null }; // prints nothing, anchors nothing
+        const m = overrides.get(l.key);
+        return m === undefined ? l : {
+          kind: m.kind, orderLineId: m.orderLineId, processStepCodeId: m.processStepCodeId,
+          pricePer: m.pricePer, minimumApplied: m.minimumApplied, parentKey: l.parentKey,
+        };
+      }),
+      ...added.map((m, i) => ({
+        kind: m.kind, orderLineId: m.orderLineId, processStepCodeId: m.processStepCodeId,
+        pricePer: m.pricePer, minimumApplied: m.minimumApplied, parentKey: addedTies[i],
+      })),
+    ];
+    const spot = minimumPlacement(asPrinted, partOrder, line.processStepCodeId!);
+    if (spot === null) {
+      unplaced.push(line);
+    } else if (spot.at <= head.length) {
+      head.splice(spot.at, 0, { ...line, parentKey: spot.parentKey });
+    } else {
+      const after = spot.at - head.length - 1;
+      afterAdded.set(after, [...(afterAdded.get(after) ?? []), { ...line, parentKey: spot.parentKey }]);
+    }
+  }
+  const derivedLines = [...head, ...unplaced, ...block, ...engineLines.slice(blockAt)];
 
   // #587 (Amendment 17): a picked step's GL account is its step code's, read now, in one read on
   // this transaction before anything is written (`pickedStepGl`, which Save lines reads too), so an
@@ -1970,7 +2189,7 @@ async function recalculationPlan(
     description: m.description, ...manualGl(m),
     qty: m.qty, weight: m.weight, eachWeight: m.eachWeight,
     pricePer: m.pricePer, unitPrice: m.unitPrice, setupCharge: m.setupCharge,
-    minimumCharge: m.minimumCharge, breakThreshold: m.breakThreshold, minimumApplied: m.minimumApplied,
+    minimumCharge: manualMinimum(m), breakThreshold: m.breakThreshold, minimumApplied: m.minimumApplied,
     rate: m.rate, priceSource: m.priceSource, sourceQuoteNumber: m.sourceQuoteNumber,
     needsPrice: m.needsPrice, wordsChosen: m.wordsChosen, amount: m.amount,
   }, otherChargeGl);
@@ -2006,11 +2225,27 @@ async function recalculationPlan(
 
   // The final ordered set: derived lines in engine order, the surcharge block in, each swapped for
   // its override where one exists, a derived operation carrying the words chosen for it (#587),
-  // then the genuine additions, each under the parent `addedParentKey` names. Positions stay 1..n
+  // then the genuine additions, each under the parent `addedParentKey` names and followed by any
+  // minimum line placed after it (#1133). Positions stay 1..n
   // and contiguous, so a substituted override keeps its place under its PART line instead of
   // becoming a trailing orphan. `derivedWrites[i]` is the write of `derivedLines[i]`: the list
   // mapped is the list walked, never `computed.lines`, whose surcharge lines the block replaces.
   const derivedWrites = mapComputedLines(derivedLines, otherChargeGl);
+  /** A derived line's write: its override's where one stands in its slot, else its own `write`. */
+  const derivedRow = (l: ComputedLine, write: InvoiceLineWrite): RecalcLine => {
+    const m = overrides.get(l.key);
+    if (m !== undefined) {
+      return {
+        key: l.key, parentKey: l.parentKey, isManual: true,
+        kind: m.kind, amount: m.amount.toNumber(), columns: manualWrite(m),
+      };
+    }
+    const words = carriedWords(l);
+    return {
+      key: l.key, parentKey: l.parentKey, isManual: false, kind: l.kind, amount: l.amount,
+      columns: words === undefined ? write : { ...write, description: words, wordsChosen: true },
+    };
+  };
   const ordered: RecalcLine[] = derivedLines.flatMap((l, i) => {
     // Covered by an override standing in another slot — dropped outright, never billed twice.
     // Nothing is orphaned by this: an engine line only becomes a parent through its own
@@ -2019,24 +2254,17 @@ async function recalculationPlan(
     // which `free` above never absorbs. `wirePayloadParents` leaves a child flat rather than
     // dangling if a `parentKey` names no line in the set.
     if (absorbed.has(l.key)) return [];
-    const m = overrides.get(l.key);
-    if (m !== undefined) {
-      return [{
-        key: l.key, parentKey: l.parentKey, isManual: true,
-        kind: m.kind, amount: m.amount.toNumber(), columns: manualWrite(m),
-      }];
-    }
-    const words = carriedWords(l);
+    return [derivedRow(l, derivedWrites[i])];
+  }).concat(added.flatMap((m, i) => {
+    // #1133: a minimum line whose place follows this addition is written right after it.
+    const minimums = afterAdded.get(i) ?? [];
+    const minimumWrites = mapComputedLines(minimums, otherChargeGl);
     return [{
-      key: l.key, parentKey: l.parentKey, isManual: false, kind: l.kind, amount: l.amount,
-      columns: words === undefined
-        ? derivedWrites[i] : { ...derivedWrites[i], description: words, wordsChosen: true },
-    }];
-  }).concat(added.map((m) => ({
-    key: keyByManualId.get(m.id)!,
-    parentKey: addedParentKey(m),
-    isManual: true, kind: m.kind, amount: m.amount.toNumber(), columns: manualWrite(m),
-  })));
+      key: keyByManualId.get(m.id)!,
+      parentKey: addedTies[i],
+      isManual: true, kind: m.kind, amount: m.amount.toNumber(), columns: manualWrite(m),
+    }, ...minimums.map((l, j) => derivedRow(l, minimumWrites[j]))];
+  }));
 
   const certStepIds = input.cert && deps.config.certChargeStepCodeId ? [deps.config.certChargeStepCodeId] : [];
 
@@ -2171,12 +2399,34 @@ function pricedStepNotOnInvoice(
     if (o.kind !== "OPERATION" || !c.processStepCodeId || !c.pricePer || !c.orderLineId) continue;
     const identity = overrideKey({
       kind: "OPERATION", orderLineId: c.orderLineId, processStepCodeId: c.processStepCodeId,
-      surchargeId: null, orderChargeId: null,
+      surchargeId: null, orderChargeId: null, minimumApplied: false, pricePer: c.pricePer,
     });
     if (identity === null || held.has(identity)) continue;
     const onLine = current.filter((l) => l.orderLineId === c.orderLineId);
     const named = onLine.find((l) => l.kind === "PART") ?? onLine[0];
     return { position: named?.position ?? null, partNumber: c.partNumber ?? "" };
+  }
+  return null;
+}
+
+/**
+ * #1153 (owner ruling 2026-12-04, option A): the first minimum line Recalculate would add to this
+ * invoice, by the words it would print, or null. As `pricedStepNotOnInvoice` asks of a priced step:
+ * a minimum line of the plan's final set (`isMinimumLine`) whose identity, its step code, no line of
+ * the invoice holds now. A minimum line the invoice holds counts whatever its amount, and a deleted
+ * one is left out of the plan (#594), so a deliberate $0 bill still goes through #1131's two steps.
+ */
+function minimumNotOnInvoice(current: readonly LineRow[], ordered: readonly RecalcLine[]): string | null {
+  const held = new Set(current.map((l) => overrideKey(l)).filter((k): k is string => k !== null));
+  for (const o of ordered) {
+    const c = o.columns;
+    const shape = {
+      kind: o.kind, orderLineId: c.orderLineId ?? null, processStepCodeId: c.processStepCodeId ?? null,
+      surchargeId: null, orderChargeId: null, minimumApplied: c.minimumApplied ?? false, pricePer: c.pricePer ?? null,
+    };
+    if (!isMinimumLine(shape)) continue;
+    if (held.has(overrideKey(shape)!)) continue;
+    return c.description ?? minimumLineDescription(""); // the builder always writes one
   }
   return null;
 }
@@ -2257,9 +2507,10 @@ async function finalizeInvoiceInTx(tx: Db, id: string, deps: InvoiceDeps): Promi
   // Finalize is refused while any line still needs a price (§5.5). It reads the RESOLVED price
   // already snapshotted on the line (Task 9), so a break-only line does not block. No GL-account
   // check: spec §15 puts that on 5C's export, not here.
-  /** A refused line's label: its part number and words, or the words alone on a line with none. */
+  /** A refused line's label: its part number and words, the number alone on a line with no words
+   *  (#1147, `partLabel`), or the words alone on a line with no part number. */
   const labelOf = (l: { partNumber: string; description: string }) =>
-    (l.partNumber === "" ? l.description : `${l.partNumber} — ${l.description}`);
+    (l.partNumber === "" ? l.description : partLabel(l.partNumber, l.description, " — "));
   const offending = invoice.lines.find((l) => l.needsPrice);
   if (offending) {
     throw new HttpError(400,
@@ -2292,6 +2543,12 @@ async function finalizeInvoiceInTx(tx: Db, id: string, deps: InvoiceDeps): Promi
       throw new HttpError(400,
         `${missing.position === null ? "" : `Line ${missing.position} · `}${missing.partNumber} has priced steps `
         + "not on this invoice — Recalculate before finalizing");
+    }
+    // #1153: nor while Recalculate would add a minimum line (`minimumNotOnInvoice`): a step priced
+    // since, with a typed price on it, bills its minimum only through Recalculate (#1136).
+    const minimum = minimumNotOnInvoice(invoice.lines, ordered);
+    if (minimum !== null) {
+      throw new HttpError(400, `${minimum} is not on this invoice — Recalculate before finalizing`);
     }
   }
   // §4.1 / ruling 8: an invoice is RECOGNIZED in the month it is FINALIZED (`finalizedAt` ≈ now),
@@ -2703,8 +2960,13 @@ export function invoicePdfDataFromDetail(detail: InvoiceDetail, s: InvoicePrintS
     })),
     priceRows: linesOf("OPERATION").map((l) => ({
       description: l.description,
-      pricePerLabel: l.pricePer ? PRICE_PER_LABELS[l.pricePer] : "",
-      unitPrice: l.unitPrice, minimumCharge: l.minimumCharge, setupCharge: l.setupCharge,
+      pricePerLabel: l.pricePer ? PRICE_PER_PAPER_LABELS[l.pricePer] : "",
+      unitPrice: l.unitPrice, setupCharge: l.setupCharge,
+      // #1137 item 1 (owner rulings 2026-12-06): the minimum prints only where it was applied, under
+      // a minimum line (#1111) and under a part's price an older invoice floored to its minimum (the
+      // old per-line rule, ruling A2-i). Any other line's minimum prints nothing, and its "Or" with
+      // it: the builder prints the minimum it is handed, and "Or" only above one.
+      minimumCharge: l.minimumApplied ? l.minimumCharge : null,
       // §5.3: a quote-priced operation names its source on the paper — off the line's own FROZEN
       // column (never a live join; the quote may be long deleted). Non-QUOTE lines pass null and
       // print exactly as the approved 5A sample.

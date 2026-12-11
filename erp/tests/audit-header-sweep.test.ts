@@ -220,7 +220,7 @@ describe("narrowed audit snapshots are asked for by the patches that cannot reac
   });
 
   // The three header mutators (R5), the order line edit (#616), and R26's header-only writes (#711
-  // step 5): the order status flips (recompute, a reversal's REOPENED, finalize's INVOICED), Link
+  // step 5): the order status flips (recompute, a reversal's REOPENED, finalize's INVOICED, Mark settled's INVOICED, #1180), Link
   // and Unlink's `linkGroupId`, and a cert's first-print `printedAt`. Invoice finalize and unlock
   // keep the full snapshot (ruling 26).
   it("the narrowed call sites are the header mutators, the order line edit and R26's header-only writes, and no other", () => {
@@ -234,6 +234,7 @@ describe("narrowed audit snapshots are asked for by the patches that cannot reac
       "src/server/order-edit.ts order header",
       "src/server/order-edit.ts order header",
       "src/server/order-edit.ts order lines",
+      "src/server/order-settle.ts order header",
       "src/server/ship-ledger.ts order header",
       "src/server/shippers.ts order header",
     ]);

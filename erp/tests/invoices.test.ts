@@ -15,11 +15,12 @@ import { setBillingConfig } from "@/server/billing-config";
 import {
   createInvoice, listInvoiceCandidates, getInvoice,
   updateInvoice, replaceInvoiceLines, recalculateInvoice, discardInvoice,
-  finalizeInvoice, unlockInvoice, createCredit, invoiceWarnings, restoreRemovedLine,
+  finalizeInvoice, unlockInvoice, createCredit, invoiceWarnings, restoreRemovedLine, saveInvoiceLines,
   type InvoiceDetail, type InvoiceLineDetail,
 } from "@/server/invoices";
 import { applyPayment, voidApplication } from "@/server/applications";
 import { readAudit } from "@/server/audit";
+import { markOrderSettled } from "@/server/order-settle";
 import type { Customer, Part } from "../prisma/generated/prisma/client";
 import { refusedTooBig } from "./helpers/zod-too-big";
 import type { CertScopeValue } from "@/lib/cert-constants";
@@ -625,14 +626,17 @@ describe("createInvoice", () => {
 /** A priced, shipped order with a DRAFT invoice already created against it. `priced: false` skips
  *  the price row, so every operation line lands `needsPrice` (finalize refuses it); `glAccount`
  *  passes through to the step code's GL account (`null` -> a step code with no GL account). */
-async function draftFixture(opts: { qty?: number; priced?: boolean; glAccount?: string | null } = {}) {
+async function draftFixture(opts: {
+  qty?: number; priced?: boolean; glAccount?: string | null; minimumCharge?: string | null;
+} = {}) {
   if (opts.priced === false) {
     const fixture = await shippedOrder({ qty: opts.qty ?? 168 });
     const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
     return { ...fixture, stepCode: null, glAccount: null, invoice };
   }
   const fixture = await pricedShippedOrder({
-    qty: opts.qty ?? 168, unitPrice: "5.6900", minimumCharge: "500.00",
+    qty: opts.qty ?? 168, unitPrice: "5.6900",
+    minimumCharge: opts.minimumCharge === undefined ? "500.00" : opts.minimumCharge,
     ...(opts.glAccount !== undefined ? { glAccount: opts.glAccount } : {}),
   });
   const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
@@ -757,7 +761,8 @@ describe("updateInvoice", () => {
 
 describe("replaceInvoiceLines", () => {
   it("recomputes the totals after a line edit", async () => {
-    const { invoice } = await draftFixture();
+    // No minimum, so the edit below it brings in no minimum line (#1111).
+    const { invoice } = await draftFixture({ minimumCharge: null });
     const edited = await asSystem(() => replaceInvoiceLines(invoice.id,
       invoice.lines.map((l) => (l.kind === "OPERATION" ? { ...toLineInput(l), amount: "100.00" } : toLineInput(l)))));
     expect(edited.subtotal).toBe(100);
@@ -933,17 +938,18 @@ describe("recalculateInvoice — the manual-line seam", () => {
   it("suppresses the regenerated twin of an overridden operation, in place (#61)", async () => {
     const { invoice } = await draftFixture({ qty: 168 }); // 168 × 5.69 = 955.92
     expect(invoice.lines.find((l) => l.kind === "OPERATION")!.amount).toBe(955.92);
+    // $600 clears the fixture's $500 minimum, so no minimum line (#1111) joins the set.
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
-      (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
+      (l.kind === "OPERATION" ? overrideAmount(l, "600.00") : toLineInput(l)))));
 
     const after = await asSystem(() => recalculateInvoice(invoice.id));
-    // Before the fix this billed BOTH the regenerated $955.92 and the preserved $100.
+    // Before the fix this billed BOTH the regenerated $955.92 and the preserved $600.
     const ops = after.lines.filter((l) => l.kind === "OPERATION");
     expect(ops).toHaveLength(1);
-    expect(ops[0].amount).toBe(100);
+    expect(ops[0].amount).toBe(600);
     expect(ops[0].priceSource).toBe("MANUAL");
-    expect(after.subtotal).toBe(100);
-    expect(after.total).toBe(100);
+    expect(after.subtotal).toBe(600);
+    expect(after.total).toBe(600);
     // Substituted IN PLACE, not appended: it keeps its slot under the regenerated PART line rather
     // than becoming the standalone trailing line the issue describes.
     expect(ops[0].parentLineId).toBe(after.lines.find((l) => l.kind === "PART")!.id);
@@ -1137,9 +1143,9 @@ describe("recalculateInvoice — the manual-line seam", () => {
   it("restores the computed operation once the override row is removed (#61's undo path)", async () => {
     const { invoice } = await draftFixture({ qty: 168 });
     await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
-      (l.kind === "OPERATION" ? overrideAmount(l, "100.00") : toLineInput(l)))));
+      (l.kind === "OPERATION" ? overrideAmount(l, "600.00") : toLineInput(l)))));
     const overridden = await asSystem(() => recalculateInvoice(invoice.id));
-    expect(overridden.total).toBe(100);
+    expect(overridden.total).toBe(600);
 
     // The ruling took this instead of a per-line "revert to computed" control, so it is a contract:
     // drop the override row, save, recalculate, and the computed line comes back.
@@ -2006,8 +2012,14 @@ describe("finalizeInvoice", () => {
     // The ruling's point: zero DOLLARS is real paper — a no-charge rework still lists what was done.
     // Only zero LINES is the integrity hole.
     const { order, invoice } = await draftFixture();
-    await asSystem(() => replaceInvoiceLines(invoice.id,
+    const typed = await asSystem(() => replaceInvoiceLines(invoice.id,
       invoice.lines.map((l) => (l.kind === "OPERATION" ? overrideAmount(l, "0.00") : toLineInput(l)))));
+    // #1111: the $0 falls short of the part's $500 minimum, so its minimum line comes in; deleting
+    // that line is the waiver, and the paper is then $0.
+    const minimum = typed.lines.find((l) => l.kind === "OPERATION" && l.orderLineId === null)!;
+    expect(minimum.amount).toBe(500);
+    await asSystem(() => replaceInvoiceLines(invoice.id,
+      typed.lines.filter((l) => l.id !== minimum.id).map(toLineInput)));
     const done = await asSystem(() => finalizeInvoice(invoice.id));
     expect(done.status).toBe("FINALIZED");
     expect(done.total).toBe(0);
@@ -2202,7 +2214,8 @@ describe("finalizeInvoice", () => {
   });
 
   it("freezes the current lines — finalize re-prices nothing", async () => {
-    const { invoice } = await draftFixture();
+    // No minimum, so the hand edit below it brings in no minimum line (#1111).
+    const { invoice } = await draftFixture({ minimumCharge: null });
     // Hand-edit the operation line down to $1, then finalize: a finalize that re-ran pricing would
     // restore the $955.92 the part price computes. It must NOT — finalize locks what is there.
     const edited = await asSystem(() => replaceInvoiceLines(invoice.id,
@@ -3482,5 +3495,757 @@ describe("Save lines and Finalize — a picked step's GL account, an unpicked ty
     const picked = await save(unpicked, typed(unpicked, "175.00", { processStepCodeId: codeX.id }));
     expect(picked.lines.map((l) => l.kind)).toEqual(["PART", "OPERATION"]);
     expect(picked.total).toBe(175);
+  });
+
+  // #1147 (owner ruling 2026-12-07): a line with a part number and no words is named by its number
+  // alone, as the part pickers name a part with no name (`partLabel`), never "WK-100 — " with nothing
+  // after the dash. Its words are blanked through Prisma: no screen sends a blank description today,
+  // which is why the dash hung unseen. Each sentence below is held by the mutation that writes its
+  // site back to the bare template.
+  async function wordless(inv: InvoiceDetail) {
+    const line = operations(inv)[0];
+    await prisma.invoiceLine.update({ where: { id: line.id }, data: { description: "" } });
+    return asSystem(() => getInvoice(inv.id));
+  }
+
+  it("names a line with no words by its number alone in finalize's needs-price refusal and warning (#1147)", async () => {
+    const { part, invoice } = await needsPriceInvoice();
+    const bare = await wordless(invoice);
+
+    await expect(finalize(bare)).rejects.toMatchObject({
+      status: 400,
+      message: `Line 2 · ${part.partNumber} needs a price — price every line before finalizing`,
+    });
+    expect(await invoiceWarnings(bare)).toContain(`Line 2 · ${part.partNumber} needs a price`);
+  });
+
+  it("names a typed price with no words by its number alone in the refusal and both warnings (#1147)", async () => {
+    const { part, invoice } = await needsPriceInvoice();
+    const bare = await wordless(await save(invoice, typed(invoice, "175.00")));
+
+    await expect(finalize(bare)).rejects.toMatchObject({
+      status: 400,
+      message: `Line 2 · ${part.partNumber} is a typed price with no step picked — pick its step `
+        + "in the description box, then Save lines and Recalculate before finalizing",
+    });
+    const warnings = await invoiceWarnings(bare);
+    expect(warnings).toContain(`Line 2 · ${part.partNumber} has no GL account`);
+    expect(warnings).toContain(`Line 2 · ${part.partNumber} is a typed price standing in for every priced operation on `
+      + "this part — re-check it after any pricing change");
+  });
+});
+
+// #1111 (owner rulings 2026-12-03, and the owner's two answers of that day): an invoice charges a
+// step code's minimum once per order, on its own line. These cases drive the minimum line through the
+// invoice's seams: create, Save lines (which re-figures it), Recalculate (which rebuilds it over the
+// lines as they will print), the removal memory (#594) and a typed-over copy (#61).
+describe("invoices — the minimum line (#1111)", () => {
+  const minimumOf = (inv: InvoiceDetail) =>
+    inv.lines.filter((l) => l.kind === "OPERATION" && l.orderLineId === null && l.minimumApplied);
+  const partOp = (inv: InvoiceDetail) =>
+    inv.lines.find((l) => l.kind === "OPERATION" && l.orderLineId !== null)!;
+
+  it("raises the invoice with the part's work on its line and the shortfall on the minimum line", async () => {
+    const { invoice, stepCode, glAccount } = await draftFixture({ qty: 10 }); // 10 × 5.69 = 56.90
+    expect(partOp(invoice)).toMatchObject({ amount: 56.9, minimumApplied: false });
+    expect(minimumOf(invoice)).toHaveLength(1);
+    expect(minimumOf(invoice)[0]).toMatchObject({
+      amount: 443.1, minimumCharge: 500, processStepCodeId: stepCode!.id, glAccountId: glAccount!.id,
+      // #1133: under the part, right after its operation on the step.
+      parentLineId: invoice.lines.find((l) => l.kind === "PART")!.id, description: "Minimum charge, Austemper", needsPrice: false,
+    });
+    expect(invoice.lines.map((l) => l.kind).slice(0, 3)).toEqual(["PART", "OPERATION", "OPERATION"]);
+    expect(invoice.subtotal).toBe(500);
+  });
+
+  it("writes no minimum line where the work reaches the minimum", async () => {
+    const { invoice } = await draftFixture({ qty: 168 }); // 955.92
+    expect(minimumOf(invoice)).toHaveLength(0);
+    expect(invoice.subtotal).toBe(955.92);
+  });
+
+  it("re-figures the minimum line at Save lines over a typed price, and drops it when nothing is short", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const typedLow = await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l === partOp(invoice) ? overrideAmount(l, "100.00") : toLineInput(l)))));
+    expect(minimumOf(typedLow)[0].amount).toBe(400);
+    expect(typedLow.subtotal).toBe(500);
+
+    const typedHigh = await asSystem(() => replaceInvoiceLines(invoice.id, typedLow.lines.map((l) =>
+      (l.id === partOp(typedLow).id ? overrideAmount(l, "600.00") : toLineInput(l)))));
+    expect(minimumOf(typedHigh)).toHaveLength(0);
+    // Dropped by the rule, not by the operator: nothing is remembered as removed.
+    expect(typedHigh.removedLines).toEqual([]);
+  });
+
+  it("rebuilds the minimum line at Recalculate over a typed price (the owner's answer of 2026-12-03)", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l === partOp(invoice) ? overrideAmount(l, "100.00") : toLineInput(l)))));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(partOp(after)).toMatchObject({ amount: 100, priceSource: "MANUAL" });
+    expect(minimumOf(after).map((l) => l.amount)).toEqual([400]);
+    expect(after.subtotal).toBe(500);
+  });
+
+  it("waives the minimum when its line is deleted, until Restore (rulings 5 and 9)", async () => {
+    const { invoice, stepCode } = await draftFixture({ qty: 10 });
+    const minimumId = minimumOf(invoice)[0].id;
+    const waived = await asSystem(() => replaceInvoiceLines(invoice.id,
+      invoice.lines.filter((l) => l.id !== minimumId).map(toLineInput)));
+    expect(waived.removedLines.map((m) => m.identity)).toEqual([`MINIMUM:${stepCode!.id}`]);
+
+    const recalculated = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(recalculated)).toHaveLength(0);
+    expect(recalculated.subtotal).toBe(56.9);
+
+    await asSystem(() => restoreRemovedLine(invoice.id, { identity: `MINIMUM:${stepCode!.id}` }));
+    const restored = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(restored).map((l) => l.amount)).toEqual([443.1]);
+  });
+
+  it("keeps a typed minimum line in its slot at Recalculate, never beside a regenerated one (#61)", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const minimumId = minimumOf(invoice)[0].id;
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === minimumId ? overrideAmount(l, "100.00") : toLineInput(l)))));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(after)).toHaveLength(1);
+    expect(minimumOf(after)[0]).toMatchObject({ amount: 100, priceSource: "MANUAL" });
+    expect(after.subtotal).toBe(156.9);
+  });
+
+  it("bills the #1111 order: three parts on one step pay one minimum, through create, Save lines and Recalculate", async () => {
+    const customer = await makeCustomer();
+    const parts = [await makePart(customer.id), await makePart(customer.id), await makePart(customer.id)];
+    for (const p of parts) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id,
+      lines: parts.map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4010", description: "Sales" } });
+    const code = await prisma.processStepCode.create({ data: { code: "AGE", name: "Age harden", glAccountId: gl.id } });
+    for (const p of parts) {
+      await asSystem(() => addPartPrice(p.id, {
+        processStepCodeId: code.id, position: 1, unitPrice: "0.2500", minimumCharge: "175.00", pricePer: "LB" }));
+    }
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    // Three part lines at 10 lb × $0.25, and one minimum line for the rest of the $175.
+    expect(invoice.lines.filter((l) => l.kind === "OPERATION").map((l) => l.amount)).toEqual([2.5, 2.5, 2.5, 167.5]);
+    expect(invoice.subtotal).toBe(175);
+
+    const saved = await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map(toLineInput)));
+    expect(minimumOf(saved).map((l) => l.amount)).toEqual([167.5]);
+    const recalculated = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(recalculated).map((l) => l.amount)).toEqual([167.5]);
+    expect(recalculated.subtotal).toBe(175);
+  });
+
+  it("brings the minimum line back at Save lines when a typed price falls short again", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const high = await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l === partOp(invoice) ? overrideAmount(l, "600.00") : toLineInput(l)))));
+    expect(minimumOf(high)).toHaveLength(0);
+    // Without a Recalculate: what Finalize would freeze still adds up to the minimum.
+    const low = await asSystem(() => replaceInvoiceLines(invoice.id, high.lines.map((l) =>
+      (l.id === partOp(high).id ? overrideAmount(l, "100.00") : toLineInput(l)))));
+    // #1133: added in its place, under the part.
+    const partId = low.lines.find((l) => l.kind === "PART")!.id;
+    expect(minimumOf(low).map((l) => [l.amount, l.description, l.parentLineId])).toEqual([[400, "Minimum charge, Austemper", partId]]);
+    expect(low.subtotal).toBe(500);
+  });
+
+  it("does not bring back a waived minimum line at Save lines", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const minimumId = minimumOf(invoice)[0].id;
+    const waived = await asSystem(() => replaceInvoiceLines(invoice.id,
+      invoice.lines.filter((l) => l.id !== minimumId).map(toLineInput)));
+    const again = await asSystem(() => replaceInvoiceLines(invoice.id, waived.lines.map(toLineInput)));
+    expect(minimumOf(again)).toHaveLength(0);
+    expect(again.subtotal).toBe(56.9);
+  });
+
+  it("adds no minimum line beside a typed no-step price that stands in for the part's operations", async () => {
+    // The tier-3 Needs price line typed at $0 (no-charge work), then the part priced with a minimum.
+    const fixture = await shippedOrder({ qty: 10 });
+    const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.kind === "OPERATION" ? overrideAmount(l, "0.00") : toLineInput(l)))));
+    const gl = await prisma.glAccount.create({ data: { name: "4010", description: "Sales" } });
+    const code = await prisma.processStepCode.create({ data: { code: "AUST-1111", name: "Austemper", glAccountId: gl.id } });
+    await asSystem(() => addPartPrice(fixture.part.id, {
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH" }));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(after)).toHaveLength(0);
+    expect(after.subtotal).toBe(0);
+  });
+
+  // #1136 (owner ruling 2026-12-04, option A): a step picked on a Needs price line and a price typed on
+  // it carries the Needs price line's empty minimum. Once the part is priced under that step, the
+  // typed line takes its priced twin's slot at Recalculate and takes that twin's minimum with it, so
+  // the step code's minimum bills, and Save lines keeps it. Before the fix no minimum line was ever
+  // added and the invoice finalized below the minimum, with no warning.
+  async function pickedThenPriced(amount: string) {
+    const fixture = await shippedOrder({ qty: 10 });
+    const { invoice } = await asSystem(() => createInvoice({ orderId: fixture.order.id }));
+    const gl = await prisma.glAccount.create({ data: { name: "4010", description: "Sales" } });
+    const code = await prisma.processStepCode.create({ data: { code: "AUST-1136", name: "Austemper", glAccountId: gl.id } });
+    const typed = await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.kind === "OPERATION" ? { ...overrideAmount(l, amount), processStepCodeId: code.id } : toLineInput(l)))));
+    expect(partOp(typed)).toMatchObject({ processStepCodeId: code.id, pricePer: null, minimumCharge: null });
+    // The part priced under the picked step: 10 × 5.69 = 56.90 of work, a $500 minimum.
+    await asSystem(() => addPartPrice(fixture.part.id, {
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "500.00", pricePer: "EACH" }));
+    return { invoice: typed, code };
+  }
+
+  it("bills the minimum on a step picked on a Needs price line once the part is priced (#1136)", async () => {
+    const { invoice, code } = await pickedThenPriced("100.00");
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(partOp(after)).toMatchObject({ amount: 100, priceSource: "MANUAL", processStepCodeId: code.id, minimumCharge: 500 });
+    expect(minimumOf(after).map((l) => [l.amount, l.processStepCodeId])).toEqual([[400, code.id]]);
+    expect(after.subtotal).toBe(500);
+
+    const saved = await asSystem(() => replaceInvoiceLines(invoice.id, after.lines.map(toLineInput)));
+    expect(minimumOf(saved).map((l) => l.amount)).toEqual([400]);
+    const finalized = await asSystem(() => finalizeInvoice(invoice.id));
+    expect(finalized.total).toBe(500);
+  });
+
+  it("asks for the minimum line's deletion to bill $0 on a step picked on a Needs price line (#1136)", async () => {
+    const { invoice } = await pickedThenPriced("0.00");
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(after).map((l) => l.amount)).toEqual([500]);
+    // The waiver is #1131's second step: delete the minimum line.
+    const minimumId = minimumOf(after)[0].id;
+    await asSystem(() => replaceInvoiceLines(invoice.id, after.lines.filter((l) => l.id !== minimumId).map(toLineInput)));
+    const waived = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(minimumOf(waived)).toHaveLength(0);
+    expect((await asSystem(() => finalizeInvoice(invoice.id))).total).toBe(0);
+  });
+
+  it("keeps a typed line's own minimum when it falls onto another step code's slot (#1136)", async () => {
+    // Only an exact twin (same order line and step code) gives its minimum: the step code's price
+    // retired and the part re-priced under another, the typed line takes the new operation's slot
+    // (#61) but still bills its own step code, so it keeps that step code's minimum, not the other's.
+    const { invoice, part, stepCode } = await draftFixture({ qty: 10 });
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l === partOp(invoice) ? overrideAmount(l, "100.00") : toLineInput(l)))));
+    await prisma.partPrice.updateMany({ where: { partId: part.id }, data: { deletedAt: new Date() } });
+    const code = await prisma.processStepCode.create({ data: { code: "AUST-1136b", name: "Austemper II" } });
+    await asSystem(() => addPartPrice(part.id, {
+      processStepCodeId: code.id, position: 1, unitPrice: "5.6900", minimumCharge: "300.00", pricePer: "EACH" }));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(partOp(after)).toMatchObject({ amount: 100, priceSource: "MANUAL", processStepCodeId: stepCode!.id, minimumCharge: 500 });
+  });
+
+  // #1153 (owner ruling 2026-12-04, option A): Finalize re-prices nothing, so a draft finalized right
+  // after its part is priced, with no Recalculate, would bill the typed $100 and never the step code's
+  // minimum. The #605 check refuses it as it refuses a priced step Recalculate would add.
+  const minimumRefusal = "Minimum charge, Austemper is not on this invoice — Recalculate before finalizing";
+
+  it("refuses to finalize while Recalculate would add a minimum line, and bills it once recalculated (#1153)", async () => {
+    const { invoice } = await pickedThenPriced("100.00");
+    await expect(asSystem(() => finalizeInvoice(invoice.id))).rejects.toThrow(minimumRefusal);
+    await asSystem(() => recalculateInvoice(invoice.id));
+    expect((await asSystem(() => finalizeInvoice(invoice.id))).total).toBe(500);
+  });
+
+  it("still bills $0 through #1131's two steps: Recalculate, then delete the minimum line (#1153)", async () => {
+    const { invoice } = await pickedThenPriced("0.00");
+    await expect(asSystem(() => finalizeInvoice(invoice.id))).rejects.toThrow(minimumRefusal);
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    const minimumId = minimumOf(after)[0].id;
+    await asSystem(() => replaceInvoiceLines(invoice.id, after.lines.filter((l) => l.id !== minimumId).map(toLineInput)));
+    // A deleted minimum line is one Recalculate leaves out (#594), so it is not one it would add.
+    const finalized = await asSystem(() => finalizeInvoice(invoice.id));
+    expect(finalized.total).toBe(0);
+    expect(minimumOf(finalized)).toHaveLength(0);
+  });
+
+  it("finalizes a minimum line typed over at another amount, its identity held (#1153)", async () => {
+    // "Would add" is by identity, as #605's priced steps are: a minimum line the invoice holds counts
+    // whatever its amount.
+    const { invoice } = await pickedThenPriced("100.00");
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    await asSystem(() => replaceInvoiceLines(invoice.id, after.lines.map((l) =>
+      (minimumOf(after).includes(l) ? overrideAmount(l, "50.00") : toLineInput(l)))));
+    expect((await asSystem(() => finalizeInvoice(invoice.id))).total).toBe(150);
+  });
+
+  it("copies a minimum line onto a credit as billed, negated", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    await asSystem(() => finalizeInvoice(invoice.id));
+    const credit = await asSystem(() => createCredit(invoice.id));
+    expect(minimumOf(credit).map((l) => l.amount)).toEqual([-443.1]);
+  });
+
+  it("finalizes an invoice holding a minimum line", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const finalized = await asSystem(() => finalizeInvoice(invoice.id));
+    expect(finalized.status).toBe("FINALIZED");
+    expect(finalized.total).toBe(500);
+  });
+});
+
+// #1133 (owner rulings 2026-12-06, B2(i)): #1111 ruling 9 has the minimum line "under that process". Each
+// minimum line is stored right after its step's operation line in the LAST part carrying that step,
+// tied to that part, so the screen (which lists lines in order) and the paper (which groups prices by
+// part) both show it there. A draft's line moves at its next Recalculate; Save lines keeps an existing
+// one where it is sent and adds a missing one at the new place; a typed minimum with no slot rides at
+// the end untied (#61); a credit copies the tie.
+describe("invoices — where the minimum line goes (#1133)", () => {
+  /** Three parts on Quench at $3.00 each with a $120 minimum, 10 of each shipped: $90 of work. The
+   *  last part also prices Draw after it, with no minimum, so the minimum line's place, right after
+   *  Quench's line, is not the end of the part lines. */
+  async function threeParts() {
+    const customer = await makeCustomer();
+    const parts = [await makePart(customer.id), await makePart(customer.id), await makePart(customer.id)];
+    for (const p of parts) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id,
+      lines: parts.map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4020", description: "Sales" } });
+    const code = await prisma.processStepCode.create({ data: { code: "QN-1133", name: "Quench", glAccountId: gl.id } });
+    for (const p of parts) {
+      await asSystem(() => addPartPrice(p.id, {
+        processStepCodeId: code.id, position: 1, unitPrice: "3.0000", minimumCharge: "120.00", pricePer: "EACH" }));
+    }
+    const draw = await prisma.processStepCode.create({ data: { code: "DR-1133", name: "Draw", glAccountId: gl.id } });
+    await asSystem(() => addPartPrice(parts[2].id, {
+      processStepCodeId: draw.id, position: 2, unitPrice: "2.0000", minimumCharge: null, pricePer: "EACH" }));
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    return { invoice, parts, code };
+  }
+  /** Each line as [kind, description, its part parent's part number], in the invoice's order. */
+  const layout = (inv: InvoiceDetail) => inv.lines.map((l) => [
+    l.kind, l.kind === "PART" ? l.partNumber : l.description,
+    l.parentLineId === null ? null : inv.lines.find((p) => p.id === l.parentLineId)!.partNumber,
+  ]);
+  const placed = (p: Part[], minimum = "Minimum charge, Quench") => [
+    ["PART", p[0].partNumber, null], ["OPERATION", "Quench", p[0].partNumber],
+    ["PART", p[1].partNumber, null], ["OPERATION", "Quench", p[1].partNumber],
+    ["PART", p[2].partNumber, null], ["OPERATION", "Quench", p[2].partNumber],
+    ["OPERATION", minimum, p[2].partNumber], ["OPERATION", "Draw", p[2].partNumber],
+  ];
+  const minimumOf = (inv: InvoiceDetail) => inv.lines.find((l) => l.orderLineId === null && l.minimumApplied && l.kind === "OPERATION")!;
+  /** The paper #1131 wrote: the minimum line after every part's lines, with no part parent. */
+  async function oldPlace(inv: InvoiceDetail) {
+    await prisma.invoiceLine.update({ where: { id: minimumOf(inv).id }, data: { parentLineId: null, position: 100 } });
+    const moved = await asSystem(() => getInvoice(inv.id));
+    expect(layout(moved).at(-1)).toEqual(["OPERATION", "Minimum charge, Quench", null]);
+    return moved;
+  }
+
+  it("raises the invoice with the minimum line after the last part's operation on its step, tied to that part", async () => {
+    const { invoice, parts } = await threeParts();
+    expect(layout(invoice)).toEqual(placed(parts));
+    expect(minimumOf(invoice).amount).toBe(30);
+  });
+
+  it("moves a draft's minimum line to its place at Recalculate", async () => {
+    const { invoice, parts } = await threeParts();
+    await oldPlace(invoice);
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual(placed(parts));
+  });
+
+  it("leaves an existing minimum line where Save lines sends it", async () => {
+    const { invoice } = await threeParts();
+    const moved = await oldPlace(invoice);
+    const saved = await asSystem(() => replaceInvoiceLines(invoice.id, moved.lines.map(toLineInput)));
+    expect(layout(saved)).toEqual(layout(moved));
+  });
+
+  it("adds a missing minimum line at Save lines in its place, tied to the last part on its step", async () => {
+    const { invoice, parts } = await threeParts();
+    const moved = await oldPlace(invoice);
+    const lastOp = (inv: InvoiceDetail) => inv.lines.filter((l) => l.description === "Quench").at(-1)!;
+    const high = await asSystem(() => replaceInvoiceLines(invoice.id, moved.lines.map((l) =>
+      (l.id === lastOp(moved).id ? overrideAmount(l, "200.00") : toLineInput(l)))));
+    expect(high.lines.some((l) => l.orderLineId === null && l.minimumApplied)).toBe(false);
+    const low = await asSystem(() => replaceInvoiceLines(invoice.id, high.lines.map((l) =>
+      (l.id === lastOp(high).id ? overrideAmount(l, "10.00") : toLineInput(l)))));
+    expect(layout(low)).toEqual(placed(parts));
+    expect(minimumOf(low).amount).toBe(50);
+  });
+
+  it("gives a typed minimum line its slot's place and tie at Recalculate", async () => {
+    const { invoice, parts } = await threeParts();
+    const moved = await oldPlace(invoice);
+    await asSystem(() => replaceInvoiceLines(invoice.id, moved.lines.map((l) =>
+      (l.id === minimumOf(moved).id ? overrideAmount(l, "25.00") : toLineInput(l)))));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual(placed(parts));
+    expect(minimumOf(after)).toMatchObject({ amount: 25, priceSource: "MANUAL" });
+  });
+
+  it("keeps a typed minimum line with no slot at the end, untied (#61)", async () => {
+    const { invoice } = await threeParts();
+    const typed = await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === minimumOf(invoice).id ? overrideAmount(l, "25.00") : toLineInput(l)))));
+    expect(minimumOf(typed).parentLineId).not.toBeNull();
+    // The first part's work typed past the minimum: the step is no longer short, so no slot.
+    const firstOp = typed.lines.find((l) => l.kind === "OPERATION" && l.orderLineId !== null)!;
+    await asSystem(() => replaceInvoiceLines(invoice.id, typed.lines.map((l) =>
+      (l.id === firstOp.id ? overrideAmount(l, "150.00") : toLineInput(l)))));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after).at(-1)).toEqual(["OPERATION", "Minimum charge, Quench", null]);
+    expect(minimumOf(after)).toMatchObject({ amount: 25, priceSource: "MANUAL" });
+  });
+
+  it("copies the minimum line's place and tie onto a credit memo", async () => {
+    const { invoice, parts } = await threeParts();
+    await asSystem(() => finalizeInvoice(invoice.id));
+    const credit = await asSystem(() => createCredit(invoice.id));
+    expect(layout(credit)).toEqual(placed(parts));
+  });
+
+  it("places no minimum line by an operation a typed line absorbed at Recalculate", async () => {
+    // Part A prices Draw short of its minimum; part B, unpriced, has its Needs price line typed, and is
+    // then priced under Quench and Draw. At Recalculate the typed line (no step) takes B's Quench slot
+    // and absorbs B's Draw, which prints nothing: Draw's minimum line stays with part A.
+    const customer = await makeCustomer();
+    const [a, b] = [await makePart(customer.id), await makePart(customer.id)];
+    for (const p of [a, b]) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id, lines: [a, b].map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4020", description: "Sales" } });
+    const quench = await prisma.processStepCode.create({ data: { code: "QN-1133b", name: "Quench", glAccountId: gl.id } });
+    const draw = await prisma.processStepCode.create({ data: { code: "DR-1133b", name: "Draw", glAccountId: gl.id } });
+    const price = (partId: string, stepId: string, position: number) => asSystem(() => addPartPrice(partId, {
+      processStepCodeId: stepId, position, unitPrice: "3.0000", minimumCharge: "120.00", pricePer: "EACH" }));
+    await price(a.id, draw.id, 1);
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    const needsPrice = invoice.lines.find((l) => l.needsPrice)!;
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === needsPrice.id ? overrideAmount(l, "5.00") : toLineInput(l)))));
+    await price(b.id, quench.id, 1);
+    await price(b.id, draw.id, 2);
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual([
+      ["PART", a.partNumber, null], ["OPERATION", "Draw", a.partNumber],
+      ["OPERATION", "Minimum charge, Draw", a.partNumber],
+      ["PART", b.partNumber, null], ["OPERATION", needsPrice.description, b.partNumber],
+    ]);
+  });
+
+  it("places the minimum line by a typed line's own step where it took another step's slot", async () => {
+    // Parts A and B on Quench; B's Quench typed, then B's price retired and B priced under Draw. At
+    // Recalculate the typed line takes Draw's slot (#61) and still bills Quench, so B is the last part
+    // on Quench as printed, and Quench's minimum line goes after B's typed line.
+    const customer = await makeCustomer();
+    const [a, b] = [await makePart(customer.id), await makePart(customer.id)];
+    for (const p of [a, b]) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id, lines: [a, b].map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4020", description: "Sales" } });
+    const quench = await prisma.processStepCode.create({ data: { code: "QN-1133c", name: "Quench", glAccountId: gl.id } });
+    const draw = await prisma.processStepCode.create({ data: { code: "DR-1133c", name: "Draw", glAccountId: gl.id } });
+    for (const p of [a, b]) {
+      await asSystem(() => addPartPrice(p.id, {
+        processStepCodeId: quench.id, position: 1, unitPrice: "3.0000", minimumCharge: "120.00", pricePer: "EACH" }));
+    }
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    const bQuench = invoice.lines.filter((l) => l.description === "Quench").at(-1)!;
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === bQuench.id ? overrideAmount(l, "10.00") : toLineInput(l)))));
+    await prisma.partPrice.updateMany({ where: { partId: b.id }, data: { deletedAt: new Date() } });
+    await asSystem(() => addPartPrice(b.id, {
+      processStepCodeId: draw.id, position: 1, unitPrice: "2.0000", minimumCharge: null, pricePer: "EACH" }));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual([
+      ["PART", a.partNumber, null], ["OPERATION", "Quench", a.partNumber],
+      ["PART", b.partNumber, null], ["OPERATION", "Quench", b.partNumber],
+      ["OPERATION", "Minimum charge, Quench", b.partNumber],
+    ]);
+    expect(minimumOf(after).amount).toBe(80);
+  });
+
+  it("keeps the minimum line with the last part on its step when an earlier part's typed line rides at the end", async () => {
+    // The mirror of the case below: A prices Quench and Draw, B prices Quench. A's Quench typed, then A's
+    // Quench price retired: A's typed Quench rides at the end tied to A. B is still the last part on
+    // Quench, so the minimum line stays after B's Quench, tied to B, not after A's trailing typed line.
+    const customer = await makeCustomer();
+    const [a, b] = [await makePart(customer.id), await makePart(customer.id)];
+    for (const p of [a, b]) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id, lines: [a, b].map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4020", description: "Sales" } });
+    const quench = await prisma.processStepCode.create({ data: { code: "QN-1133e", name: "Quench", glAccountId: gl.id } });
+    const draw = await prisma.processStepCode.create({ data: { code: "DR-1133e", name: "Draw", glAccountId: gl.id } });
+    for (const p of [a, b]) {
+      await asSystem(() => addPartPrice(p.id, {
+        processStepCodeId: quench.id, position: 1, unitPrice: "3.0000", minimumCharge: "120.00", pricePer: "EACH" }));
+    }
+    await asSystem(() => addPartPrice(a.id, {
+      processStepCodeId: draw.id, position: 2, unitPrice: "2.0000", minimumCharge: null, pricePer: "EACH" }));
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    const aQuench = invoice.lines.find((l) => l.description === "Quench")!;
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === aQuench.id ? overrideAmount(l, "10.00") : toLineInput(l)))));
+    await prisma.partPrice.updateMany({ where: { partId: a.id, processStepCodeId: quench.id }, data: { deletedAt: new Date() } });
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual([
+      ["PART", a.partNumber, null], ["OPERATION", "Draw", a.partNumber],
+      ["PART", b.partNumber, null], ["OPERATION", "Quench", b.partNumber],
+      ["OPERATION", "Minimum charge, Quench", b.partNumber],
+      ["OPERATION", "Quench", a.partNumber],
+    ]);
+    expect(minimumOf(after).amount).toBe(80);
+  });
+
+  it("counts a typed part line as a part at Recalculate, as Save lines does", async () => {
+    // A typed part line and a typed Quench under it, added at Save lines, ride at the end (#61). Save
+    // lines ties a minimum line to any part line it is sent, typed or not, so Recalculate does too:
+    // the typed part is the last part on Quench, and the minimum line goes after its typed Quench.
+    const { invoice, parts, code } = await threeParts();
+    const gl = invoice.lines.find((l) => l.description === "Quench")!;
+    const typedPart = {
+      ...toLineInput(invoice.lines.find((l) => l.kind === "PART")!), key: "typed-part", parentKey: null,
+      orderLineId: null, partNumber: "TYPED-1133", partName: "Typed part", partDescription: "",
+      qty: null, weight: null, eachWeight: null, priceSource: "MANUAL" as const, amount: 0,
+    };
+    const typedOp = {
+      ...overrideAmount(gl, "5.00"), key: "typed-op", parentKey: "typed-part",
+      orderLineId: null, processStepCodeId: code.id,
+    };
+    await asSystem(() => replaceInvoiceLines(invoice.id, [...invoice.lines.map(toLineInput), typedPart, typedOp]));
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual([
+      ...placed(parts).filter(([, d]) => d !== "Minimum charge, Quench"),
+      ["PART", "TYPED-1133", null], ["OPERATION", "Quench", "TYPED-1133"],
+      ["OPERATION", "Minimum charge, Quench", "TYPED-1133"],
+    ]);
+    expect(minimumOf(after).amount).toBe(25);
+  });
+
+  it("places the minimum line after a typed line that rides at the end, tied to its part", async () => {
+    // Parts A and B on Quench; B also prices Draw. B's Quench typed, then B's Quench price retired: at
+    // Recalculate the typed line finds no slot (Draw was already billed, #61 round 2), so it rides at
+    // the end tied to B and still bills Quench. B is the last part on Quench as printed, so Quench's
+    // minimum line goes right after that typed line, tied to B, not after A's Quench.
+    const customer = await makeCustomer();
+    const [a, b] = [await makePart(customer.id), await makePart(customer.id)];
+    for (const p of [a, b]) await giveSteps(p.id);
+    const { order } = await asSystem(() => createOrder({
+      customerId: customer.id, lines: [a, b].map((p) => ({ partId: p.id, qty: 10, weight: "10.00" })),
+    }));
+    const gl = await prisma.glAccount.create({ data: { name: "4020", description: "Sales" } });
+    const quench = await prisma.processStepCode.create({ data: { code: "QN-1133d", name: "Quench", glAccountId: gl.id } });
+    const draw = await prisma.processStepCode.create({ data: { code: "DR-1133d", name: "Draw", glAccountId: gl.id } });
+    for (const p of [a, b]) {
+      await asSystem(() => addPartPrice(p.id, {
+        processStepCodeId: quench.id, position: 1, unitPrice: "3.0000", minimumCharge: "120.00", pricePer: "EACH" }));
+    }
+    await asSystem(() => addPartPrice(b.id, {
+      processStepCodeId: draw.id, position: 2, unitPrice: "2.0000", minimumCharge: null, pricePer: "EACH" }));
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: "2026-08-04",
+      orders: [{
+        orderId: order.id,
+        lines: order.lines.map((l) => ({ orderLineId: l.id, qty: 10, weight: 10, lineComplete: true })),
+        containers: [], serials: [],
+      }],
+    }, { canOverrideCreditHold: false }));
+    const { invoice } = await asSystem(() => createInvoice({ orderId: order.id }));
+    const bQuench = invoice.lines.filter((l) => l.description === "Quench").at(-1)!;
+    await asSystem(() => replaceInvoiceLines(invoice.id, invoice.lines.map((l) =>
+      (l.id === bQuench.id ? overrideAmount(l, "10.00") : toLineInput(l)))));
+    await prisma.partPrice.updateMany({ where: { partId: b.id, processStepCodeId: quench.id }, data: { deletedAt: new Date() } });
+    const after = await asSystem(() => recalculateInvoice(invoice.id));
+    expect(layout(after)).toEqual([
+      ["PART", a.partNumber, null], ["OPERATION", "Quench", a.partNumber],
+      ["PART", b.partNumber, null], ["OPERATION", "Draw", b.partNumber],
+      ["OPERATION", "Quench", b.partNumber],
+      ["OPERATION", "Minimum charge, Quench", b.partNumber],
+    ]);
+    expect(minimumOf(after).amount).toBe(80);
+  });
+});
+
+describe("invoices — Save lines names the minimum lines it added (#1134)", () => {
+  // Owner rulings 2026-12-08 on #1134: Save lines keeps adding a missing minimum line and says so,
+  // one note per line it added. Added lines only: raising, lowering or dropping a held line is silent.
+  const minimumOf = (inv: InvoiceDetail) =>
+    inv.lines.filter((l) => l.kind === "OPERATION" && l.orderLineId === null && l.minimumApplied);
+  const partOp = (inv: InvoiceDetail) =>
+    inv.lines.find((l) => l.kind === "OPERATION" && l.orderLineId !== null)!;
+  const typed = (inv: InvoiceDetail, amount: string) =>
+    inv.lines.map((l) => (l.id === partOp(inv).id ? overrideAmount(l, amount) : toLineInput(l)));
+
+  it("names the step of a minimum line it adds, and none when nothing is added", async () => {
+    // $5.69 each on 10 pieces against Austemper's $500 minimum (`draftFixture`), so the draft opens
+    // holding a minimum line.
+    const { invoice } = await draftFixture({ qty: 10 });
+    const high = await asSystem(() => saveInvoiceLines(invoice.id, typed(invoice, "600.00")));
+    expect(minimumOf(high.detail)).toHaveLength(0);
+    expect(high.addedMinimums).toEqual([]); // dropped by the rule: silent
+
+    const low = await asSystem(() => saveInvoiceLines(high.detail.id, typed(high.detail, "0.00")));
+    expect(minimumOf(low.detail).map((l) => l.description)).toEqual(["Minimum charge, Austemper"]);
+    expect(low.addedMinimums).toEqual(["Austemper"]);
+
+    // The next save holds that line, so it adds nothing and says nothing.
+    const again = await asSystem(() => saveInvoiceLines(invoice.id, low.detail.lines.map(toLineInput)));
+    expect(minimumOf(again.detail)).toHaveLength(1);
+    expect(again.addedMinimums).toEqual([]);
+  });
+
+  it("names none when it re-figures a minimum line the draft holds", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const held = minimumOf(invoice)[0];
+    const saved = await asSystem(() => saveInvoiceLines(invoice.id, typed(invoice, "0.00")));
+    expect(minimumOf(saved.detail).map((l) => l.amount)).toEqual([500]);
+    expect(held.amount).not.toBe(500); // it was raised, not added
+    expect(saved.addedMinimums).toEqual([]);
+  });
+
+  it("names none for a waived step, and names it once Restore lets the next save add it again", async () => {
+    const { invoice, stepCode } = await draftFixture({ qty: 10 });
+    const minimumId = minimumOf(invoice)[0].id;
+    const waived = await asSystem(() => saveInvoiceLines(invoice.id,
+      invoice.lines.filter((l) => l.id !== minimumId).map(toLineInput)));
+    expect(waived.addedMinimums).toEqual([]);
+    const zero = await asSystem(() => saveInvoiceLines(invoice.id, typed(waived.detail, "0.00")));
+    expect(minimumOf(zero.detail)).toHaveLength(0);
+    expect(zero.addedMinimums).toEqual([]);
+
+    await asSystem(() => restoreRemovedLine(invoice.id, { identity: `MINIMUM:${stepCode!.id}` }));
+    const restored = await asSystem(() => saveInvoiceLines(invoice.id, zero.detail.lines.map(toLineInput)));
+    expect(minimumOf(restored.detail).map((l) => l.amount)).toEqual([500]);
+    expect(restored.addedMinimums).toEqual(["Austemper"]);
+  });
+
+  it("names each minimum line it adds, one per step code, in the order it adds them", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const high = await asSystem(() => saveInvoiceLines(invoice.id, typed(invoice, "600.00")));
+    const gl = await prisma.glAccount.create({ data: { name: "4034", description: "Sales" } });
+    const temper = await prisma.processStepCode.create({ data: { code: "TP-1134", name: "Temper", glAccountId: gl.id } });
+    // A typed Temper line on the same part, carrying a $100 minimum, saved at $0 beside the
+    // Austemper line typed back down to $0: both step codes come up short in one save.
+    const op = partOp(high.detail);
+    const payload = [
+      ...typed(high.detail, "0.00"),
+      { ...toLineInput(op), key: undefined, description: "Temper", processStepCodeId: temper.id,
+        amount: "0.00", minimumCharge: "100.00", priceSource: "MANUAL" as const, needsPrice: false },
+    ];
+    const both = await asSystem(() => saveInvoiceLines(invoice.id, payload));
+    expect(minimumOf(both.detail).map((l) => l.description).sort())
+      .toEqual(["Minimum charge, Austemper", "Minimum charge, Temper"]);
+    expect(both.addedMinimums).toEqual(["Austemper", "Temper"]);
+  });
+
+  it("answers what replaceInvoiceLines writes: the same detail", async () => {
+    const { invoice } = await draftFixture({ qty: 10 });
+    const saved = await asSystem(() => saveInvoiceLines(invoice.id, typed(invoice, "100.00")));
+    expect(saved.detail).toEqual(await asSystem(() => getInvoice(invoice.id)));
+  });
+});
+
+// #1180 (owner rulings 2026-12-10): Mark settled returns a Reopened order whose finalized invoice has a
+// finalized credit against it to Invoiced, with a reason, so it leaves Backlog and the Open orders.
+describe("Mark settled (#1180)", () => {
+  beforeEach(async () => { await truncateAll(); await seedOrderGatePrereqs(); });
+  const finalize = (id: string) => asSystem(() => finalizeInvoice(id));
+  const settle = (orderId: string, reason = "settled by the credit") => asSystem(() => markOrderSettled(orderId, reason));
+
+  /** Invoiced, then its shipment reversed (Reopened), then a credit raised against the invoice. */
+  async function reopenedWithCredit(opts: { finalizeCredit: boolean }) {
+    const fixture = await draftFixture({ qty: 168 });
+    await finalize(fixture.invoice.id);
+    await asSystem(() => reverseShipper(fixture.shipper.id, { reason: "wrong parts loaded" }));
+    const credit = await asSystem(() => createCredit(fixture.invoice.id));
+    if (opts.finalizeCredit) await finalize(credit.id);
+    return { ...fixture, credit };
+  }
+
+  it("returns the order to Invoiced, on History with the reason, and the hub stops offering it", async () => {
+    const { order } = await reopenedWithCredit({ finalizeCredit: true });
+    expect(await getOrder(order.id)).toMatchObject({ status: "REOPENED", settleable: true });
+    await settle(order.id, "  credited in full  ");
+    expect(await getOrder(order.id)).toMatchObject({ status: "INVOICED", settleable: false });
+    const flip = (await readAudit("order", order.id)).find((e) => e.reason === "credited in full");
+    expect(flip?.after).toMatchObject({ status: "INVOICED" });
+    expect(flip?.before).toMatchObject({ status: "REOPENED" });
+  });
+
+  it("refuses while the credit is still a draft, and the hub does not offer it", async () => {
+    const { order } = await reopenedWithCredit({ finalizeCredit: false });
+    expect((await getOrder(order.id)).settleable).toBe(false);
+    await expect(settle(order.id)).rejects.toThrow(
+      `Order #${order.orderNumber} has no finalized credit against its invoice, so it cannot be marked settled`);
+    expect((await getOrder(order.id)).status).toBe("REOPENED");
+  });
+
+  it("refuses an order that is not Reopened", async () => {
+    const { order, invoice } = await draftFixture({ qty: 168 });
+    await finalize(invoice.id);
+    const credit = await asSystem(() => createCredit(invoice.id));
+    await finalize(credit.id);
+    expect(await getOrder(order.id)).toMatchObject({ status: "INVOICED", settleable: false });
+    await expect(settle(order.id)).rejects.toThrow(
+      `Order #${order.orderNumber} is not Reopened, so it cannot be marked settled`);
+  });
+
+  it("refuses a blank reason and writes nothing", async () => {
+    const { order } = await reopenedWithCredit({ finalizeCredit: true });
+    await expect(settle(order.id, "   ")).rejects.toThrow("A reason is required to mark an order settled");
+    expect((await getOrder(order.id)).status).toBe("REOPENED");
+  });
+
+  it("leaves Unlock working afterwards, as before", async () => {
+    const { order, invoice, credit } = await reopenedWithCredit({ finalizeCredit: true });
+    await settle(order.id);
+    // The credit is not applied, so only the finalized credit itself stands between unlock and the
+    // invoice; unlock refuses applied money, not an unapplied credit.
+    expect(credit.kind).toBe("CREDIT");
+    await asSystem(() => unlockInvoice(invoice.id, "correcting after all"));
+    expect((await getOrder(order.id)).status).toBe("PARTIAL_SHIPPED");
   });
 });

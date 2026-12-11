@@ -227,8 +227,9 @@ it("a full read mid-edit leaves editing until it lands, then keeps the typed dra
 // #695 (b): with no form to show, the page draws the recovery notice alone (its first sentence is
 // `editorAccessSentence(view.mode)`), never a Save or read message beside it, and "Loading…" before
 // the draft store binds (PageStatus, #634).
+// Ship's two lines (#1146) sit either side of the notice; they are null unless Ship handed the form orders.
 it("the form's absence shows the notice alone, or PageStatus before there is one", () => {
-  expect(page()).toContain('if (["loading", "unavailable", "error"].includes(view.mode)) return notice ? <div className="p-6">{notice}</div> : <PageStatus />;');
+  expect(page()).toContain('if (["loading", "unavailable", "error"].includes(view.mode)) return notice ? <div className="p-6">{launchNotice}{notice}{notReachedNotice}</div> : <PageStatus />;');
 });
 
 // #699: the list's read is keyed off the orders on the form, which are filtered out at render.
@@ -236,4 +237,34 @@ it("the candidates read is not keyed on the orders on the form", () => {
   expect(page()).toContain("}, [customerId, ordersGate.allowed, authorizationRevision, view.mode]);");
   expect(page()).toContain('setCandidates(rows); setCandidatesState("ready");');
   expect(page()).toContain('.catch(() => { if (!stale && session.isReadAuthorized(ticket)) setCandidatesState("failed"); });');
+});
+
+// #1146: Ship's handoff lines. A lost key and a held draft say why nothing was added; after seeding,
+// the refused orders go to Add order's panel and the orders not reached under the notice. The
+// sentences are ship-launch.ts's (tests/ship-launch.test.ts); this pins that the form shows them.
+it("shows Ship's lines: the lost key, the held draft, the refused and the not-reached orders", () => {
+  expect(page()).toContain("if (!intent) { setLaunchLine(LOST_SHIP_INTENT); return; }");
+  expect(page()).toContain('if (action === "retained") { setLaunchLine(retainedDraftSentence(numbers)); return; }');
+  expect(page()).toContain("if (report.refused.length > 0) setAddRefusal(refusedOnArrivalSentence(report.refused, report.added === 0));");
+  expect(page()).toContain("if (report.notReached.length > 0) setNotReachedLine(notReachedSentence(report.notReached));");
+});
+// Ruling A (2026-12-08): the form tells the receipt apart from a later copy by the view, clears a bare
+// receipt before anything is sent, and reads itself again before the customer is picked. The clear and
+// the read are proven against the real store in tests/ship-launch-store.test.ts; the ship-from-order
+// flow saves a shipment and presses Ship again in the same tab.
+// Codex's review of PR #1175: Save shipment stays shut for Ship's whole run, so a Save cannot capture
+// a handoff half added; the button carries Ship's "Loading orders…" and the handler checks the ref
+// too. Mutation: drop any of the five pieces and its pin goes red.
+it("holds Save shut while Ship adds the picked orders", () => {
+  expect(page()).toContain("seedingRef.current = true; setSeeding(true); void (async () => { try {");
+  expect(page()).toContain("} finally { seedingRef.current = false; if (mounted.current) setSeeding(false); } })();");
+  expect(page()).toContain("disabled={saving || seeding || createGate.disabled || noCustomer || holdBlocked}");
+  expect(page()).toContain("const saveDisabledTitle = createGate.disabled ? createGate.title : seeding ? LOADING_ORDERS :");
+  expect(page()).toContain("if (!binding || saving || seedingRef.current) return;");
+});
+it("clears a bare receipt and reads the form again before Ship seeds", () => {
+  expect(page()).toContain("const receiptLaterCopy = view.reference !== undefined || view.current !== undefined;");
+  expect(page()).toContain("length ?? 0, laterCopy: receiptLaterCopy });");
+  expect(page()).toContain('if (action === "clear-receipt" && !clearShipReceipt(binding)) { setNotReachedLine(notReachedSentence(numbers)); return; }');
+  expect(page()).toMatch(/if \(action === "clear-receipt"\) \{ try \{ await load\(\); \} catch[\s\S]*?\} const report = await seedShipment\(/);
 });

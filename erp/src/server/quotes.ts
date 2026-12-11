@@ -27,7 +27,7 @@ import {
   BREAK_PRICE, BREAK_THRESHOLD, MINIMUM_CHARGE, QUOTE_EACH_WEIGHT, SETUP_CHARGE, UNIT_PRICE,
 } from "../lib/price-boxes";
 import { buildQuoteDefinition, type QuotePdfData, type QuotePdfLine } from "./pdf/quote";
-import { PRICE_PER, PRICE_PER_LABELS, type PricePerValue } from "../lib/part-constants";
+import { PRICE_PER, PRICE_PER_PAPER_LABELS, type PricePerValue } from "../lib/part-constants";
 import { INT4_MAX } from "../lib/order-constants";
 import {
   LINE_PART_DESCRIPTION, LINE_PART_NAME, LINE_PART_NUMBER, OPERATION_QUOTE_NOTES, QUOTED_QTY,
@@ -1674,7 +1674,9 @@ function indicativeOperations(line: QuoteLineDetail): IndicativeOperation[] {
     pricePer: p.pricePer, breaks: p.breaks.map((b) => ({ threshold: b.threshold, price: b.price })),
     glAccountId: null, glAccountName: "",
   }));
+  // #1111 ruling 4: a quote prices each part alone, so each row keeps its own minimum.
   const result = priceOrder({
+    minimums: "PER_LINE",
     lines: [{
       orderLineId: line.id, position: 1,
       partNumber: line.partNumber, partName: line.partName, partDescription: line.partDescription,
@@ -1781,7 +1783,7 @@ export async function readQuotePdfData(
       prices: line.prices.map((p, i) => ({
         stepName: p.stepName, notes: p.notes,
         setupCharge: p.setupCharge, unitPrice: p.unitPrice, minimumCharge: p.minimumCharge,
-        pricePerLabel: PRICE_PER_LABELS[p.pricePer],
+        pricePerLabel: PRICE_PER_PAPER_LABELS[p.pricePer],
         pricedPerLb: p.pricePer === "LB",
         breaks: p.breaks.map((b) => ({ threshold: b.threshold, price: b.price })),
         amount: operations[i].amount,

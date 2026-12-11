@@ -3,6 +3,9 @@ export const JOURNAL_SIDES = ["SALES", "CASH"] as const;
 export type JournalSide = (typeof JOURNAL_SIDES)[number];
 export const CLOSE_STATUSES = ["CLOSED", "REOPENED"] as const;
 export type CloseStatus = (typeof CLOSE_STATUSES)[number];
+/** A closed period's status badge on the Close screen, and the broken-chain badge beside it (#1147). */
+export const CLOSE_STATUS_LABELS: Record<CloseStatus, string> = { CLOSED: "Closed", REOPENED: "Reopened" };
+export const CHAIN_BROKEN_LABEL = "Chain broken";
 export const POSTING_SOURCE_TYPES = ["INVOICE", "CREDIT", "PAYMENT", "DISCOUNT", "WRITE_OFF"] as const;
 export type PostingSourceType = (typeof POSTING_SOURCE_TYPES)[number];
 export const GL_EXPORT_COLUMNS = ["Date", "Account", "Debit", "Credit", "Memo"] as const;

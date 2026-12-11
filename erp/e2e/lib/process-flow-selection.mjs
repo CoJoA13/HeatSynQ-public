@@ -35,6 +35,8 @@ const dependencies = {
   // PR 4 (the shipment pages' tabs): creates its own order and shipment from the harness fixtures.
   "shipment-decimal-entry": [],
   "multi-order-shipment": [],
+  // #1146: its own orders and shipment, from the harness fixtures.
+  "ship-from-order": [],
   // PR 5 (the certification page's tabs): its own order, its own cert.
   "cert-results-print": [],
   // PR 7 (the receivables pages' tabs): each builds its own order, batch and payments from the

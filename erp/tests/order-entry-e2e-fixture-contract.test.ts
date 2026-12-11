@@ -18,7 +18,7 @@ function fixture(readPart: Record<string, unknown>) {
 }
 
 it("resolves the actual saved picker row after a part creation acknowledgement containing only id", async () => {
-  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 127 };
+  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 112 };
   const { page, ctx } = fixture(saved);
   expect(await entryFixture(page, ctx, saved.partNumber)).toEqual(saved);
   expect(page.request.get).toHaveBeenCalledWith("http://fixture.invalid/api/parts/created-part", { maxRetries: 1 });
@@ -40,7 +40,7 @@ it("resolves the actual saved picker row after a part creation acknowledgement c
 });
 
 it.each(["read", "catalog", "save"] as const)("stops the fixture when the process document %s does not answer 200", async failing => {
-  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 127 };
+  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 112 };
   const { page, ctx } = fixture(saved);
   const refused = { status: () => 409, text: async () => "stale", json: async () => ({ error: "stale" }) };
   if (failing === "read") page.request.get.mockImplementation(async (url: string) => url === DOCUMENT ? refused : response(saved));
@@ -51,7 +51,7 @@ it.each(["read", "catalog", "save"] as const)("stops the fixture when the proces
 });
 
 it("refuses to append a step whose code the editor catalog does not list", async () => {
-  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 127 };
+  const saved = { id: "created-part", customerId: "owned-customer", partNumber: "E2E-ENTRY-WORKSPACE", eachWeight: 112 };
   const { page, ctx } = fixture(saved);
   ctx.fixtures.stepCodeA.id = "unlisted-code";
   await expect(entryFixture(page, ctx, saved.partNumber)).rejects.toMatchObject({ code: "ERR_ASSERTION" });

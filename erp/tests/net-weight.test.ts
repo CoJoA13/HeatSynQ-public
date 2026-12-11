@@ -798,8 +798,8 @@ describe("impliedPieces", () => {
     expect(pieces(749, 5)).toBe(1);
   });
 
-  it("answers a whole number of pieces as it is: 3,937.00 lb at 127 lb each is 31", () => {
-    expect(pieces(393_700, 127)).toBe(31);
+  it("answers a whole number of pieces as it is: 3,472.00 lb at 112 lb each is 31", () => {
+    expect(pieces(347_200, 112)).toBe(31);
   });
 
   it("gives 0 pieces for a weighed net of 0", () => {

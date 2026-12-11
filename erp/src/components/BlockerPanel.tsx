@@ -49,7 +49,7 @@ export function BlockerPanel({
       {note && <p className="mb-2 text-ink-800">{note}</p>}
       <div className="flex gap-3">
         <a href={exportHref} className="text-link-700 underline">Export list to Excel</a>
-        <button onClick={onDismiss} className="text-ink-500">dismiss</button>
+        <button onClick={onDismiss} className="text-ink-500">Dismiss</button>
       </div>
     </div>
   );

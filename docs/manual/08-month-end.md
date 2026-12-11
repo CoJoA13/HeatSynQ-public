@@ -80,6 +80,10 @@ nothing before it. After that, no skipping.
 Closing a month that is already closed is allowed and simply re-freezes it — the screen warns
 *"This period is already closed — closing again re-freezes its schedule."*
 
+**Close period** asks before it closes, naming the month; **Cancel** leaves it open. Closing the
+month still in progress is allowed, but the question says so first: until it is reopened, not even
+today's invoices can be finalized.
+
 ### Before you close: allocate the cash on account
 
 An application is dated at the **payment's** received date, not at the day you allocate it. So the
@@ -98,10 +102,10 @@ closed month's aging, and the lock exists so that change is visible and audited 
 ## Closed periods
 
 Every month ever closed is listed on the **Closed periods** tab, newest first, with its frozen
-figures — Beginning, Ending, Variance — the time it was closed, and a green **CLOSED** or amber
-**REOPENED** badge.
+figures — Beginning, Ending, Variance — the time it was closed, and a green **Closed** or amber
+**Reopened** badge.
 
-**CHAIN BROKEN** in red means this month's frozen beginning no longer matches the month before it
+**Chain broken** in red means this month's frozen beginning no longer matches the month before it
 — usually because that earlier month was reopened and re-closed at a different figure. Nothing is
 blocked and nothing cascades; the row tells you the way out in words, and it is always the same
 one: re-close this month to re-chain it.

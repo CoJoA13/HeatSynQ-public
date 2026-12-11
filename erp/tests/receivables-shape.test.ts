@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { jsxTags, jsxTexts, mentions } from "./helpers/jsx-source";
+import { CHAIN_BROKEN_LABEL, CLOSE_STATUS_LABELS } from "@/lib/gl-constants";
 
 // How the five Receivables screens are shaped since PR 7 of the UX redesign (spec §4.3–§4.5; the
 // owner's rulings of 2026-11-01 on #822). Read as source: vitest has no DOM, and each page's
@@ -171,6 +172,16 @@ describe("the month-end close screen's shape (PR 7)", () => {
   const PAGE = "src/app/receivables/close/Close.tsx";
   const src = read(PAGE);
 
+  it("a closed period's badges read Closed / Reopened and Chain broken (#1147 item 5a)", () => {
+    expect(CLOSE_STATUS_LABELS).toEqual({ CLOSED: "Closed", REOPENED: "Reopened" });
+    expect(CHAIN_BROKEN_LABEL).toBe("Chain broken");
+    const spans = jsxTexts(PAGE, "span");
+    expect(spans).toContain("{CLOSE_STATUS_LABELS[p.status]}");
+    expect(spans).toContain("{CHAIN_BROKEN_LABEL}");
+    expect(spans).not.toContain("{p.status}");
+    expect(src).not.toContain("CHAIN BROKEN");
+  });
+
   it("mounts one PageHeader per branch with Close period as the header's primary, two tabs and the card", () => {
     const headers = named(PAGE, "PageHeader");
     expect(headers.length).toBe(2);
@@ -178,7 +189,7 @@ describe("the month-end close screen's shape (PR 7)", () => {
     expect(src).toContain('const TITLE = "Month-End Close";');
     expect(squash(headers[1].attr("subtitle"))).toBe("closeSubtitle(period && periodLabel(period.year, period.month))");
     expect(named(PAGE, "h1").length).toBe(0);
-    const close = named(PAGE, "button").find((t) => (t.attr("onClick") ?? "").includes("doClose()"));
+    const close = named(PAGE, "button").find((t) => (t.attr("onClick") ?? "").includes("doClose(figures.preliminary)"));
     expect(close?.attr("disabled")).toBe("closeTitle !== undefined");
     expect(close?.attr("title")).toBe("closeTitle");
     expect(close?.attr("className")).toBe("BUTTON_PRIMARY");

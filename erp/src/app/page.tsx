@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/fetcher";
 import { gate } from "@/lib/permission-ui";
 import { usePermissions } from "@/lib/use-permissions";
+import { shipPermissionGate } from "@/lib/ship-launch";
+import { useShipLaunch } from "@/lib/use-ship-launch";
 import { useLatest } from "@/lib/use-latest";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { showAllClicked, showAllFor, windowNotice, type ListWindow, type ShowAll } from "@/lib/list-window";
@@ -38,6 +40,7 @@ import { customerOptions } from "@/lib/menu-options";
 export default function OrdersPage() {
   const router = useRouter();
   const { permissions: perms, error: permsError } = usePermissions();
+  const shipLaunch = useShipLaunch();
 
   const [rows, setRows] = useState<BoardRow[]>([]);
   // #223 item 4: distinct from "the array is empty" (the CertList/InvoicingList convention). The
@@ -288,7 +291,7 @@ export default function OrdersPage() {
   const notice = windowNotice(cut, { newestFirst: sort.sort === "orderNumber" && sort.dir === "desc" });
   return (
     <div className="p-6">
-      <PageHeader title="Orders" subtitle="A compact worklist for the work in the shop."
+      <PageHeader title="Orders" subtitle="Every order and where it stands: due dates, status, and what was ordered."
                   actions={<button type="button" onClick={() => router.push("/orders/new")} disabled={canCreateOrder.disabled}
                                    title={canCreateOrder.title} className={BUTTON_PRIMARY}>New Order</button>} />
 
@@ -368,6 +371,8 @@ export default function OrdersPage() {
         sort={sort}
         onToggleSort={toggleSort}
         onOpenOrder={(id) => router.push(`/orders/${id}`)}
+        ship={{ gate: shipPermissionGate(perms), launching: shipLaunch.launching,
+          onShip: (row) => shipLaunch.launch({ id: row.id, orderNumber: row.orderNumber, customerId: row.customerId }) }}
       />
       </FilteredList>
       </div>

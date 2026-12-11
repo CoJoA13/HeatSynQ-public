@@ -1164,6 +1164,60 @@ async function captureApplyPanel(page, probe, ids, rows) {
 }
 
 /**
+ * Ship's list over the order hub (#1146): "Ship with this order:" with the customer's other Open and
+ * Partially shipped orders, unticked. Read-only: Ship sends one GET for the list, and the capture
+ * answers the modal with Cancel, which sends nothing and opens nothing.
+ */
+async function captureShipPick(page, probe, ids, rows) {
+  const order = ids.shipOrder;
+  const name = "interaction-orders-ship-pick";
+  if (!order) {
+    rows.push(skipRow(name, null, "Ship's list of the customer's other orders",
+      "no customer holds two Open or Partially shipped orders"));
+    return;
+  }
+  const url = `${BASE_URL}/orders/${order.id}?tab=shipping`;
+  const win = probe.begin();
+  const started = Date.now();
+  const row = { name, url, kind: "interaction", label: `Ship's list — ${order.label}`, notes: [] };
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    const shipments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Shipments", exact: true }) });
+    const ship = shipments.getByRole("button", { name: "Ship", exact: true });
+    await ship.waitFor({ state: "visible", timeout: 20000 });
+    await page.waitForFunction((el) => !el.disabled, await ship.elementHandle(), { timeout: 20000 });
+    await ship.click();
+    const dialog = page.locator("dialog[open]");
+    await dialog.getByRole("checkbox").first().waitFor({ state: "visible", timeout: 15000 });
+    const settled = await waitForContent(page, probe, []);
+    row.notes.push(...settled.notes);
+    row.ready = settled.ready;
+    row.loadMs = Date.now() - started;
+    row.dataRows = await dialog.getByRole("checkbox").count();
+    row.content = `content (${row.dataRows} order(s) listed)`;
+    Object.assign(row, await shoot(page, name));
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden", timeout: 5000 });
+  } catch (err) {
+    row.error = String(err?.message ?? err);
+    row.ready = false;
+    row.content = "ERRORED";
+    row.loadMs = row.loadMs ?? Date.now() - started;
+    row.notes.push(`capture threw: ${row.error}`);
+    await shoot(page, name).catch(() => {});
+  } finally {
+    const w = probe.end() ?? win;
+    Object.assign(row, {
+      apiRequests: w.apiRequests, consoleErrors: w.consoleErrors,
+      consoleWarnings: w.consoleWarnings, pageErrors: w.pageErrors,
+      failedRequests: w.failedRequests, filtered: w.filtered,
+    });
+  }
+  rows.push(row);
+  console.log(`  ${row.error ? "ERROR" : "ok   "} ${name.padEnd(34)} ${String(row.loadMs).padStart(6)}ms  ${row.content}`);
+}
+
+/**
  * 3. The template editor, showing a section's controls in use.
  *
  * Correction to the brief worth stating plainly: the editor's sections are NOT collapsible — there
@@ -1984,6 +2038,7 @@ async function main() {
       console.log("\n=== Interaction states ===");
       await captureOrderEntry(page, probe, ids, rows);
       await captureApplyPanel(page, probe, ids, rows);
+      await captureShipPick(page, probe, ids, rows);
       await captureTemplateEditor(page, probe, ids, rows);
       await captureCanvasDesigner(page, probe, rows, {
         template: ids.documentTemplate, name: "interaction-canvas-designer",

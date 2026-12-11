@@ -372,7 +372,7 @@ export async function run(page, shot, ctx) {
     });
     const custom = f.part.customFields;
     // Touching the checkbox adds the nested clear button to its accessible label.
-    const checkboxName = new RegExp(`^${custom[2].name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*clear)?$`);
+    const checkboxName = new RegExp(`^${custom[2].name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*Clear)?$`);
     const customFields = custom.map((definition, index) => field(definition.name, ["  raw field text  ", "not-a-number", false][index], {
       aria: false, root: sectionQuery("Custom fields"), checkbox: index === 2, touchedFalse: index === 2, tab: "Fields & files",
       locate: p => index === 2 ? section(p, "Custom fields").getByRole("checkbox", { name: checkboxName })

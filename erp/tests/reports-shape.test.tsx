@@ -101,7 +101,7 @@ describe("the owner's renames on #825", () => {
   it("Payments keeps the posted-only pill beside the date basis, in the header", () => {
     const flat = text(REPORTS[4][0]).replace(/\s+/g, " ");
     expect(flat).toContain('subtitle={<>Basis: Received date <span');
-    expect(flat).toContain('Basis: {result.basis || "Posted payments only"}</span></>}');
+    expect(flat).toContain('>{result.basis || "Posted payments only"}</span></>}');
   });
   it("Scoreboard", () => {
     expect(text(REPORTS[5][0])).toContain(">Metric<");

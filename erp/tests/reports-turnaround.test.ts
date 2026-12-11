@@ -3,9 +3,10 @@ import { prisma, truncateAll } from "./helpers/db";
 import { signInWith } from "./helpers/auth";
 import { readXlsx, type XlsxSheet } from "./helpers/xlsx";
 import {
-  buildTurnaround, reportTurnaround,
+  buildTurnaround, reportTurnaround, TURNAROUND_STATUSES,
   type CompletedOrder, type TurnaroundGroupRow, type TurnaroundDetailRow,
 } from "@/server/reports/turnaround";
+import { BACKLOG_STATUSES } from "@/server/reports/backlog";
 import { GET as turnaroundRoute } from "@/app/api/reports/turnaround/route";
 import { GET as turnaroundExportRoute } from "@/app/api/reports/turnaround/export/route";
 import { parseDateOnly } from "@/lib/business-days";
@@ -17,9 +18,10 @@ import { parseDateOnly } from "@/lib/business-days";
 // the line's live shipper lines: the ship date of the row at which the running quantity last rose
 // to the ordered quantity, or the earliest row that closed the line short (`lineComplete`) on a
 // shipment no live reversal reverses, whichever is earlier. The order's completion date = MAX of
-// those per-line dates. Only orders currently fully `SHIPPED` are included, and a
-// REOPENED-then-re-completed order recomputes from its CURRENT live shipments: a reversed cycle
-// nets to zero in the running quantity and its close short is ignored. `buildTurnaround` is the
+// those per-line dates. Only orders whose status is SHIPPED or INVOICED are included (#1144, owner
+// ruling 2026-12-04; REOPENED is open work in Backlog), and a REOPENED-then-re-completed order
+// recomputes from its CURRENT live shipments: a reversed cycle nets to zero in the running quantity
+// and its close short is ignored. `buildTurnaround` is the
 // pure core; `reportTurnaround` is the thin Prisma-reading wrapper; a report is a pure read (no
 // claim, no audit).
 
@@ -309,11 +311,14 @@ describe("reportTurnaround — the completion-date derivation", () => {
 });
 
 describe("reportTurnaround — population", () => {
-  it("includes only currently-SHIPPED orders; excludes OPEN / PARTIAL_SHIPPED / INVOICED / voided", async () => {
+  // #1144 (owner ruling 2026-12-04): Turnaround counts orders whose status is SHIPPED or INVOICED.
+  // REOPENED is open work again and lives in Backlog, so no order is in both reports. Each order
+  // below has a derivable completion date, so only the status list can keep one out.
+  it("includes SHIPPED and INVOICED orders; excludes OPEN / PARTIAL_SHIPPED / REOPENED / voided", async () => {
     const cust = await makeCustomer();
     const part = await makePart(cust.id);
 
-    const shipped = await makeOrder({ customerId: cust.id, status: "SHIPPED", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
+    const shipped = await makeOrder({ customerId: cust.id, status: "SHIPPED", receivedDate: "2026-05-01", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
     await makeShipment({
       customerId: cust.id, shipDate: "2026-06-10", order: shipped,
       lines: [{ orderLineId: shipped.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
@@ -326,29 +331,67 @@ describe("reportTurnaround — population", () => {
       lines: [{ orderLineId: partial.lineIds[0], qty: 4, weight: 2, lineComplete: false, partNumber: part.partNumber }],
     });
 
-    // An INVOICED order WITH a complete shipment (derivable completion) must still be excluded —
-    // only orders CURRENTLY SHIPPED count.
-    const invoiced = await makeOrder({ customerId: cust.id, status: "INVOICED", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
+    // An INVOICED order is counted, its completion date still the shipment's (invoicing moves nothing).
+    const invoiced = await makeOrder({ customerId: cust.id, status: "INVOICED", receivedDate: "2026-05-02", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
     await makeShipment({
       customerId: cust.id, shipDate: "2026-06-12", order: invoiced,
       lines: [{ orderLineId: invoiced.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
     });
 
-    // A voided (soft-deleted) SHIPPED order is excluded by deletedAt: null.
+    // A REOPENED order whose shipments still derive a completion date (original, live reversal,
+    // complete re-ship) is excluded by its status alone.
+    const reopened = await makeOrder({ customerId: cust.id, status: "REOPENED", receivedDate: "2026-05-03", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
+    const reopenedOrig = await makeShipment({
+      customerId: cust.id, shipDate: "2026-06-01", order: reopened,
+      lines: [{ orderLineId: reopened.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
+    });
+    await makeShipment({
+      customerId: cust.id, shipDate: "2026-06-05", reversesShipperId: reopenedOrig.id, order: reopened,
+      lines: [{ orderLineId: reopened.lineIds[0], qty: -10, weight: -5, lineComplete: false, partNumber: part.partNumber }],
+    });
+    await makeShipment({
+      customerId: cust.id, shipDate: "2026-06-14", order: reopened,
+      lines: [{ orderLineId: reopened.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
+    });
+
+    // A voided (soft-deleted) SHIPPED order is excluded by deletedAt: null, and so is a voided INVOICED one.
     const voided = await makeOrder({ customerId: cust.id, status: "SHIPPED", deletedAt: new Date(), lines: [{ partId: part.id, qty: 10, weight: 5 }] });
     await makeShipment({
       customerId: cust.id, shipDate: "2026-06-13", order: voided,
       lines: [{ orderLineId: voided.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
     });
+    const voidedInvoiced = await makeOrder({ customerId: cust.id, status: "INVOICED", deletedAt: new Date(), lines: [{ partId: part.id, qty: 10, weight: 5 }] });
+    await makeShipment({
+      customerId: cust.id, shipDate: "2026-06-15", order: voidedInvoiced,
+      lines: [{ orderLineId: voidedInvoiced.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
+    });
 
-    const rows = (await reportTurnaround({})).rows as TurnaroundDetailRow[];
+    const result = await reportTurnaround({});
+    const rows = result.rows as TurnaroundDetailRow[];
+    expect(rows.map((r) => r.orderNumber)).toEqual([shipped.orderNumber, invoiced.orderNumber]);
+    expect(rows[0]).toMatchObject({ completionDate: "2026-06-10", turnaroundDays: 40 }); // 2026-05-01 → 06-10
+    expect(rows[1]).toMatchObject({ completionDate: "2026-06-12", turnaroundDays: 41 }); // 2026-05-02 → 06-12
+    expect(result.orderCount).toBe(2);
+    expect(result.avgDays).toBe(40.5);
     const present = new Set(rows.map((r) => r.orderNumber));
-    expect(present.has(shipped.orderNumber)).toBe(true);
-    expect(present.has(open.orderNumber)).toBe(false);
-    expect(present.has(partial.orderNumber)).toBe(false);
-    expect(present.has(invoiced.orderNumber)).toBe(false);
-    expect(present.has(voided.orderNumber)).toBe(false);
-    expect(rows).toHaveLength(1);
+    for (const absent of [open, partial, reopened, voided, voidedInvoiced]) expect(present.has(absent.orderNumber)).toBe(false);
+  });
+
+  it("an INVOICED order alone is reported, dated by its shipment", async () => {
+    const cust = await makeCustomer();
+    const part = await makePart(cust.id);
+    const invoiced = await makeOrder({ customerId: cust.id, status: "INVOICED", receivedDate: "2026-05-01", lines: [{ partId: part.id, qty: 10, weight: 5 }] });
+    await makeShipment({
+      customerId: cust.id, shipDate: "2026-05-21", order: invoiced,
+      lines: [{ orderLineId: invoiced.lineIds[0], qty: 10, weight: 5, lineComplete: true, partNumber: part.partNumber }],
+    });
+    const rows = (await reportTurnaround({})).rows as TurnaroundDetailRow[];
+    expect(rows).toEqual([expect.objectContaining({ orderNumber: invoiced.orderNumber, completionDate: "2026-05-21", turnaroundDays: 20 })]);
+  });
+
+  it("states its statuses as SHIPPED and INVOICED, none of them a Backlog status", () => {
+    expect([...TURNAROUND_STATUSES]).toEqual(["SHIPPED", "INVOICED"]);
+    for (const s of TURNAROUND_STATUSES) expect((BACKLOG_STATUSES as readonly string[]).includes(s)).toBe(false);
   });
 
   it("excludes a shipment whose shipper is voided (soft-deleted) from the derivation", async () => {

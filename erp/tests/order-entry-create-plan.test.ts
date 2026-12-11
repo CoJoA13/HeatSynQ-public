@@ -15,7 +15,7 @@ const asSystem = <T>(fn: () => Promise<T>) =>
   runWithContext({ actor: { id: null, name: "test" }, user: null }, fn);
 
 const inputFor = (customerId: string, partId: string) => ({
-  customerId, lines: [{ partId, qty: 30, weight: 3810 }],
+  customerId, lines: [{ partId, qty: 30, weight: 3360 }],
 });
 const NONCE = "3f6a1b2c-1111-4d22-8e33-9f0a1b2c3d4e";
 
@@ -57,7 +57,7 @@ describe("reviewed order-only load plans", () => {
     const beforeSteps = await prisma.partProcessStep.findMany({ orderBy: { id: "asc" } });
     const input = {
       customerId: customer.id,
-      lines: [{ partId: lead.id, qty: 30, weight: 3810 }],
+      lines: [{ partId: lead.id, qty: 30, weight: 3360 }],
       loadAdjustment: { source: "order" as const, loadQty: 10, loadWeight: null },
     };
     const preview = await previewOrderEntry(input);
@@ -68,9 +68,9 @@ describe("reviewed order-only load plans", () => {
 
     expect(order.loads.map(({ loadNumber, qty, weight }) => ({ loadNumber, qty, weight })))
       .toEqual([
-        { loadNumber: 1, qty: 10, weight: 1270 },
-        { loadNumber: 2, qty: 10, weight: 1270 },
-        { loadNumber: 3, qty: 10, weight: 1270 },
+        { loadNumber: 1, qty: 10, weight: 1120 },
+        { loadNumber: 2, qty: 10, weight: 1120 },
+        { loadNumber: 3, qty: 10, weight: 1120 },
       ]);
     expect(await prisma.part.findUniqueOrThrow({ where: { id: lead.id } }))
       .toMatchObject({ loadQty: 15, loadWeight: null });
@@ -97,7 +97,7 @@ describe("reviewed order-only load plans", () => {
     await prisma.processStepFieldDef.create({
       data: { codeId: code.id, label: "Optional note", type: "TEXT", sort: 1 },
     });
-    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 30, weight: 3810 }] };
+    const input = { customerId: customer.id, lines: [{ partId: lead.id, qty: 30, weight: 3360 }] };
     const preview = await previewOrderEntry(input);
     await prisma.part.update({ where: { id: lead.id }, data: { loadQty: 10 } });
     const before = await persistedSaveBoundary();
@@ -139,7 +139,7 @@ describe("reviewed order-only load plans", () => {
     const { order } = await asSystem(() => createOrder({ ...reset, expectedPreviewFingerprint: preview.fingerprint }));
 
     expect(order.loads.map(({ qty, weight }) => ({ qty, weight })))
-      .toEqual([{ qty: 15, weight: 1905 }, { qty: 15, weight: 1905 }]);
+      .toEqual([{ qty: 15, weight: 1680 }, { qty: 15, weight: 1680 }]);
     const after = await prisma.partProcessRevision.findUniqueOrThrow({ where: { id: captured.id } });
     expect(JSON.stringify(after.recipeSnapshot)).toBe(capturedBytes);
     expect(after).toEqual(captured);
@@ -333,8 +333,8 @@ describe("reviewed order-only load plans", () => {
   });
 
   it.each([
-    { label: "weight only", loadQty: null, loadWeight: 1270, quantities: [10, 10, 10] },
-    { label: "both limits", loadQty: 6, loadWeight: 1270, quantities: [6, 6, 6, 6, 6] },
+    { label: "weight only", loadQty: null, loadWeight: 1120, quantities: [10, 10, 10] },
+    { label: "both limits", loadQty: 6, loadWeight: 1120, quantities: [6, 6, 6, 6, 6] },
     { label: "explicitly uncapped", loadQty: null, loadWeight: null, quantities: [30] },
   ])("accepts a $label adjustment without requiring a preview field", async ({ loadQty, loadWeight, quantities }) => {
     const { customer, lead } = await entryFixture();
@@ -343,7 +343,7 @@ describe("reviewed order-only load plans", () => {
       loadAdjustment: { source: "order", loadQty, loadWeight },
     }));
     expect(order.loads.map((load) => load.qty)).toEqual(quantities);
-    expect(order.loads.map((load) => load.weight)).toEqual(quantities.map((qty) => qty * 127));
+    expect(order.loads.map((load) => load.weight)).toEqual(quantities.map((qty) => qty * 112));
     expect((await prisma.part.findUniqueOrThrow({ where: { id: lead.id } })).loadQty).toBe(15);
   });
 });

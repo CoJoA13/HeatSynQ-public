@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { decimalRefusal, readDecimal } from "@/lib/decimal-entry";
 import { formatNumber } from "@/lib/format";
+import { allLoadsOption, countOf } from "@/lib/count-words";
 import type { EntryPlanPreview, LoadAdjustment } from "@/lib/order-entry-plan";
 import type { TravelerSelection } from "@/lib/traveler-selection";
 import { travelerSelectionSchema } from "@/lib/traveler-selection";
@@ -164,17 +165,17 @@ export function ProcessLoadsPanel({ leadPartName, processesGate, preview, availa
           <span>Loads {currentPage * LOADS_PER_PAGE + 1}–{Math.min((currentPage + 1) * LOADS_PER_PAGE, current.loads.length)} of {formatNumber(current.loads.length)}</span>
           <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => setPage(currentPage + 1)} className="text-link-700">Next loads</button>
         </div>}
-        <p className="mt-3 text-sm">Allocated {formatNumber(current.totalQty)} / {formatNumber(current.totalQty)} pieces · {formatEntryWeightCents(current.totalWeightCents)} / {formatEntryWeightCents(current.totalWeightCents)} lb</p>
+        <p className="mt-3 text-sm">Allocated {formatNumber(current.totalQty)} / {countOf(current.totalQty, "piece", "pieces")} · {formatEntryWeightCents(current.totalWeightCents)} / {formatEntryWeightCents(current.totalWeightCents)} lb</p>
         <p className="mt-1 text-xs text-success-700">Fully allocated · 0 pieces remaining</p>
         <div className="mt-4 border-t border-line pt-3">
           <label className="block text-sm">Travelers
             <select id="entry-traveler-selection" value={selection.mode} onChange={event => onSelectionChange(event.target.value === "all"
               ? { mode: "all" } : { mode: "loads", loadNumbers: current.loads.slice(0, ENTRY_TRAVELER_LIMIT).map(load => load.loadNumber) })}
               className={`${INPUT_COMPACT} ml-2 max-w-full`}>
-              <option value="all">All {formatNumber(current.loads.length)} loads</option><option value="loads">Selected loads</option>
+              <option value="all">{allLoadsOption(current.loads.length)}</option><option value="loads">Selected loads</option>
             </select>
           </label>
-          <p className="mt-2 text-xs text-ink-500">{formatNumber(selectedCount)} travelers selected. Keep at least one load selected; at most 100 can print at once. Containers do not determine travelers.</p>
+          <p className="mt-2 text-xs text-ink-500">{countOf(selectedCount, "traveler", "travelers")} selected. Keep at least one load selected; at most 100 can print at once. Containers do not determine travelers.</p>
           {printProblem && <p className="mt-2 text-sm text-accent-600">{printProblem}</p>}
         </div>
       </>}

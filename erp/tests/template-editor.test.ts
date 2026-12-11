@@ -405,8 +405,8 @@ describe("lockIndex — the namespaced padlock lookup the panels render from", (
     const idx = lockIndex(TRAVELER_CONTRACT);
     // The steps section AND its typed-field columns are both locked (spec §5.6) — each reachable
     // under its own scope, both carrying the step-fields reason.
-    expect(idx.get("section:steps")).toMatch(/Step-fields ruling/);
-    expect(idx.get("field:step_code")).toMatch(/Step-fields ruling/);
+    expect(idx.get("section:steps")).toMatch(/^Typed step fields print in a fixed place/);
+    expect(idx.get("field:step_code")).toMatch(/^Typed step fields print in a fixed place/);
     // The header section is locked (it carries the barcode) and so is the barcode field.
     expect(idx.get("section:header")).toBeDefined();
     expect(idx.get("field:barcode")).toBeDefined();
@@ -1070,7 +1070,7 @@ describe("the canvas layout (PR C of #926)", () => {
     expect(canvasSaveBlock(TRAVELER_CONTRACT, setLayout(traveler(), standardLayout()))).toBeNull();
     const twoBarcodes = layoutOf([...standardLayout().items, barcode({ id: "barcode-2", box: { x: 402, y: 600, w: 186, h: 44 } })]);
     expect(canvasSaveBlock(TRAVELER_CONTRACT, setLayout(traveler(), twoBarcodes)))
-      .toBe("The canvas has more than one barcode; a traveler prints exactly one (spec §8).");
+      .toBe("The canvas has more than one barcode; a traveler prints exactly one.");
   });
   it("canvasSaveBlock judges the page line's room by the config's own pageFooter", () => {
     const note = layoutOf([...standardLayout().items, {

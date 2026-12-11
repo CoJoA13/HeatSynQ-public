@@ -90,7 +90,7 @@ The cycle:
 **A published version is frozen forever.** It is never edited, never deleted, never renumbered.
 Publishing a new version does not overwrite the old one — it adds a version and moves the pointer.
 The **View version history** table lists them all with **Version**, **Status**, and when and by whom each
-was **Published**. The one in force reads **PUBLISHED (current)**; earlier ones read **PUBLISHED**.
+was **Published**. The one in force reads **Published (current)**; earlier ones read **Published**.
 
 This is why paper stays honest: **every document the system stores records which template version
 produced it.** Open an invoice from eight months ago under **Documents** and you get the exact bytes
@@ -637,9 +637,9 @@ change prints the one line from its next print.
 **The invoice's prices print by part.** Under PRICE, each part's operations print together, in the
 order the parts are listed, with a thin line across the page after each part's prices; the last line
 sits above Sub Total Amount. A price whose part line was removed, or a typed price that belongs to no
-part, prints after the last part, followed by its own line. A part with no prices prints no line, and
+part, prints after the last part, followed by its own line. A minimum charge line prints with the last part on its step, right after that step's price. A part with no prices prints no line, and
 nothing names the groups. Credit memos print the same way. A template saved before this change
-prints the lines from its next print.
+prints the lines from its next print. On an invoice or credit memo, **Minimum Charge** prints only under a minimum charge line, and under a part's price that an older invoice floored to its minimum.
 
 ## Assigning a template to a customer
 

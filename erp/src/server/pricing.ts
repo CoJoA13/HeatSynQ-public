@@ -35,6 +35,7 @@ import type { PricePerValue } from "../lib/part-constants";
 import type {
   InvoiceLineKindValue, PriceSourceValue, SurchargeKindValue, SurchargeScopeValue,
 } from "../lib/invoice-constants";
+import { isMinimumLine, minimumLineDescription, type MinimumLineShape } from "../lib/invoice-minimum-line";
 
 export type PriceBreakInput = { threshold: number; price: number };
 export type PriceRowInput = {
@@ -63,7 +64,15 @@ export type SurchargeInput = {
 };
 export type ChargeInput = { orderChargeId: string; position: number; description: string; amount: number | null };
 export type GlRef = { glAccountId: string | null; glAccountName: string };
+/** How a price row's minimum charge is applied (#1111, owner rulings 2026-12-03).
+ *  - `PER_LINE`: each operation line is floored at its own row's minimum (Ruling 13). A quote's
+ *    indicative estimate prices one part alone, so it keeps this (ruling 4).
+ *  - `ONCE_PER_STEP`: an invoice. Each operation line bills its extended price and setup, and the
+ *    minimum is applied once per step code over the order's lines (`minimumOnLines`), as one minimum
+ *    line carrying the shortfall. */
+export type MinimumRule = "PER_LINE" | "ONCE_PER_STEP";
 export type PricingInput = {
+  minimums: MinimumRule;
   lines: OrderLineInput[];
   surcharges: SurchargeInput[];
   charges: ChargeInput[];
@@ -240,6 +249,79 @@ export function surchargeOnLines(
   return fromCents(Math.max(computed, toCents(surcharge.minimumAmount ?? 0)));
 }
 
+/** One step code's minimum over a final line set (`minimumOnLines`), in dollars. */
+export type StepMinimum = { processStepCodeId: string; minimum: number; shortfall: number };
+
+/**
+ * The minimum rule, stated once (#1111, owner rulings 2026-12-03): over an ARBITRARY final line set,
+ * each step code's minimum and its shortfall, in the order the step codes first appear, one entry for
+ * every step code whose lines carry a minimum above zero.
+ *
+ * The lines it reads are the OPERATION lines that name a step code and are not minimum lines
+ * (`isMinimumLine`). Their WORK is each amount less its setup charge, never below zero, since the minimum is a floor on
+ * the work and setup is billed on top (Ruling 13, kept by ruling 3): a typed amount counts the same
+ * way, less the setup its line carries (the owner's answer of 2026-12-03). The minimum is the highest
+ * `minimumCharge` among them (ruling 2), and the shortfall is the minimum less the work, never below
+ * zero.
+ *
+ * Three callers read it, as three read `surchargeOnLines`: `priceOrder`'s own minimum lines, and the
+ * invoice's two seams, Save lines and Recalculate, over line sets the engine never priced.
+ */
+export function minimumOnLines(
+  lines: readonly {
+    kind: InvoiceLineKindValue; orderLineId: string | null; processStepCodeId: string | null;
+    pricePer: PricePerValue | null; minimumApplied: boolean;
+    amount: number; setupCharge: number | null; minimumCharge: number | null;
+  }[],
+): StepMinimum[] {
+  const byStep = new Map<string, { minimum: number; work: number }>();
+  for (const l of lines) {
+    if (l.kind !== "OPERATION" || l.processStepCodeId === null || isMinimumLine(l)) continue;
+    const step = byStep.get(l.processStepCodeId) ?? { minimum: 0, work: 0 };
+    step.minimum = Math.max(step.minimum, toCents(l.minimumCharge ?? 0));
+    // Never below zero: a price typed under its line's setup (a no-charge part) is no work, not
+    // negative work that would grow the minimum line.
+    step.work += Math.max(0, toCents(l.amount) - toCents(l.setupCharge ?? 0));
+    byStep.set(l.processStepCodeId, step);
+  }
+  return [...byStep].flatMap(([processStepCodeId, s]) => (s.minimum > 0
+    ? [{ processStepCodeId, minimum: fromCents(s.minimum), shortfall: fromCents(Math.max(0, s.minimum - s.work)) }]
+    : []));
+}
+
+/**
+ * Where a step code's minimum line goes in a line set (#1133, owner rulings 2026-12-06, B2(i)): right
+ * after the last operation line carrying that step code in the LAST part that carries it, by part
+ * order, and tied to that part, so the screen, which lists lines in order, and the paper, which groups
+ * prices by their part, both show it with the last part on its step, right after that step's price.
+ * The part, not the line, is judged last: at Recalculate a typed line with no slot rides at the end
+ * under its own part, which may come before another part still carrying the step. Null where no
+ * operation of the step code is tied to a part of the set (its part line removed, say): the caller
+ * then keeps the line after the part and operation lines, untied. A minimum line is never an anchor.
+ * The tie is the anchor's own `parentKey`, named in the caller's key space (the engine's keys,
+ * Recalculate's, or a Save's payload keys); `partOrder` holds that space's PART lines in part order.
+ * Pure: `priceOrder`, `recalculateInvoice` and Save lines' `missingMinimums` each place by it.
+ */
+export function minimumPlacement(
+  lines: readonly (MinimumLineShape & { parentKey: string | null })[],
+  partOrder: readonly string[], processStepCodeId: string,
+): { at: number; parentKey: string } | null {
+  const rank = new Map(partOrder.map((key, i) => [key, i]));
+  let best: { at: number; parentKey: string; rank: number } | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.kind !== "OPERATION" || l.processStepCodeId !== processStepCodeId || isMinimumLine(l)) continue;
+    const r = l.parentKey === null ? undefined : rank.get(l.parentKey);
+    // A later line of the same part, or any line of a later part, moves the place.
+    if (r !== undefined && (best === null || r >= best.rank)) best = { at: i + 1, parentKey: l.parentKey!, rank: r };
+  }
+  return best === null ? null : { at: best.at, parentKey: best.parentKey };
+}
+
+/** What a minimum line takes from the price row whose minimum won: its step, account and source. */
+export type MinimumSource = Pick<PriceRowInput,
+  "processStepCodeId" | "stepName" | "glAccountId" | "glAccountName" | "priceSource" | "sourceQuoteNumber">;
+
 type LineFields = Omit<ComputedLine, "key" | "amount">;
 
 function blank(kind: InvoiceLineKindValue): LineFields {
@@ -270,6 +352,40 @@ function surchargeFields(surcharge: SurchargeInput): LineFields {
  *  `surchargeOnLines` gave. */
 export function surchargeLine(surcharge: SurchargeInput, amount: number, key: string): ComputedLine {
   return { ...surchargeFields(surcharge), key, amount };
+}
+
+/** Every field of a minimum line (`isMinimumLine`) but its key and amount: an OPERATION line with no
+ *  order line, its step code, account and source those of the row whose minimum won, and as yet no
+ *  part parent (where it goes and its tie are `minimumPlacement`'s). The one builder `priceOrder` and
+ *  `minimumLine` both use. */
+function minimumFields(source: MinimumSource, step: StepMinimum): LineFields {
+  return {
+    ...blank("OPERATION"),
+    processStepCodeId: source.processStepCodeId, description: minimumLineDescription(source.stepName),
+    glAccountId: source.glAccountId, glAccountName: source.glAccountName,
+    minimumCharge: step.minimum, minimumApplied: true,
+    priceSource: source.priceSource ?? "PART_PRICE", sourceQuoteNumber: source.sourceQuoteNumber ?? null,
+  };
+}
+
+/** A minimum line exactly as `priceOrder` writes it, under the caller's key, at the shortfall
+ *  `minimumOnLines` gave. */
+export function minimumLine(source: MinimumSource, step: StepMinimum, key: string): ComputedLine {
+  return { ...minimumFields(source, step), key, amount: step.shortfall };
+}
+
+/** The price row a step code's minimum line takes its fields from: the first row, in input order,
+ *  for that step code whose minimum is the one charged, so the line's account and source are those
+ *  of the row its minimum came from; else, where no row carries that minimum now (it came from a
+ *  typed line whose row was since changed), the first row with the highest minimum. Undefined when
+ *  no row names the step code. */
+export function minimumSource(lines: readonly OrderLineInput[], step: StepMinimum): MinimumSource | undefined {
+  const rows = lines.flatMap((l) => l.prices).filter((r) => r.processStepCodeId === step.processStepCodeId);
+  const exact = rows.find((r) => toCents(r.minimumCharge ?? 0) === toCents(step.minimum));
+  if (exact !== undefined) return exact;
+  let best: PriceRowInput | undefined;
+  for (const r of rows) if (best === undefined || (r.minimumCharge ?? 0) > (best.minimumCharge ?? 0)) best = r;
+  return best;
 }
 
 export function priceOrder(input: PricingInput): PricingResult {
@@ -325,14 +441,16 @@ export function priceOrder(input: PricingInput): PricingResult {
       const minimum = toCents(row.minimumCharge ?? 0);
       const setup = toCents(row.setupCharge ?? 0);
       // Ruling 13: the minimum is a floor on the WORK; setup is added on top of it, never inside.
-      const amount = Math.max(extended, minimum) + setup;
+      // On an invoice (#1111) the floor is applied once per step code below, not on this line.
+      const perLine = input.minimums === "PER_LINE";
+      const amount = (perLine ? Math.max(extended, minimum) : extended) + setup;
       push(amount, {
         ...blank("OPERATION"), ...identity,
         parentKey: part.key, processStepCodeId: row.processStepCodeId, description: row.stepName,
         glAccountId: row.glAccountId, glAccountName: row.glAccountName,
         pricePer: row.pricePer, unitPrice: price,
         setupCharge: row.setupCharge, minimumCharge: row.minimumCharge,
-        breakThreshold: chosen?.threshold ?? null, minimumApplied: minimum > extended,
+        breakThreshold: chosen?.threshold ?? null, minimumApplied: perLine && minimum > extended,
         // The Phase 6 pass-through (§4.2): what the row carries, not a hardcoded PART_PRICE — a
         // quote-built row lands QUOTE + its quote number; a part-price row defaults as before.
         priceSource: row.priceSource ?? "PART_PRICE",
@@ -342,9 +460,27 @@ export function priceOrder(input: PricingInput): PricingResult {
     }
   }
 
-  // The push order from here, surcharges then freight, charges, cert and tax, is restated by
-  // `recalculateInvoice` (invoices.ts), which puts its rebuilt surcharge block above the first of
-  // those four kinds; each names the other.
+  // #1111: on an invoice, one minimum line per step code whose lines' work comes to less than its
+  // minimum, above the surcharges, which count it as work. #1133: each goes right after its step's
+  // operation line in the last part carrying the step, tied to that part (`minimumPlacement`); every
+  // operation here is tied to its part, so none is left unplaced. Its key is minted as `push` mints
+  // one, from the count of lines so far, so no key repeats.
+  if (input.minimums === "ONCE_PER_STEP") {
+    const partOrder = lines.filter((l) => l.kind === "PART").map((l) => l.key);
+    for (const step of minimumOnLines(lines)) {
+      if (step.shortfall <= 0) continue;
+      const fields = minimumFields(minimumSource(input.lines, step)!, step);
+      const spot = minimumPlacement(lines, partOrder, step.processStepCodeId);
+      const at = spot?.at ?? lines.length;
+      lines.splice(at, 0, { ...fields, parentKey: spot?.parentKey ?? null, key: `${fields.kind}-${lines.length}`, amount: step.shortfall });
+      cents.splice(at, 0, toCents(step.shortfall));
+    }
+  }
+
+  // The push order from here, surcharges then freight, charges, cert and tax, with the minimum lines
+  // placed among the part lines above, is restated by `recalculateInvoice` (invoices.ts), which
+  // places its rebuilt minimum lines by `minimumPlacement` too and puts its surcharge block above the
+  // first of those four kinds; each names the other.
   for (const surcharge of input.surcharges) {
     // Over the lines pushed so far: the PARTs, their OPERATIONs (the tier-3 Needs price line among
     // them, at zero) and the SURCHARGE lines this loop has already pushed, which the rule never

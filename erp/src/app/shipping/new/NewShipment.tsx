@@ -44,6 +44,9 @@ import { inMenuOrder } from "@/lib/menu-order";
 import { addRowEnter } from "@/lib/add-row-enter";
 import { focusAddedRow } from "@/lib/focus-new-row";
 import { permissionPhrase } from "@/lib/permission-words";
+import { clearShipReceipt, LOADING_ORDERS, LOST_SHIP_INTENT, notReachedSentence, refusedOnArrivalSentence, retainedDraftSentence, seedShipment, shipIntentAction,
+  stepShipIntent, takeShipIntent, type ShipIntent, type ShipIntentStep } from "@/lib/ship-launch";
+import { NEW_SHIPMENT_PATH } from "@/lib/use-ship-launch";
 
 type CustomerOption = { id: string; code: string; name: string; creditHold: boolean; shippingNotes: string };
 type OrderOption = { id: string; orderNumber: number; poNumber: string };
@@ -56,7 +59,8 @@ function initialize(seed?: ShipmentSeed) {
   return newShipmentDraftFrom(seed ?? { clientRequestId: newId(), defaultShipDate: formatDateOnly(todayDateOnly()), defaultFreightTerms: "PREPAID" });
 }
 function newRows<F extends Record<string, string>>(fields: F[]): (GridRowHandle & F)[] { return fields.map(f => ({ key: newId(), isNew: true, ...f })); }
-export function NewShipment() {
+/** `shipIntentKey`: Ship's handoff key from `?shipIntent=` (#1146), taken once. */
+export function NewShipment({ shipIntentKey = null }: { shipIntentKey?: string | null } = {}) {
   const router = useRouter();
   const { permissions: loadedPerms, error: permsError } = usePermissions();
   const { store, ...drafts } = useDraftIdentity();
@@ -85,6 +89,16 @@ export function NewShipment() {
   const [addRefusal, setAddRefusal] = useState<string | null>(null);
   const [pickingCustomer, setPickingCustomer] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Ship's run is adding the picked orders: Save stays shut until it ends (Codex's review of PR #1175),
+  // so a Save cannot capture a handoff half added. The ref is the handler's own check.
+  const [seeding, setSeeding] = useState(false);
+  const seedingRef = useRef(false);
+  // Ship's handoff (#1146, owner rulings 2026-12-08): the line above the notice when the key was lost
+  // or this tab already holds a new shipment, and the line under it naming the orders a stopped
+  // seeding did not reach. An order refused on arrival is Add order's, in its panel.
+  const [launchLine, setLaunchLine] = useState<string | null>(null);
+  const [notReachedLine, setNotReachedLine] = useState<string | null>(null);
+  const shipIntent = useRef<ShipIntentStep>({ handled: false });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!refused || refused.ids.length === 0) return;
@@ -120,6 +134,60 @@ export function NewShipment() {
     void load().catch(e => { if (!stale) setError((e as Error).message); });
     return () => { stale = true; };
   }, [load, authorizationRevision]);
+  // A copy beside a receipt is later unsaved input (ruling A: Ship keeps it as a held draft).
+  const receiptLaterCopy = view.reference !== undefined || view.current !== undefined;
+  // Ship's handoff (1f, 1h): decided once, after permissions have answered and the form's first read
+  // has landed. The parameter goes from the address whatever is decided, so a reload or Back adds
+  // nothing; the entry is read and deleted. A fresh form picks the customer and adds the orders one
+  // after another, as a hand pick and Add order would. A bare receipt of a shipment saved in this tab
+  // is dismissed first and the form read again (ruling A); anything else is left untouched.
+  useEffect(() => {
+    const step = stepShipIntent(shipIntent.current, { requested: shipIntentKey !== null,
+      permissionsReady: loadedPerms !== undefined || permsError !== null, formRead: binding !== null && view.mode !== "loading" });
+    shipIntent.current = step.state;
+    if (step.decision !== "take" || !binding || shipIntentKey === null) return;
+    router.replace(NEW_SHIPMENT_PATH);
+    let intent: ShipIntent | null = null;
+    try { intent = takeShipIntent(window.sessionStorage, shipIntentKey); } catch { /* Accessing sessionStorage itself can throw. */ }
+    if (!intent) { setLaunchLine(LOST_SHIP_INTENT); return; }
+    const { customerId: shipCustomerId, orders } = intent;
+    const numbers = orders.map(o => o.orderNumber);
+    const action = shipIntentAction({ mode: view.mode, retainedLabels: store?.labelsForPath(NEW_SHIPMENT_PATH).length ?? 0, laterCopy: receiptLaterCopy });
+    if (action === "retained") { setLaunchLine(retainedDraftSentence(numbers)); return; }
+    const session = getBrowserDraftSession(); const ticket = session?.readAuthorizationTicket();
+    if (action === "unreachable" || !session || !ticket) { setNotReachedLine(notReachedSentence(numbers)); return; }
+    // Ruling A: a bare receipt is cleared as its Dismiss completed shipment would; the form is read again below.
+    if (action === "clear-receipt" && !clearShipReceipt(binding)) { setNotReachedLine(notReachedSentence(numbers)); return; }
+    const authorized = () => mounted.current && session.isReadAuthorized(ticket);
+    const accepted = (id: number) => { readIdRef.current = id; };
+    seedingRef.current = true; setSeeding(true);
+    void (async () => { try {
+      if (action === "clear-receipt") {
+        try { await load(); } catch (e) {
+          if (mounted.current) { setError((e as Error).message); setNotReachedLine(notReachedSentence(numbers)); }
+          return;
+        }
+        if (!mounted.current) return;
+      }
+      const report = await seedShipment(orders, {
+        pickCustomer: async () => {
+          setPickingCustomer(true);
+          try { return await runNewShipmentCustomer({ binding, customerId: shipCustomerId, read: readContext, accepted, authorized }); }
+          finally { if (mounted.current) setPickingCustomer(false); }
+        },
+        addOrder: async (orderId) => {
+          setAddingOrder(true);
+          try { return await runNewShipmentAddOrder({ binding, orderId, read: readContext, accepted, newKey: () => newId(), authorized }); }
+          finally { if (mounted.current) setAddingOrder(false); }
+        },
+      });
+      if (!mounted.current) return;
+      if (report.refused.length > 0) setAddRefusal(refusedOnArrivalSentence(report.refused, report.added === 0));
+      if (report.notReached.length > 0) setNotReachedLine(notReachedSentence(report.notReached));
+      // The orders' panels are on Orders & containers.
+      setRefusedOpen({ id: newShipmentTabForBox(SHIPMENT_BOX.addOrder), key: `ship-${++refusalSeq.current}` });
+    } finally { seedingRef.current = false; if (mounted.current) setSeeding(false); } })();
+  }, [shipIntentKey, loadedPerms, permsError, binding, view.mode, receiptLaterCopy, router, store, readContext, load]);
   useEffect(() => {
     // A discard from the Shell's drafts panel leaves this form waiting for a new seed (#456).
     // Starting the read clears the request, so this runs once per discard.
@@ -146,7 +214,7 @@ export function NewShipment() {
   // inviting that. Title order follows refusal order — the permission the actor cannot fix, then
   // the field they can, then the hold.
   const noCustomer = !customerId;
-  const saveDisabledTitle = createGate.disabled ? createGate.title : noCustomer ? "Pick a customer first"
+  const saveDisabledTitle = createGate.disabled ? createGate.title : seeding ? LOADING_ORDERS : noCustomer ? "Pick a customer first"
     : holdBlocked && selectedCustomer
     ? `${selectedCustomer.code} · ${selectedCustomer.name} is on credit hold — saving requires ${permissionPhrase(["action.override_credit_hold"])}.` : undefined;
   const savedShipment = view.completed ?? null;
@@ -250,7 +318,7 @@ export function NewShipment() {
     setRefusedOpen(routed.length > 0 ? { id: newShipmentTabForBox(routed[0]), key: String(++refusalSeq.current) } : null);
   }
   async function handleSave() {
-    if (!binding || saving) return; setError(null); setRefused(null); setSaving(true);
+    if (!binding || saving || seedingRef.current) return; setError(null); setRefused(null); setSaving(true);
     const orderIds = binding.getSnapshot().current?.data.selected.map(o => o.orderId) ?? [];
     try { const outcome = await runNewShipmentSave({ binding, requestId: newId(), write: body => api<ShipmentCreateResult>("/api/shippers", { method: "POST", body: JSON.stringify(body) }), persisted });
       if (mounted.current && "error" in outcome) refuseSave(outcome, orderIds);
@@ -289,7 +357,10 @@ export function NewShipment() {
   // No form to show (#695 (b)): the recovery notice says why, its first sentence being
   // `editorAccessSentence(view.mode)`, and no Save or read message is carried over beside it. Before
   // the draft store binds there is no notice, and the read has not started: "Loading…" (#634).
-  if (["loading", "unavailable", "error"].includes(view.mode)) return notice ? <div className="p-6">{notice}</div> : <PageStatus />;
+  // Ship's lines (#1146): above the notice, why nothing was added; under it, what was not reached.
+  const launchNotice = launchLine && <p className={`${NOTICE.warning} mb-3`}>{launchLine}</p>;
+  const notReachedNotice = notReachedLine && <p className={`${NOTICE.warning} mt-3`}>{notReachedLine}</p>;
+  if (["loading", "unavailable", "error"].includes(view.mode)) return notice ? <div className="p-6">{launchNotice}{notice}{notReachedNotice}</div> : <PageStatus />;
   return (
     <div className="min-w-0 p-3 sm:p-6">
       {/* The title row (spec §4.3; PR 4): Save shipment is the one primary, Back to shipping a More
@@ -301,7 +372,7 @@ export function NewShipment() {
               shipment, and a Save over a completed draft is the stray second Save this page must
               never produce. */}
           <button type="button" onClick={() => void handleSave()}
-                  disabled={saving || createGate.disabled || noCustomer || holdBlocked}
+                  disabled={saving || seeding || createGate.disabled || noCustomer || holdBlocked}
                   title={saveDisabledTitle}
                   className={BUTTON_PRIMARY}>
             {saving ? "Saving…" : "Save shipment"}
@@ -318,7 +389,9 @@ export function NewShipment() {
       )}
       {loadError && <p className={`${NOTICE.warning} mb-3`}>{loadError}</p>}
 
+      {launchNotice}
       {notice}
+      {notReachedNotice}
       {view.canRetryUnknown && <button type="button" className="my-2 underline" onClick={() => void retryOriginal()}>Retry original submission</button>}
       {savedShipment ? (
         // A save that succeeded WITH warnings stops here instead of navigating straight past them

@@ -367,7 +367,7 @@ function drawn(m: Mount, html: string) {
       const node = checkboxes(rowOf(rowId)).at(-1)!;
       return { checked: node.props!.checked as boolean, toggle: () => call(node, "onChange", {}) as Promise<void> };
     },
-    remove: (rowId: string) => call(findNodes(rowOf(rowId), (n) => n.type === "button" && n.props?.children === "delete")[0], "onClick", {}) as Promise<void>,
+    remove: (rowId: string) => call(findNodes(rowOf(rowId), (n) => n.type === "button" && n.props?.children === "Delete")[0], "onClick", {}) as Promise<void>,
     /** A list's button in the selector. */
     list: (kind: ReferenceKind) => {
       const found = findNodes(tree, (n) => n.type === "button" && n.props?.children === REFERENCE_LABELS[kind].plural);

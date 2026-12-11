@@ -12,7 +12,8 @@
 // check's sentence in the same place (`refused`, ruling 17). Enter in the box submits. No request is sent from here:
 // the caller does its own work with the answer, so the message-slot and write sweeps see nothing.
 // A password request hands the typed text to the caller's own `submit` (`sendPassword`), empties
-// the box on each send, and shows what the caller answered under it.
+// the box on each send, and shows what the caller answered under it. A pick request (#1146) shows a
+// tick box per option, none ticked, and answers the ticked values; Enter on a tick box confirms.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { answerModal, currentModal, makeCloseTracker, sendPassword, subscribeModal, type ModalRequest } from "@/lib/modal";
 import { BUTTON_DANGER_FILL, BUTTON_NEUTRAL, BUTTON_PRIMARY, INPUT, LABEL, NOTICE } from "@/lib/ui-classes";
@@ -46,6 +47,35 @@ export function ModalHost() {
 }
 
 function Body({ request, titleId }: { request: ModalRequest; titleId: string }) {
+  if (request.kind === "pick") return <PickBody request={request} titleId={titleId} />;
+  return <TextBody request={request} titleId={titleId} />;
+}
+
+/** The tick list (#1146 round 2 §1e): unticked at open, Space ticks the focused box (the browser's
+ *  own), Enter on a box confirms, Cancel and Escape answer null. */
+function PickBody({ request, titleId }: { request: Extract<ModalRequest, { kind: "pick" }>; titleId: string }) {
+  const [ticked, setTicked] = useState<readonly string[]>([]);
+  const submit = () => answerModal(request.id, ticked);
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 id={titleId} className="text-2xl font-semibold leading-snug">{request.title}</h2>
+      <fieldset aria-labelledby={titleId} className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
+        {request.options.map((option, i) => (
+          <label key={option.value} className="flex items-center gap-2"><input type="checkbox" autoFocus={i === 0}
+                 checked={ticked.includes(option.value)}
+                 onChange={(e) => { const on = e.target.checked; setTicked((cur) => on ? [...cur, option.value] : cur.filter((v) => v !== option.value)); }}
+                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />{option.label}</label>
+        ))}
+      </fieldset>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => answerModal(request.id, null)} className={BUTTON_NEUTRAL}>Cancel</button>
+        <button type="button" onClick={submit} className={BUTTON_PRIMARY}>{request.confirm}</button>
+      </div>
+    </div>
+  );
+}
+
+function TextBody({ request, titleId }: { request: Exclude<ModalRequest, { kind: "pick" }>; titleId: string }) {
   const [reason, setReason] = useState("");
   const boxId = useId();
   const cancel = () => answerModal(request.id, request.kind === "confirm" ? false : null);

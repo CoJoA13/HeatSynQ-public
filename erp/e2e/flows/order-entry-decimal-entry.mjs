@@ -62,7 +62,7 @@ export async function run(page, shot, ctx) {
   creates.stop();
 
   // Fixed: a weight, a Tare each typed as `.5`, and a charge typed as `.36`.
-  await weight.fill("3810");
+  await weight.fill("3360");
   await tareEach.fill(".5");
   await entryTab(page, "Order details");
   await amount.fill(".36");
@@ -75,6 +75,6 @@ export async function run(page, shot, ctx) {
   assert.equal(Number(order.charges[0].amount), 0.36, "a charge Amount typed as .36 must be stored as 0.36");
   assert.equal(order.containers.length, 1, "the order must hold the one container row");
   assert.equal(Number(order.containers[0].tareEach), 0.5, "a Tare each typed as .5 must be stored as 0.5");
-  assert.equal(Number(order.lines[0].weight), 3810, "the corrected Net weight must be stored");
+  assert.equal(Number(order.lines[0].weight), 3360, "the corrected Net weight must be stored");
   assert.equal((await ownedOrders(page, ctx)).length, before.length + 1, "exactly one order must exist after the corrected Save");
 }

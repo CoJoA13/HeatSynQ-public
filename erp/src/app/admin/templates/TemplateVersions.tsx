@@ -10,6 +10,10 @@ export type VersionSummary = {
   publishedAt: string | null; publishedBy: string | null; hasLogo: boolean;
 };
 
+/** A version's Status in plain words (#1147 item 5b, owner ruling 2026-12-07); the published
+ *  pointer's version reads `Published (current)`. */
+const STATUS_WORDS: Record<VersionSummary["status"], string> = { DRAFT: "Draft", PUBLISHED: "Published", DISCARDED: "Discarded" };
+
 export function TemplateVersions({ versions, publishedVersionNumber, action }: {
   versions: readonly VersionSummary[];
   publishedVersionNumber: number | null;
@@ -30,7 +34,7 @@ export function TemplateVersions({ versions, publishedVersionNumber, action }: {
           <tr key={v.versionNumber} className="border-b last:border-0">
             <td className="py-1">v{v.versionNumber}{v.hasLogo && <span className="ml-1 text-xs text-ink-500">(logo)</span>}</td>
             <td className="py-1">
-              {v.versionNumber === publishedVersionNumber ? "PUBLISHED (current)" : v.status}
+              {v.versionNumber === publishedVersionNumber ? "Published (current)" : STATUS_WORDS[v.status]}
             </td>
             <td className="py-1 text-xs text-ink-500">
               {v.publishedAt ? `${formatDate(v.publishedAt)}${v.publishedBy ? ` · ${v.publishedBy}` : ""}` : "—"}

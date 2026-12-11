@@ -58,3 +58,13 @@ export async function fillPasswordModal(page, password) {
   await dialog.getByLabel("New password", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Set password", exact: true }).click();
 }
+
+/** Tick the named boxes of an open tick-list modal (Ship's "Ship with this order:", #1146) by their
+ *  labels, and return every box's label in the order the list shows them. Answer it afterwards with
+ *  `answerModal`, or press Enter in a box. */
+export async function tickModal(page, labels) {
+  const dialog = openModal(page);
+  await dialog.waitFor({ state: "visible" });
+  for (const label of labels) await dialog.getByRole("checkbox", { name: label, exact: true }).check();
+  return dialog.locator("label").allInnerTexts();
+}

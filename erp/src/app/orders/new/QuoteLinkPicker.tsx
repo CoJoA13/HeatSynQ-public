@@ -116,7 +116,7 @@ export function QuoteLinkPicker({
         </p>
         {value !== undefined && (
           <button type="button" onClick={() => onChange(undefined)} className={`${LINK} mt-1`}>
-            reset to auto
+            Reset to auto
           </button>
         )}
       </div>
@@ -185,7 +185,7 @@ export function QuoteLinkPicker({
         </select>
         {value !== undefined && (
           <button type="button" onClick={() => onChange(undefined)} className={LINK}>
-            reset to auto
+            Reset to auto
           </button>
         )}
       </div>

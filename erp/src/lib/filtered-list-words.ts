@@ -10,6 +10,7 @@ import { CERT_SCOPE_LABELS, type CertScopeValue } from "./cert-constants";
 import { INVOICE_STATUS_LABELS, type InvoiceBalance, type InvoicePrinted, type InvoiceStatusValue } from "./invoice-constants";
 import { presetFor as invoicingPreset, INVOICING_PRESETS, type ReadyFilters } from "./invoicing-list";
 import { formatDate } from "./format";
+import { auditEntityLabel } from "./audit-words";
 import { emptyWords, named, picked, ranged, searched, ticked, type EmptyWords, type FilterPart } from "./list-filters";
 import { ORDER_STATUSES, ORDER_STATUS_LABELS } from "./order-constants";
 import { presetFor as quotePreset, QUOTE_PRESETS, type QuoteFilters } from "./quote-list";
@@ -146,7 +147,7 @@ export function agingEmptyWords(f: { asOf: string; customer: string | null }, to
 
 /** The Audit log's two boxes, as its Search button applied them. */
 export function auditEmptyWords(f: { entity: string; actor: string }): EmptyWords {
-  const parts: FilterPart[] = [named("Entity", f.entity), named("Actor", f.actor)];
+  const parts: FilterPart[] = [named("Entity", f.entity && auditEntityLabel(f.entity)), named("Actor", f.actor)];
   return emptyWords(parts.every((p) => !p), "No events yet.", "No events match these filters.", parts);
 }
 

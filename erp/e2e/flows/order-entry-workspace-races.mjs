@@ -76,8 +76,8 @@ export async function run(page, shot, ctx) {
     await shot("same-revision-conflict-retained-entry");
     const saved = await saveEntry(page, ctx);
     assert.deepEqual(loadsOnly(saved.order.loads), [
-      { loadNumber: 1, qty: 8, weight: 1016 }, { loadNumber: 2, qty: 8, weight: 1016 },
-      { loadNumber: 3, qty: 8, weight: 1016 }, { loadNumber: 4, qty: 7, weight: 889 },
+      { loadNumber: 1, qty: 8, weight: 896 }, { loadNumber: 2, qty: 8, weight: 896 },
+      { loadNumber: 3, qty: 8, weight: 896 }, { loadNumber: 4, qty: 7, weight: 784 },
     ]);
     assert.equal(creates, 3, "Only explicit review clicks create attempts");
     assert.equal((await ownedOrders(page, ctx)).length, before.length + 1);

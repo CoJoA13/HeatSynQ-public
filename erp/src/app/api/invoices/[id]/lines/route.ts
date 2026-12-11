@@ -1,7 +1,7 @@
 import { handle, requireUser } from "@/server/http";
 import { mustCan, mustDo } from "@/server/permissions";
-import { replaceInvoiceLines } from "@/server/invoices";
-import { invoiceResponse } from "../../response";
+import { saveInvoiceLines } from "@/server/invoices";
+import { invoiceLinesResponse } from "../../response";
 
 // PUT /api/invoices/[id]/lines — whole-array replace of a DRAFT's lines (§5.5). This changes what
 // is billed, so it is gated on `invoicing.edit` AND `change_prices` — the
@@ -12,6 +12,6 @@ export const PUT = handle(async (req, { params }) => {
   const user = requireUser();
   mustCan(user, "invoicing", "edit");
   mustDo(user, "change_prices");
-  const detail = await replaceInvoiceLines((await params).id, await req.json());
-  return invoiceResponse(detail);
+  // #1134: the answer names the minimum lines this save added, for the grid's note.
+  return invoiceLinesResponse(await saveInvoiceLines((await params).id, await req.json()));
 });

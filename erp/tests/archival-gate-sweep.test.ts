@@ -840,7 +840,9 @@ const REPLACE_CANDIDATES: Map<FnKey, { verdict: string; routes: string[] }> = ne
   ["src/server/cert-results.ts#replaceReadings",
     { verdict: "NOT A HAZARD — the readings grid's own Save; the click IS the replace.",
       routes: ["/api/certs/{}/results"] }],
-  ["src/server/invoices.ts#replaceInvoiceLines",
+  // #1134: Save lines' body is `saveInvoiceLines`, which answers the minimum lines it added;
+  // `replaceInvoiceLines` is the same save answering the detail alone, reached by no route.
+  ["src/server/invoices.ts#saveInvoiceLines",
     { verdict: "NOT A HAZARD — the invoice lines grid's own Save; the click IS the replace.",
       routes: ["/api/invoices/{}/lines"] }],
   ["src/server/invoices.ts#recalculateInvoice",

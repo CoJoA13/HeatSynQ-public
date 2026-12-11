@@ -15,14 +15,14 @@ import { ORDER_STATUSES, type OrderStatusValue } from "./order-constants";
 import { NET_WEIGHT_LB } from "./weight-terms";
 
 export type ColumnKey =
-  | "orderNumber" | "customer" | "leadPart" | "po" | "qty" | "weight"
+  | "orderNumber" | "customer" | "leadPart" | "po" | "qty" | "shipped" | "weight"
   | "received" | "request" | "target" | "lightStatus" | "loads" | "linked" | "vsNumber";
 
 export type ColumnDef = {
   key: ColumnKey;
   label: string;
   /** The board API's `sort` key this column maps to (orders.ts's `SORTABLE` map), or omitted when
-   *  the column has no server-sortable equivalent: qty/weight/loads/linked are derived sums/counts
+   *  the column has no server-sortable equivalent: qty/shipped/weight/loads/linked are derived sums/counts
    *  with no column of their own to order by, and "light" is computed too — only the `status`
    *  half of the combined "light + status" column is a real, sortable column. */
   sortKey?: string;
@@ -37,6 +37,9 @@ export const BOARD_COLUMNS: ColumnDef[] = [
   { key: "leadPart", label: "Lead part" },
   { key: "po", label: "PO", sortKey: "poNumber" },
   { key: "qty", label: "Qty" },
+  // #1146 (owner ruling 2026-12-08, round 2 §3): pieces on live shipments of the pieces ordered;
+  // derived per row, so it sorts nothing.
+  { key: "shipped", label: "Shipped" },
   { key: "weight", label: NET_WEIGHT_LB },
   { key: "received", label: "Received", sortKey: "receivedDate" },
   { key: "request", label: "Request", sortKey: "requestDate" },

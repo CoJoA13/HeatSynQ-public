@@ -7,6 +7,7 @@ import type { BulkBaseline, BulkContext, BulkDraft, BulkRecoveryCustomization } 
 import type { BulkRecoverySource, BulkSourceSnapshot } from "./bulk-recovery-source";
 import { shipmentOrderScope } from "./unsaved-guard";
 import { isKeptContainer, keptFirst, shipmentContainerFields } from "./shipment-container-rows";
+import { partLabel } from "./part-label";
 
 export type ShipmentRecord = Pick<ShipperDetail, "id" | "customerId" | "customerCreditHold" | "deletedAt" | "reversesShipperId" | "reversedByShipperNumber" | "orders">;
 export type ShipmentBulkSnapshot = { shipper: ShipmentRecord; catalogs: Map<string, OrderCatalog>; permissions: string[] };
@@ -134,7 +135,7 @@ function preview<F extends Record<string, string>>(data: BulkDraft<F>, baseline:
   return rows.flatMap((row, i) => Object.entries(row).filter(([key]) => !["key", "isNew", "clientId"].includes(key)).map(([key, value]) => {
     let readable = String(value);
     if (key === "orderLineId") {
-      const line = catalog.lines.find(l => l.id === value); readable = line ? `${line.partNumber} · ${line.partName}` : "Unavailable order line";
+      const line = catalog.lines.find(l => l.id === value); readable = line ? partLabel(line.partNumber, line.partName) : "Unavailable order line";
     }
     if (key === "orderContainerId") {
       // A kept row names no order container. It is found by the row's key, the shipment row's own id.

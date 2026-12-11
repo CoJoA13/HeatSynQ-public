@@ -20,6 +20,7 @@ import { saveProcessEdit, setInstruction, setValue } from "./helpers/process-edi
 import { applyPayment, applyCredit, voidApplication } from "@/server/applications";
 import { unlockInvoice, createCredit, finalizeInvoice } from "@/server/invoices";
 import { setSetting } from "@/server/settings";
+import { createShipper, voidShipper } from "@/server/shippers";
 import { readAudit } from "@/server/audit";
 import { changedFields } from "@/lib/audit-diff";
 import { deleteReference } from "@/server/reference";
@@ -1373,10 +1374,39 @@ describe("listOrders", () => {
       leadPartNumber: "DEMO-RG-1001", poNumber: "PO-111", vsOrderNumber: "VS-900",
       qty: 4300, weight: 53750, status: "OPEN", voided: false, loadCount: 14, linked: false,
       light: "did_miss", // request date was yesterday
+      customerId: acmeEarly.order.customerId, shipped: 0,
     });
     expect(row.receivedDate).toBe(dayFromToday(-10));
     expect(row.requestDate).toBe(dayFromToday(-1));
     expect(row.targetDate).toBeNull();
+  });
+
+  // #1146 (owner ruling 2026-12-08, round 2 §3): the board's Shipped column is the pieces on LIVE
+  // shipments, summed over the order's lines through the ship ledger's one derivation
+  // (`shippedTotals`); a voided shipment counts nothing, and over-shipping shows as it is.
+  it("sums each order's shipped pieces over its live shipments (#1146)", async () => {
+    const { customer, acmeEarly, acmeLate, betaMid } = await board();
+    const ship = (lines: { orderLineId: string; qty: number }[]) => asSystem(() => createShipper({
+      customerId: customer.id, shipDate: dayFromToday(0),
+      orders: [{ orderId: acmeEarly.order.id, lines: lines.map((l) => ({ ...l, weight: "1.00", lineComplete: false })), containers: [], serials: [] }],
+    }, { canOverrideCreditHold: false }));
+    const [lead, rider] = acmeEarly.order.lines;
+    await ship([{ orderLineId: lead.id, qty: 1000 }, { orderLineId: rider.id, qty: 300 }]);
+    await ship([{ orderLineId: lead.id, qty: 40 }]);
+    const voided = await ship([{ orderLineId: rider.id, qty: 900 }]);
+    await asSystem(() => voidShipper(voided.shipper.id, "wrong truck"));
+    // Over-shipped: the late order's one line of 10, shipped 12.
+    await asSystem(() => createShipper({
+      customerId: customer.id, shipDate: dayFromToday(0),
+      orders: [{ orderId: acmeLate.order.id, lines: [{ orderLineId: acmeLate.order.lines[0].id, qty: 12, weight: "1.00", lineComplete: false }], containers: [], serials: [] }],
+    }, { canOverrideCreditHold: false }));
+
+    const rows = await listOrders({});
+    const shippedOf = (id: string) => rows.find((r) => r.id === id)!.shipped;
+    expect(shippedOf(acmeEarly.order.id)).toBe(1340);
+    expect(shippedOf(acmeLate.order.id)).toBe(12);
+    expect(shippedOf(betaMid.order.id)).toBe(0);
+    expect((await listOrdersWindow({}, 2)).rows.map((r) => r.shipped)).toEqual([0, 12]);
   });
 
   it("computes each row's light from the two traffic settings, read once per call", async () => {
@@ -1504,15 +1534,16 @@ describe("exportOrders", () => {
     const sheet = await sheetOf(await exportOrders({ sort: "requestDate", dir: "asc" }));
 
     expect(sheet.row(1)).toEqual([
-      "Order #", "Customer code", "Customer name", "Lead part", "PO", "Qty", "Net weight (lb)",
+      "Order #", "Customer code", "Customer name", "Lead part", "PO", "Qty", "Shipped", "Net weight (lb)",
       "Received", "Request", "Target", "Light", "Status", "Loads", "Linked", "VS #", "Voided"]);
 
     const cells = (n: number) => sheet.cell(2, n);
-    expect([1, 2, 3, 4, 5, 6, 7].map(cells))
-      .toEqual([1000, "ACME", "Acme Gear", "DEMO-RG-1001", "PO-111", 4300, 53750]);
-    expect([8, 9].map(cells)).toEqual([dayFromToday(-10), dayFromToday(-1)]);
-    expect(cells(10)).toBeNull(); // no target date
-    expect([11, 12, 13, 14, 15, 16].map(cells))
+    // #1146: Shipped is the shipped pieces, a number, after Qty (owner ruling 2026-12-08, round 2 §3c).
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(cells))
+      .toEqual([1000, "ACME", "Acme Gear", "DEMO-RG-1001", "PO-111", 4300, 0, 53750]);
+    expect([9, 10].map(cells)).toEqual([dayFromToday(-10), dayFromToday(-1)]);
+    expect(cells(11)).toBeNull(); // no target date
+    expect([12, 13, 14, 15, 16, 17].map(cells))
       .toEqual(["Did miss", "OPEN", 14, "no", "VS-900", "no"]);
     expect(sheet.rows.length).toBe(4); // header + 3 orders
   });
@@ -1535,7 +1566,7 @@ describe("exportOrders", () => {
 
     const shown = await sheetOf(await exportOrders({ includeVoided: true, sort: "orderNumber", dir: "asc" }));
     expect(shown.rows.length).toBe(4);
-    expect(shown.cell(3, 16)).toBe("yes"); // order 1001, the voided one
+    expect(shown.cell(3, 17)).toBe("yes"); // order 1001, the voided one
   });
 });
 

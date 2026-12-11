@@ -15,9 +15,16 @@ import { lineCompletionDate } from "@/lib/line-completion";
 //     from `lineCompletionDate` (line-completion.ts), which MIRRORS ship-ledger.ts's rule: the ship
 //     date on which the line's running shipped quantity reached its ordered quantity, or the earliest
 //     close short. The order's completion date is the MAX of those per-line dates.
-//   • Population — only orders CURRENTLY `status === "SHIPPED"` and `deletedAt: null` (open/partial
-//     work lives in Backlog; INVOICED is done-and-billed, not "just completed"). The range filter is
-//     on the DERIVED completion date, so it is applied in memory after the derivation, not in SQL.
+//   • Population — orders whose status ∈ `TURNAROUND_STATUSES` {SHIPPED, INVOICED} and
+//     `deletedAt: null` (#1144, owner ruling 2026-12-04; it amends the Phase 8 design's "currently
+//     fully SHIPPED" reading, spec §15). INVOICED counts: invoicing an order does not undo its
+//     shipping, and leaving it out emptied the report as billing kept up. REOPENED stays out: it is
+//     open work again and shows in Backlog (`BACKLOG_STATUSES`), so no order is in both reports; it
+//     counts here again once its status is SHIPPED or INVOICED again. Shipping alone does not move a
+//     REOPENED order, even when it ships complete again: it stays REOPENED until its invoice is
+//     unlocked (#1160, owner ruling 2026-12-08). Open/partial work lives in Backlog. Invoicing never moves the completion date, which comes from the shipments alone. The
+//     range filter is on the DERIVED completion date, so it is applied in memory after the
+//     derivation, not in SQL.
 //   • REOPENED-then-re-completed — a reversal is a live negative-quantity shipment, so the running
 //     quantity falls below ordered and the re-ship is the date that stands. A close short on a
 //     shipment reversed by a LIVE reversal does not count.
@@ -28,6 +35,10 @@ import { lineCompletionDate } from "@/lib/line-completion";
 // -------------------------------------------------------------------------------------------
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The statuses whose orders the report counts (see the header note on INVOICED and REOPENED).
+ *  None of them is a Backlog status. */
+export const TURNAROUND_STATUSES = ["SHIPPED", "INVOICED"] as const;
 
 export type TurnaroundGroupBy = "none" | "customer" | "part" | "month";
 const GROUP_BYS: readonly TurnaroundGroupBy[] = ["none", "customer", "part", "month"];
@@ -181,13 +192,13 @@ export async function reportTurnaround(filter: TurnaroundFilter = {}): Promise<T
   const fromDate = filter.from ? parseDate(filter.from, "Completed from") : null;
   const toDate = filter.to ? parseDate(filter.to, "Completed to") : null;
 
-  // Only currently-SHIPPED, live orders. The completion date is DERIVED from each line's live
+  // Only live orders whose status is SHIPPED or INVOICED. The completion date is DERIVED from each line's live
   // shipper lines, so it cannot be a SQL WHERE — the range filter is applied in memory
   // after the derivation.
   const orderRows = await prisma.order.findMany({
     where: {
       deletedAt: null,
-      status: "SHIPPED",
+      status: { in: [...TURNAROUND_STATUSES] },
       ...(filter.customerId ? { customerId: filter.customerId } : {}),
       ...(filter.partId ? { lines: { some: { partId: filter.partId } } } : {}),
     },
@@ -220,8 +231,9 @@ export async function reportTurnaround(filter: TurnaroundFilter = {}): Promise<T
   for (const o of orderRows) {
     // Full-ship: each line's completion date comes from `lineCompletionDate`; the order completes on
     // the MAX (the day the last line completed). A line that never completed leaves the order
-    // un-derivable — skip it (a currently-SHIPPED order should always have one per the ship-ledger's
-    // own SHIPPED rule, but this stays safe against a stale status rather than emitting a wrong date).
+    // un-derivable — skip it (an order reaches SHIPPED by the ship-ledger's own rule, and INVOICED
+    // only from SHIPPED at finalize, so one should always have a date, but this stays safe against a
+    // stale status rather than emitting a wrong date).
     const partsMap = new Map<string, { partId: string; partNumber: string; partName: string }>();
     let orderComplete: Date | null = null;
     let derivable = true;

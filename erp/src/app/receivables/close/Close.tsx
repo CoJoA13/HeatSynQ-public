@@ -1,5 +1,6 @@
 "use client";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
+import { CHAIN_BROKEN_LABEL, CLOSE_STATUS_LABELS, type CloseStatus } from "@/lib/gl-constants";
 // The month-end close + GL-export screen (Task 8, P5C §4.1/§4.3/§7). Reachability-critical: Phase
 // 5B shipped a deliverable API-only (owner-flagged lesson, docs/history/2026-08-08-phase-5b-
 // accounts-receivable.md) — every close/export capability Tasks 5-7 built must be reachable from
@@ -23,7 +24,7 @@ import { useLatest } from "@/lib/use-latest";
 import { api } from "@/lib/fetcher";
 import { todayDateOnly } from "@/lib/business-days";
 import {
-  closeMonthFrom, closeTitle as closeButtonTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning,
+  closeConfirm, closeMonthFrom, closeTitle as closeButtonTitle, closeYearFrom, messageFor, periodFigures, periodsRead, reversalWarning,
   UNCOMMITTED_YEAR_TITLE,
   type ClosePeriodKey, type ContinuitySchedule, type PeriodMessage, type PeriodReadError, type PeriodReadiness,
   type PreliminaryReport, type ReadinessGap,
@@ -48,7 +49,7 @@ import { BUTTON_PRIMARY, CARD, INPUT_COMPACT, LINK, NOTICE, BADGE_DANGER } from 
 
 type ExportBatchSummary = { id: string; exportNumber: number; emittedAt: string; fileName: string };
 type ClosePeriodListItem = ContinuitySchedule & {
-  id: string; year: number; month: number; status: string; closedAt: string;
+  id: string; year: number; month: number; status: CloseStatus; closedAt: string;
   // #88: server-derived broken-chain flag — this CLOSED month's frozen beginning no longer equals
   // the prior month's frozen ending. Flag only; the operator re-closes the month to re-chain.
   chainBroken: boolean;
@@ -187,17 +188,28 @@ function ClosePeriodsScreen() {
   // while that period is the one on screen (ruling R1: beside the control; #649: keyed).
   const [closing, setClosing] = useState(false);
   const [closeMessage, setCloseMessage] = useState<PeriodMessage | null>(null);
-  async function doClose() {
-    if (period === null) return;
-    setClosing(true);
+  // The modal's answer lands a tick later with the page still running (CLAUDE.md's modal rule), so
+  // Close and Export ask this after their question.
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  /** Close period. It asks first (#1143, the owner's words, `closeConfirm`), and closes the month
+   *  the question named: the one whose figures are on screen, `preliminary`, which also says
+   *  whether the month has ended on the server's day, so the warning line is the server's call. The
+   *  button is closed until those figures are the committed period's own (`closeTitle`). */
+  async function doClose(preliminary: PreliminaryReport | null) {
+    if (preliminary === null) return;
+    const target = { year: preliminary.year, month: preliminary.month };
     setCloseMessage(null);
+    const question = closeConfirm(periodLabel(target.year, target.month), preliminary.monthEnded);
+    if (!(await askConfirm(question)) || !mounted.current) return;
+    setClosing(true);
     try {
       await api<ClosePeriodDetail>("/api/receivables/close", {
-        method: "POST", body: JSON.stringify({ year: period.year, month: period.month }),
+        method: "POST", body: JSON.stringify(target),
       });
       setRefresh((n) => n + 1);
     } catch (e) {
-      setCloseMessage({ ...period, text: (e as Error).message });
+      setCloseMessage({ ...target, text: (e as Error).message });
     } finally {
       setClosing(false);
     }
@@ -230,10 +242,6 @@ function ClosePeriodsScreen() {
   }
 
   const [exportingId, setExportingId] = useState<string | null>(null);
-  // The modal's answer lands a tick later with the page still running (CLAUDE.md's modal rule), so
-  // the export asks this after it.
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   /** Export to GL. An export that would reverse events already exported asks first, naming how many
    *  (owner ruling R25, #705): the count is read just before, on the export's own delta, and a
    *  refusal of that read (a readiness gap, #709's sentence) shows under the row with nothing
@@ -289,7 +297,7 @@ function ClosePeriodsScreen() {
           loading or failed and over an uncommitted year, as it was in the Period section. */}
       <PageHeader title={TITLE} subtitle={closeSubtitle(period && periodLabel(period.year, period.month))}
         actions={
-          <button onClick={() => void doClose()} disabled={closeTitle !== undefined} title={closeTitle}
+          <button onClick={() => void doClose(figures.preliminary)} disabled={closeTitle !== undefined} title={closeTitle}
                   className={BUTTON_PRIMARY}>
             {closing ? "Closing…" : "Close period"}
           </button>
@@ -433,11 +441,11 @@ function ClosePeriodsScreen() {
                 <div>
                   <span className="font-medium">{periodLabel(p.year, p.month)}</span>{" "}
                   <span className={`rounded px-1.5 py-0.5 text-xs ${p.status === "CLOSED" ? "bg-success-50 text-success-700" : "bg-accent-50 text-accent-600"}`}>
-                    {p.status}
+                    {CLOSE_STATUS_LABELS[p.status]}
                   </span>{" "}
                   {p.chainBroken && (
                     <>
-                      <span className={BADGE_DANGER}>CHAIN BROKEN</span>{" "}
+                      <span className={BADGE_DANGER}>{CHAIN_BROKEN_LABEL}</span>{" "}
                     </>
                   )}
                   <span className="text-ink-500">closed {formatDateTime(p.closedAt)}</span>

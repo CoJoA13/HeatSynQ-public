@@ -5,7 +5,7 @@ import { HttpError } from "./errors";
 import { auditedCreate, auditedUpdate } from "./audit";
 import { agingReport } from "./aging";
 import { lockMonth } from "./period-locks";
-import { formatDateOnly } from "../lib/business-days";
+import { formatDateOnly, todayDateOnly } from "../lib/business-days";
 import { currentActor } from "./context";
 
 // -------------------------------------------------------------------------------------------
@@ -84,6 +84,8 @@ export type ClosePeriodDetail = ContinuitySchedule & { id: string; year: number;
 export type PreliminaryReport = {
   year: number; month: number; schedule: ContinuitySchedule;
   unpostedBatchCount: number; alreadyClosed: boolean;
+  // #1143: false while the month is still in progress (or has not begun), on the server's day.
+  monthEnded: boolean;
 };
 export type ClosePeriodListItem = ContinuitySchedule & {
   id: string; year: number; month: number; status: string; closedAt: string;
@@ -104,6 +106,15 @@ function monthBounds(year: number, month: number): { start: Date; end: Date; nex
   const end = new Date(Date.UTC(year, month, 0));
   const next = new Date(Date.UTC(year, month, 1));
   return { start, end, next, endStr: formatDateOnly(end) };
+}
+
+/** Whether `year`/`month` is over on `today` (a UTC-midnight date, `todayDateOnly()`): its last day
+ *  is still in it, so it has ended from the first day of the next month. #1143 (owner rulings
+ *  2026-12-05): closing a month that has not ended is allowed, and Close period's question warns
+ *  about it. The day is the app's UTC day, the one finalize's period lock dates by (#526), so the
+ *  warning and the lock agree on which month "today" is in. Nothing refuses on it. */
+export function monthHasEnded(year: number, month: number, today: Date): boolean {
+  return today.getTime() >= monthBounds(year, month).next.getTime();
 }
 
 /**
@@ -245,7 +256,8 @@ export async function preliminaryReport(year: number, month: number): Promise<Pr
         },
       });
       const existing = await tx.closePeriod.findFirst({ where: { year, month } });
-      return { year, month, schedule, unpostedBatchCount, alreadyClosed: existing?.status === "CLOSED" };
+      return { year, month, schedule, unpostedBatchCount, alreadyClosed: existing?.status === "CLOSED",
+        monthEnded: monthHasEnded(year, month, todayDateOnly()) };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   });
 }

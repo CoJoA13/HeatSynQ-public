@@ -92,7 +92,7 @@ export type QuotePdfPriceRow = {
   setupCharge: number | null;
   unitPrice: number | null;
   minimumCharge: number | null;
-  pricePerLabel: string;               // PRICE_PER_LABELS — "Each", "Per lb", "Lot (flat)", …
+  pricePerLabel: string;               // PRICE_PER_PAPER_LABELS (#1137) — "Each", "100", "Lot", …
   pricedPerLb: boolean;                // the row's price is per lb, so its break thresholds are weights
   breaks: QuotePdfBreak[];
   amount: number | null;

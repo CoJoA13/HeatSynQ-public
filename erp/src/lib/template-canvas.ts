@@ -893,7 +893,7 @@ export function validateCanvasLayout(
         if (barcodes.length === 0) throw new TemplateConfigError(`The canvas has no barcode; ${required.reason}.`);
         if (barcodes.length > 1) {
           throw new TemplateConfigError(
-            `The canvas has more than one barcode; ${paperWithArticle(profile.paper)} prints exactly one (spec §8).`,
+            `The canvas has more than one barcode; ${paperWithArticle(profile.paper)} prints exactly one.`,
             barcodes.map((item) => item.id),
           );
         }
@@ -1079,7 +1079,7 @@ export function validateCanvasLayout(
         throw new TemplateConfigError(
           `${itemName(item, contract)} repeats on every page but ends at ${figure(bottom)} pt, less than one grid ` +
           `step (${CANVAS_GRID} pt) above the first table's top at ${firstTable.box.y}; a repeated item sits above ` +
-          "the tables (design §4.5).",
+          "the tables.",
           [item.id, firstTable.id],
         );
       }

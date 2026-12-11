@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/fetcher";
-import { PART_FIELD_TYPES, type PartFieldTypeValue } from "@/lib/part-constants";
+import { PART_FIELD_TYPE_LABELS, PART_FIELD_TYPES, type PartFieldTypeValue } from "@/lib/part-constants";
 import { PART_FIELD_NAME, PART_FIELD_NAME_REQUIRED, PART_FIELD_SORT_MIN, PART_FIELD_SORT_REFUSAL, addPartFieldRefusal } from "@/lib/part-field-boxes";
 import { nextSort } from "@/lib/next-sort";
 import { gate } from "@/lib/permission-ui";
@@ -356,7 +356,7 @@ export default function PartFieldsPage() {
                       <select value={r.type} disabled={canEdit.disabled} title={canEdit.title}
                               onChange={(e) => void save(r.id, { type: e.target.value })}
                               className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
-                        {PART_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                        {PART_FIELD_TYPES.map((t) => <option key={t} value={t}>{PART_FIELD_TYPE_LABELS[t]}</option>)}
                       </select>
                     </td>
                     <td className="p-2">
@@ -401,7 +401,7 @@ export default function PartFieldsPage() {
                             onChange={(e) => setDraft({ ...draft, type: e.target.value as PartFieldTypeValue })}
                             disabled={canCreate.disabled} title={canCreate.title} onKeyDown={(e) => addRowEnter(e, canCreate.disabled || adding, add)}
                             className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
-                      {PART_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                      {PART_FIELD_TYPES.map((t) => <option key={t} value={t}>{PART_FIELD_TYPE_LABELS[t]}</option>)}
                     </select>
                   </td>
                   <td className="p-2">

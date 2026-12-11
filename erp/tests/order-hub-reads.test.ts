@@ -81,6 +81,7 @@ function hub(initial: Order) {
   // Each recovery read begun and each GET sent, in the order they happen; a case adds its own.
   const events: string[] = [];
   const setFinalizedInvoiceId = vi.fn();
+  const setSettleable = vi.fn();
   const writes = makeWriteSignals();
   const invalidateHistory = vi.fn();
   const invalidateOrderShipments = vi.fn();
@@ -115,6 +116,7 @@ function hub(initial: Order) {
       state = typeof update === "function" ? update(state) : update;
     },
     setFinalizedInvoiceId,
+    setSettleable,
     ApiError,
     UnreadableAnswerError,
     invalidateHistory,

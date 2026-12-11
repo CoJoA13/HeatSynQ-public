@@ -30,7 +30,7 @@ async function intentUrl(page, ctx, result) {
 }
 async function createSaved(page, ctx, part, poNumber) {
   return mutate(page, ctx, "/api/orders", { clientRequestId: crypto.randomUUID(), customerId: ctx.fixtures.orderCustomerId,
-    poNumber, lines: [{ partId: part.id, qty: 31, weight: 3937 }] });
+    poNumber, lines: [{ partId: part.id, qty: 31, weight: 3472 }] });
 }
 async function historyTo(cdp, entry) {
   await cdp.send("Page.navigateToHistoryEntry", { entryId: entry.id });
@@ -102,7 +102,7 @@ export async function run(page, shot, ctx) {
   const staleOrder = await createSaved(page, ctx, part, "ENTRY-STALE-PRINT");
   const staleIntent = await intentUrl(page, ctx, staleOrder);
   await mutate(page, ctx, `/api/orders/${staleOrder.order.id}/loads`, [
-    { loadNumber: 1, qty: 14, weight: 1778 }, { loadNumber: 2, qty: 15, weight: 1905 }, { loadNumber: 3, qty: 2, weight: 254 },
+    { loadNumber: 1, qty: 14, weight: 1568 }, { loadNumber: 2, qty: 15, weight: 1680 }, { loadNumber: 3, qty: 2, weight: 224 },
   ], "PUT");
   const refused = page.waitForResponse(r => new URL(r.url()).pathname === `/api/orders/${staleOrder.order.id}/traveler` && r.request().method() === "POST");
   await page.goto(staleIntent.url);
@@ -151,7 +151,7 @@ export async function run(page, shot, ctx) {
     const row = await boardRow(page, retainedOrder.order.orderNumber);
     await row.click();
     await openOrderTab(page, LOADS_TAB);
-    await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1905");
+    await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1680");
     await page.getByLabel("Load 1 weight", { exact: true }).fill("1888");
     await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button => button.textContent === "Save loads" && !button.disabled));
     const retainedIntent = mode === "selected" ? await intentUrl(page, ctx, retainedOrder)
@@ -216,9 +216,9 @@ export async function run(page, shot, ctx) {
       assert.equal(refusalShown, true, `${mode}: the consumed request is reported as refused, not started`);
       await recovery.getByRole("button", { name: "Restore", exact: true }).click();
       await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1888");
-      assert.equal((await readJson(page, ctx, `/api/orders/${retainedOrder.order.id}`)).loads[0].weight, 1905);
+      assert.equal((await readJson(page, ctx, `/api/orders/${retainedOrder.order.id}`)).loads[0].weight, 1680);
       await (await hubAnchor(page, "loads")).getByRole("button", { name: "Discard changes to loads", exact: true }).click();
-      await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1905");
+      await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1680");
       await page.waitForTimeout(500); // Observe any automatic effect unlocked by discard.
       assert.equal(retainedPrints, 0, `${mode}: clearing the draft cannot trigger deferred printing`);
       assert.equal((await readJson(page, ctx, `/api/orders/${retainedOrder.order.id}/documents`)).length, 0,
@@ -241,7 +241,7 @@ export async function run(page, shot, ctx) {
     await page.goto(ctx.baseURL);
     await (await boardRow(page, retainedOrder.order.orderNumber)).click();
     await openOrderTab(page, LOADS_TAB);
-    await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1905");
+    await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1680");
     await page.getByLabel("Load 1 weight", { exact: true }).fill("1888");
     await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button => button.textContent === "Save loads" && !button.disabled));
     const slowIntent = mode === "selected" ? await intentUrl(page, ctx, retainedOrder)
@@ -323,7 +323,7 @@ export async function run(page, shot, ctx) {
         `${mode}: the consumed request is reported as refused`);
       // Read with its tab open, after the query checks above: a tab click rewrites the address.
       await openOrderTab(page, LOADS_TAB);
-      await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1905");
+      await waitForValue(page.getByLabel("Load 1 weight", { exact: true }), "1680");
     } finally {
       releaseHub();
       await bounded(Promise.all(slowHandlers), "Join permission route handlers");

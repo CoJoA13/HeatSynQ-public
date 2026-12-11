@@ -173,6 +173,10 @@ const FLOWS = [
   { name: "void-order", as: "admin", module: "./flows/void-order.mjs" },
   { name: "ship-partial-then-complete", as: "admin", module: "./flows/ship-partial-then-complete.mjs" },
   { name: "multi-order-shipment", as: "admin", module: "./flows/multi-order-shipment.mjs" },
+  // #1146: Ship on the order hub and on a board row, the tick list, the board's Shipped column and
+  // the retained-draft, lost-key and not-reached lines. As admin, it keys four orders (voiding
+  // one) and a shipment for the shipping fixture customer and leaves them, which no later flow reads.
+  { name: "ship-from-order", as: "admin", module: "./flows/ship-from-order.mjs" },
   // #309, weights §12, #487 and, last, #573: on the saved shipment page an Add order answered beside
   // a refused Route save is read again, in both orderings. As admin, it keys two orders and a
   // shipment for the shipping fixture customer and leaves both orders on the shipment, which no

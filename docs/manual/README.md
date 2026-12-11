@@ -4,8 +4,8 @@ The operator's guide to HeatSynQ. Screenshots use the real application with a
 fictional demonstration dataset. Example dates, balances and records are illustrative.
 
 **Sign in:** your username and password, at the address the office gives you. The first
-administrator account is `admin` / `admin` and **must** have its password changed — the app
-says so on a banner until you do.
+administrator account is `admin`, with a password generated at installation and shown once to
+whoever installed the app. Change it after you first sign in.
 
 ## How this manual is organised
 

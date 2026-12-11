@@ -154,7 +154,7 @@ function sampleData(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
         },
         {
           stepName: "Certification", notes: "", setupCharge: null, unitPrice: 25,
-          minimumCharge: null, pricePerLabel: "Lot (flat)", pricedPerLb: false, breaks: [], amount: 25,
+          minimumCharge: null, pricePerLabel: "Lot", pricedPerLb: false, breaks: [], amount: 25,
         },
       ],
     }],
@@ -199,8 +199,8 @@ describe("buildQuoteDefinition — surcharge estimate rows (#948)", () => {
     expect(t).toContain("$5.00");
     expect(t).toContain("Handling (estimate):");
     expect(t).toContain("$75.00");
-    // The last price row is Certification ($25.00 / "Price per Lot (flat):").
-    expect(t.indexOf("EnergyFee 4% (estimate):")).toBeGreaterThan(t.findLastIndex((x) => x.startsWith("Price per Lot (flat):")));
+    // The last price row is Certification ($25.00 / "Price per Lot:").
+    expect(t.indexOf("EnergyFee 4% (estimate):")).toBeGreaterThan(t.findLastIndex((x) => x.startsWith("Price per Lot:")));
     expect(t.indexOf("EnergyFee 4% (estimate):")).toBeGreaterThan(t.lastIndexOf("$25.00"));
   });
 
@@ -357,7 +357,7 @@ describe("buildQuoteDefinition", () => {
     expect(text).toContain("$120.00");
     expect(text).toContain("$125.00");                        // engine amount: max(16, 120) + 5
     expect(text).toContain("Certification");
-    expect(text).toContain("Price per Lot (flat):");
+    expect(text).toContain("Price per Lot:");
     expect(text).toContain("$25.00");
     expect(text).not.toContain("Furnace Charge");
   });
@@ -545,8 +545,36 @@ describe("readQuotePdfData", () => {
     }));
     const data = await readQuotePdfData(prisma, quote.id);
     expect(data.lines[0].prices.map((p) => [p.pricePerLabel, p.pricedPerLb])).toEqual([
-      ["Each", false], ["Per lb", true], ["Per 100", false], ["Per 1,000", false], ["Lot (flat)", false],
+      ["Each", false], ["lb", true], ["100", false], ["1,000", false], ["Lot", false],
     ]);
+  });
+
+  // #1137 item 2 (owner ruling 2026-12-05, the invoice's ruling carried to the quote): the paper names
+  // its basis once after "Price per". The screens say "Per lb", "Per 100", "Per 1,000" and "Lot (flat)",
+  // and pasted after the label the quote printed "Price per Per lb". Each basis is priced through the
+  // real path, and the whole line is pinned, so "Price per Lot" cannot pass as a prefix of "Price per
+  // Lot (flat)".
+  it.each([
+    ["EACH", "Price per Each:  $0.20"],
+    ["LB", "Price per lb:  $0.20"],
+    ["PER_100", "Price per 100:  $0.20"],
+    ["PER_1000", "Price per 1,000:  $0.20"],
+    ["LOT", "Price per Lot:  $0.20"],
+  ] as const)("an operation priced %s prints %j", async (pricePer, line) => {
+    await asSystem(() => setSetting("company_name", "Example Supplier Inc."));
+    const customer = await makeCustomer();
+    const quotedBy = await makeQuotedBy();
+    const step = await makeStep(`Priced ${pricePer}`);
+    const quote = await asSystem(() => createQuote({
+      customerId: customer.id, quotedById: quotedBy.id,
+      lines: [{
+        partNumberText: "BASIS-1", quotedQty: 100, eachWeight: "10",
+        prices: [{ processStepCodeId: step.id, unitPrice: "0.2000", pricePer }],
+      }],
+    }));
+    const data = await readQuotePdfData(prisma, quote.id);
+    const priceLines = allText(buildQuoteDefinition(data)).filter((t) => t.startsWith("Price per"));
+    expect(priceLines).toEqual([line]);
   });
 
   it("rounds the qty × each-weight products to the Decimal(10,4) grain — 3 × 0.1 prints exactly 0.3 (#100 item 5)", async () => {

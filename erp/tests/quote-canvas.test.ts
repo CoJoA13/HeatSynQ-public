@@ -1008,7 +1008,7 @@ describe("the quote's ruled paper on a canvas (design 2026-11-12 §11)", () => {
     expectInOrder(lines, [
       "P-1001", "Gear housing", "Cast iron, machined", "Material: 4140 steel", "PRICE",
       "Harden", "Rockwell C 40-45", "Setup charge: $25.00 Plus", "Price per Each: $0.15 Or", "Minimum charge: $100.00",
-      "Temper", "Price per Per lb: $0.08", "1,000 lb or more: $0.07", "5,000 lb or more: $0.06",
+      "Temper", "Price per lb: $0.08", "1,000 lb or more: $0.07", "5,000 lb or more: $0.06",
       "EnergyFee 4% (estimate):", "Fuel surcharge 2.5% (estimate)",
       "P-1002", "Pin",
       "P-1003", "Bushing", "Sintered", "Material: 1018 steel", "PRICE",

@@ -5,6 +5,7 @@
 // and the server reads `Invoice.removedLines` through `readRemovedLines`, so both read one shape.
 
 import { formatMoney } from "./format";
+import { partLabel } from "./part-label";
 
 /** One removal: the line's order-side identity (the server's `overrideKey`), and what the list
  *  shows of it, as the line stood when it was removed. */
@@ -34,7 +35,7 @@ export function readRemovedLines(value: unknown): RemovedLine[] {
 /** A removed line's name in the list and in Restore's message: the part number and the line's
  *  words, or the words alone on a line with no part number (finalize's `labelOf` rule). */
 export function removedLineLabel(l: { partNumber: string; description: string }): string {
-  return l.partNumber === "" ? l.description : `${l.partNumber} — ${l.description}`;
+  return l.partNumber === "" ? l.description : partLabel(l.partNumber, l.description, " — ");
 }
 
 export const REMOVED_LINES_HEADING = "Removed lines";

@@ -195,7 +195,7 @@ describe("buildOrderQuery", () => {
 describe("BOARD_COLUMNS: the labels (the weights design §11.3, O12)", () => {
   it("labels every column in order, the weight column by the net weight heading with its unit", () => {
     expect(BOARD_COLUMNS.map((c) => c.label)).toEqual([
-      "Order #", "Customer", "Lead part", "PO", "Qty", "Net weight (lb)", "Received", "Request", "Target",
+      "Order #", "Customer", "Lead part", "PO", "Qty", "Shipped", "Net weight (lb)", "Received", "Request", "Target",
       "Status", "Loads", "Linked", "VS #"]);
     // The weight column whole: its key is "weight", and it has no sort key.
     expect(BOARD_COLUMNS.find((c) => c.key === "weight")).toStrictEqual({ key: "weight", label: "Net weight (lb)" });

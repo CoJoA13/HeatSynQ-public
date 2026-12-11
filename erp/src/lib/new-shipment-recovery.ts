@@ -56,7 +56,9 @@ export type NewShipmentBinding = EditorBinding<NewShipmentDraft, NewShipmentBase
 /** `fieldIds`: the box each refusal names, in the banner's order, for the jump to the first and the
  *  `aria-invalid` marks (ruling R13); a refusal that names no box adds none. */
 export type PreparedShipment = { kind: "empty" } | { kind: "invalid"; error: string; fieldIds: string[] } | { kind: "ready"; submission: Submission<NewShipmentDraft, NewShipmentBaseline, ShipmentBody> };
-export type NewShipmentRead = { kind: "unavailable" } | { kind: "authorized"; baseline: NewShipmentBaseline; editable: boolean; recoveryAllowed?: boolean };
+/** `receiptHidden`: the read was refused the kept receipt alone, for want of Shipping view (owner,
+ *  2026-12-08, #1146): `runNewShipmentRead` drops the receipt and reads a fresh form. */
+export type NewShipmentRead = { kind: "unavailable"; receiptHidden?: true } | { kind: "authorized"; baseline: NewShipmentBaseline; editable: boolean; recoveryAllowed?: boolean };
 export function newShipmentDraftFrom(seed: ShipmentSeed): NewShipmentDraft {
   return { ...seed, customerId: "", shipToAddressId: "", shipDate: seed.defaultShipDate, carrierId: "", route: "", comments: "", billFreight: false,
     freightAmount: "", freightTerms: seed.defaultFreightTerms, freightClass: "", freightDescription: "", packageCount: "", proNumber: "", scacCode: "", creditHoldReason: "", selected: [] };
@@ -297,12 +299,18 @@ export async function runNewShipmentRetry(args: SaveArgs & { stamp: Stamp; readI
 export async function runNewShipmentRead(args: { binding: NewShipmentBinding; authorized: () => boolean;
   read: (requirements: NewShipmentReadRequirements) => Promise<NewShipmentRead>; initialize: (seed: ShipmentSeed | undefined) => NewShipmentDraft;
 }): Promise<{ kind: string; readId?: number }> {
-  let id = args.binding.beginRead();
+  let id = args.binding.beginRead(); let receiptDropped = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const q = args.binding.readRequirements(id); if (!q || !args.authorized()) return { kind: "stale" };
     let result: NewShipmentRead;
     try { result = await args.read(q); } catch { result = { kind: "unavailable" }; }
     if (!args.authorized()) return { kind: "stale" };
+    // A receipt this user may not read (no Shipping view) is dropped as Dismiss would drop it, and the
+    // form read once more without it (owner, 2026-12-08, #1146); nothing of the saved shipment shows.
+    // Any other refusal keeps the receipt.
+    if (result.kind === "unavailable" && result.receiptHidden && !receiptDropped && args.binding.dismissUnreadReceipt(id)) {
+      receiptDropped = true; id = args.binding.beginRead(); attempt--; continue;
+    }
     if (args.binding.acceptRead({ ...result, readId: id }, () => args.initialize(q.seed))) return { kind: result.kind, readId: id };
     if (attempt) break;
     const replacement = args.binding.restartReadAfterChange(id); if (replacement === null) break; id = replacement;
@@ -327,7 +335,7 @@ async function readSource(q: ShipmentDependency | undefined, permissions: readon
 export async function readNewShipmentAccess(q: NewShipmentReadRequirements, permissions: readonly string[], read: (path: string) => Promise<unknown>): Promise<NewShipmentRead> {
   try {
     if (q.createdId) {
-      if (!permissions.includes("shipping.view")) return { kind: "unavailable" };
+      if (!permissions.includes("shipping.view")) return { kind: "unavailable", receiptHidden: true };
       const response = await read(`/api/shippers/${encodeURIComponent(q.createdId)}`);
       if (!object(response) || !object(response.shipper) || response.shipper.id !== q.createdId || typeof response.shipper.shipperNumber !== "number" || response.shipper.deletedAt) return { kind: "unavailable" };
       const readableCopies: Stamp[] = [];

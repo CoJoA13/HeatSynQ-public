@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ModalHost } from "@/components/ModalHost";
-import { answerModal, askConfirm, askPassword, askReason, currentModal, sendPassword, _resetModalsForTests } from "@/lib/modal";
+import { answerModal, askConfirm, askPassword, askPick, askReason, currentModal, sendPassword, _resetModalsForTests } from "@/lib/modal";
 import { BUTTON_DANGER_FILL, BUTTON_NEUTRAL, BUTTON_PRIMARY, NOTICE } from "@/lib/ui-classes";
 
 /**
@@ -63,6 +63,20 @@ describe("ModalHost", () => {
     const blank = renderToStaticMarkup(<ModalHost />);
     expect(blank).toContain(`<div role="alert" class="${NOTICE.refusal} mt-2">A reason is required to reverse a shipment.</div>`);
     expect(blank).not.toContain(TOO_LONG);
+  });
+
+  // #1146 round 2 §1e: one tick box per option, each named by its label, none ticked when it
+  // opens; Cancel and the caller's confirm word in the primary fill.
+  it("a pick request: the title, an unticked box per option, Cancel and the confirm button", () => {
+    void askPick({ title: "Ship with this order:", options: [{ value: "o1", label: "#1003 · PO PO-3" }, { value: "o2", label: "#1001" }], confirm: "Ship" });
+    const html = renderToStaticMarkup(<ModalHost />);
+    expect(html).toContain("Ship with this order:</h2>");
+    expect(html.match(/<input [^>]*type="checkbox"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/checked=""/);
+    expect(html).toMatch(/<label[^>]*><input [^>]*type="checkbox"[^>]*\/>#1003 · PO PO-3<\/label>/);
+    expect(html).toMatch(/<label[^>]*><input [^>]*type="checkbox"[^>]*\/>#1001<\/label>/);
+    expect(html).toContain(`class="${BUTTON_NEUTRAL}">Cancel</button>`);
+    expect(html).toContain(`class="${BUTTON_PRIMARY}">Ship</button>`);
   });
 
   it("a password request: a password box, the caller's button, and the refusal under the box", async () => {

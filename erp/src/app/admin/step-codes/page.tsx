@@ -10,7 +10,7 @@ import { askConfirm } from "@/lib/modal";
 import { focusWhenShown } from "@/lib/focus-when-shown";
 import { yesNo } from "@/lib/format";
 import { STEP_CODE_TAB_LABEL, addSuggestionGate, glAccountText, stepCodeTabs } from "@/lib/step-code-tabs";
-import { STEP_FIELD_TYPES, type StepFieldType } from "@/lib/step-field-constants";
+import { STEP_FIELD_TYPE_LABELS, STEP_FIELD_TYPES, type StepFieldType } from "@/lib/step-field-constants";
 import { gate } from "@/lib/permission-ui";
 import { SUGGESTION_NAME, addStepCodeRefusal, addSuggestionRowLine, addSuggestionRowRefusal } from "@/lib/step-code-boxes";
 import { moveGate } from "@/lib/reorder";
@@ -595,7 +595,7 @@ export default function StepCodesPage() {
                     <td>
                       <select value={f.type} disabled title={FIXED_TYPE_AND_UNIT}
                               className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
-                        {STEP_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                        {STEP_FIELD_TYPES.map((t) => <option key={t} value={t}>{STEP_FIELD_TYPE_LABELS[t]}</option>)}
                       </select>
                     </td>
                     <td>
@@ -691,7 +691,7 @@ function AddField({ onAdd, disabled, title, names, nameRef }: {
               disabled={disabled} title={title} onKeyDown={(e) => addRowEnter(e, disabled || addSuggestionRowRefusal(label, unit, names) !== undefined,
                () => { if (addSuggestionRowRefusal(label, unit, names) === undefined) { onAdd({ label: label.trim(), type, unit: unit || null, sort: 0 }); setLabel(""); setUnit(""); } })}
               className={`${INPUT_COMPACT} disabled:bg-surface-50`}>
-        {STEP_FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        {STEP_FIELD_TYPES.map((t) => <option key={t} value={t}>{STEP_FIELD_TYPE_LABELS[t]}</option>)}
       </select>
       <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit"
              disabled={disabled} title={title} onKeyDown={(e) => addRowEnter(e, disabled || addSuggestionRowRefusal(label, unit, names) !== undefined,

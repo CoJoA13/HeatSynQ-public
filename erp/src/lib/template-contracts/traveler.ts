@@ -17,7 +17,7 @@ import { NET_WEIGHT } from "../weight-terms";
 /** The master spec §15 Step-fields ruling (2026-07-30) — the lock's reason string, quoted in
  *  every refusal. Supersedes the original §8 "steps on traveler" show/hide example. */
 const STEP_FIELDS_LOCK =
-  "Spec §15 Step-fields ruling: typed step fields print in a fixed place on the traveler and " +
+  "Typed step fields print in a fixed place on the traveler and " +
   "cannot be quietly omitted.";
 
 export const TRAVELER_HANDWRITING_LOCK =
@@ -75,8 +75,8 @@ export const TRAVELER_CANVAS: CanvasProfile = {
     { key: "steps", keyed: "section", heading: "steps_title", rows: false, printed: { kind: "steps", head: { size: "base" } } },
   ],
   required: [
-    { kind: "barcode", reason: "every traveler prints one (spec §8)" },
-    { kind: "table", key: "steps", reason: "every traveler prints its steps (spec §5.6)" },
+    { kind: "barcode", reason: "every traveler prints one" },
+    { kind: "table", key: "steps", reason: "every traveler prints its steps" },
   ],
   barcode: true,
   notFields: ["barcode", "inspections_title", "steps_title", "step_values"],
@@ -89,7 +89,7 @@ export const TRAVELER_CANVAS: CanvasProfile = {
 
 /** Spec §4/§8 — "barcode automatic": scanning it into the global search opens the order. */
 const BARCODE_LOCK =
-  "Spec §8: the traveler barcode is automatic — scanning it opens the order — and cannot be " +
+  "The traveler barcode is automatic — scanning it opens the order — and cannot be " +
   "removed from any traveler template.";
 
 export const TRAVELER_CONTRACT: TemplateContract = {

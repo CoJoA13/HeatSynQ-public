@@ -4,7 +4,7 @@ import { drawnPages, drawnText, pageCount, paintedImageCounts, textLinesWithY } 
 import { runWithContext } from "@/server/context";
 import { createOrder, type OrderDetail } from "@/server/orders";
 import {
-  createCert, printCert, type CertDetail,
+  certPrintSettings, createCert, printCert, type CertDetail,
 } from "@/server/certs";
 import { replaceReadings } from "@/server/cert-results";
 import { createTemplate, editDraft, publishDraft, uploadLogo } from "@/server/templates";
@@ -663,11 +663,25 @@ describe("printCert — resolution stamps the version and binds cert_statement f
     });
     await asSystem(() => assignTemplate(customer.id, "CERT", tpl.templateId));
     const { cert, user } = await certFor(customer);
-    const { pdf } = await asSystem(() => printCert(cert.id, user.id));
+    // The contract default is blank (each shop supplies its own wording), so a blank default printed
+    // beside the config's block could never be seen (#1142). For this print alone it carries a marker
+    // of its own: `certPrintSettings` reads it at the call, and the custom version stored its block
+    // explicitly, so the marker reaches nothing but that read. Plain save and restore.
+    const blocks = CERT_DEFAULT_CONFIG.textBlocks;
+    const savedDefault = blocks.cert_statement;
+    blocks.cert_statement = "CONTRACT-DEFAULT-MARKER";
+    let pdf: Buffer;
+    try {
+      // The marker reaches the seam's input, so the absence below is the seam's doing.
+      expect((await certPrintSettings()).statement).toBe("CONTRACT-DEFAULT-MARKER");
+      ({ pdf } = await asSystem(() => printCert(cert.id, user.id)));
+    } finally {
+      blocks.cert_statement = savedDefault;
+    }
     const text = drawnText(pdf);
     expect(text).toContain("CONFIG-STATEMENT-MARKER");
-    // The contract-default statement is not reached — the template's own block wins at the seam.
-    expect(text).not.toContain("We certify that the parts listed");
+    // The contract default is not reached: the template's own block replaces it at the seam.
+    expect(text).not.toContain("CONTRACT-DEFAULT-MARKER");
   });
 
   it("the pageFooter knob prints per-page numbers; the default prints none", async () => {

@@ -4,6 +4,7 @@
 // here, so it keeps its own order. Client-safe leaf.
 import type { ComboboxOption } from "./combobox";
 import { inMenuOrder } from "./menu-order";
+import { partLabel } from "./part-label";
 
 /** `options` with a blank choice (value "") ahead of them when `blank` names one. */
 export function withBlank(blank: string | undefined, options: ComboboxOption[]): ComboboxOption[] {
@@ -37,7 +38,7 @@ export function partOptions<P extends { id: string; partNumber: string; name: st
   return withBlank(opts.blank, inMenuOrder(rows, (p) => p.partNumber, (p) => p.customerCode ?? "").map((p) => {
     const reason = opts.disabledReason?.(p);
     return {
-      value: p.id, label: `${p.partNumber}${p.name ? `${sep}${p.name}` : ""}${opts.markInactive && p.active === false ? INACTIVE : ""}`,
+      value: p.id, label: `${partLabel(p.partNumber, p.name, sep)}${opts.markInactive && p.active === false ? INACTIVE : ""}`,
       ...(reason ? { disabled: true, disabledReason: reason } : {}),
     };
   }));

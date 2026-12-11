@@ -27,7 +27,9 @@ npm run dev
 Bootstrap requires a completely empty database. It installs nine neutral Standard
 templates, each at published v1, and required singleton configuration, then records completion in
 `PublicInstallation`. It creates no business data or administrator. The explicit
-seed creates the initial `admin` account; change its initial password at first login.
+seed creates the initial `admin` account with a random password, which it prints once and
+stores nowhere else; record it, sign in with it and change it at first login. Running the seed
+again keeps that account's password.
 The public dev/start wrappers do not accept extra hostname flags and Next may listen
 on all interfaces. Use an isolated host/network or host firewall during development
 and credential provisioning; do not assume the server binds only to loopback.
@@ -55,8 +57,8 @@ stored role password; manage that password explicitly.
 
 Start only `db`, then use the fresh installation commands above from a checkout
 with dependencies installed. While access is restricted to the provisioning
-operator, start the development server, sign in as the initial administrator and
-change its password. Stop that development server before continuing:
+operator, start the development server, sign in as the initial administrator with the
+password the seed printed and change it. Stop that development server before continuing:
 
 ```sh
 mkdir -p backups

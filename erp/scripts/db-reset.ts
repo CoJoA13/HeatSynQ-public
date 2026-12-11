@@ -131,7 +131,7 @@ async function confirm(host: string): Promise<void> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   try {
     const typed = await rl.question(
-      `This TRUNCATES every table in "${DEV_DB_NAME}" on "${host}" and re-seeds it (admin/admin).\n` +
+      `This TRUNCATES every table in "${DEV_DB_NAME}" on "${host}" and re-seeds it (a new admin password).\n` +
       `Type the database name to confirm: `,
     );
     if (typed.trim() !== DEV_DB_NAME) {
@@ -185,7 +185,7 @@ async function main(): Promise<void> {
     );
     throw err;
   }
-  console.log(`\n"${DEV_DB_NAME}" is back to current factory defaults + db:seed state (admin/admin).`);
+  console.log(`\n"${DEV_DB_NAME}" is back to current factory defaults + db:seed state (the admin password is printed above).`);
 }
 
 main()

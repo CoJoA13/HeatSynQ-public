@@ -341,6 +341,8 @@ function voidHandler(spec: Void, answer: () => Promise<unknown>, loadFails?: Err
     // The hub (PR 2), the cert (PR 5), the invoice (PR 6) and the receipt batch (PR 7) ask through the modal (`askReason`); the others still through `prompt()`.
     // The batch's blank sentence is pinned by tests/receivables-shape.test.ts; the hub's below.
     askReason: async () => ask(), setError: (message: string | null) => { log.push(`error: ${message}`); },
+    // The hub's void returns after the dialog unless the hub is still mounted (Codex on PR #1194).
+    mounted: { current: true },
     invalidateHistory: () => { log.push("history"); },
     load: async () => { log.push("load"); if (loadFails) throw loadFails; },
   });

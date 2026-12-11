@@ -170,17 +170,16 @@ export async function run(page, shot, ctx) {
 
   // --- As admin: reach the screen via the Configuration > Document templates rail entry. The
   // admin's rail is the tallest one the app renders (all seven groups) and the fixture admin sees
-  // all three banners above the Shell (setup unfinished, default password, no backup yet), so this
-  // is where the short-window rule is proved: from the top of the page, under the banners, the rail
-  // fits the window and scrolls to its last entry; it re-fits when the page scrolls past the
-  // banners and when the password reminder is dismissed in place (e2e/lib/rail.mjs). ---
+  // two banners above the Shell (setup unfinished, no backup yet; a public install's first admin
+  // password is random, so the default-password reminder never shows), so this is where the
+  // short-window rule is proved: from the top of the page, under the banners, the rail fits the
+  // window and scrolls to its last entry, and it re-fits when the page scrolls past the banners
+  // (e2e/lib/rail.mjs). ---
   await assertRailReachableOnShortWindow(page, "admin rail", {
     banners: [
       page.getByText(/Setup isn.t finished/),
-      page.getByText(/still uses the default password/),
       page.getByLabel("Backup status"),
     ],
-    dismiss: page.getByRole("button", { name: "Not now" }),
   });
   assert.deepEqual(
     await railHeadings(page),
@@ -458,9 +457,19 @@ export async function run(page, shot, ctx) {
   await quantitiesStatus.waitFor({ state: "hidden" });
   assert.equal(await containerRow.getByText("flex column (fills remaining width)", { exact: true }).count(), 1,
     "the Container column still reads as flex");
+  // The save is made from Appearance, and the editor stays there (#1099): the read that follows a
+  // save used to unmount the tabs, which came back on Sections, or on the last tab an Edit fields and
+  // widths asked for. Appearance is neither, so the tab below is the save's own.
+  await openRecordTab(page, "Appearance");
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.locator("span", { hasText: /^Saved$/ }).waitFor({ state: "visible" });
+  // "Saving…" goes back to "Save draft" only once the read after the save has landed.
+  await page.getByRole("button", { name: "Save draft", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("tabpanel", { name: "Appearance", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("tab", { name: "Appearance", exact: true }).getAttribute("aria-selected"), "true",
+    "Save draft kept the tab it was made on");
   await shot("editor-conflict-overwrite-saved");
+  await openRecordTab(page, "Fields & widths");
   // The template — logo bytes and the now-saved config — is reaped by name in teardown.
 
   // --- Discard beside Save draft (the 2026-11-26 review's "Three more answers", row 2): it shows

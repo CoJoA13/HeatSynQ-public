@@ -13,8 +13,10 @@ import { newId } from "../src/lib/client-id";
 import { decimalRefusal } from "../src/lib/decimal-entry";
 import { PAYMENT_AMOUNT, PAYMENT_REFERENCE } from "../src/lib/money-boxes";
 import { textRefusal } from "../src/lib/text-entry";
+import { formatDateOnly, todayDateOnly } from "../src/lib/business-days";
 import { paymentApplyPayload } from "../src/lib/payment-apply-payload";
 import { invoiceLineRefusals } from "../src/lib/invoice-line-refusals";
+import { minimumAddedNote } from "../src/lib/invoice-minimum-line";
 import { shipmentLinesPayload, settledLinesBaseline } from "../src/lib/shipment-line-save";
 import { callback, runNode, source } from "./helpers/lift-callback";
 import { shipmentContainersPayload, settledContainersBaseline } from "../src/lib/shipment-container-rows";
@@ -33,7 +35,7 @@ const scenarios = [
   { owner: "LinesGrid", path: "app/shipping/[id]/ShipmentOrderPanel.tsx", name: "save", baseline: () => shipmentLinesBaseline(shipmentFixture(), "so-1"), field: "weight", value: " 4.00 ", response: () => ({ shipper: shipmentFixture().shipper, warnings: [] }) },
   { owner: "ContainersGrid", path: "app/shipping/[id]/ShipmentOrderPanel.tsx", name: "save", baseline: () => shipmentContainersBaseline(shipmentFixture(), "so-1"), field: "tareEach", value: " 40.25 ", response: () => ({ shipper: shipmentFixture().shipper, warnings: [] }) },
   { owner: "SerialsGrid", path: "app/shipping/[id]/ShipmentOrderPanel.tsx", name: "save", baseline: () => shipmentSerialsBaseline(shipmentFixture(), "so-1"), field: "printOnShipper", value: "false", response: () => ({ shipper: shipmentFixture().shipper, warnings: [] }) },
-  { owner: "InvoiceLinesGrid", path: "app/invoicing/[id]/InvoiceDetail.tsx", name: "save", baseline: () => invoiceLinesBaseline(invoiceFixture()), field: "amount", value: " 71.00 ", response: () => ({ invoice: invoiceFixture().invoice, warnings: [] }) },
+  { owner: "InvoiceLinesGrid", path: "app/invoicing/[id]/InvoiceDetail.tsx", name: "save", baseline: () => invoiceLinesBaseline(invoiceFixture()), field: "amount", value: " 71.00 ", response: () => ({ invoice: invoiceFixture().invoice, warnings: [], addedMinimums: [] }) },
   { owner: "ApplyPanel", path: "app/receivables/batches/[id]/BatchDetail.tsx", name: "apply", baseline: () => paymentApplicationBaseline(paymentFixture()), field: "amount", value: " 10.00 ", response: () => ({ ok: true }) },
 ];
 describe("actual five-grid write callbacks", () => {
@@ -63,6 +65,7 @@ describe("actual five-grid write callbacks", () => {
         shipmentLinesPayload, settledLinesBaseline, infoByLineId: new Map(), shippedByLineId: new Map(), savedQtyByLineId: new Map(),
         shipmentContainersPayload, settledContainersBaseline,
         setApplying: vi.fn(), invalidateHistory: followup, onApplied: vi.fn(), newId, paymentApplyPayload,
+        setAddedNotes: vi.fn(), minimumAddedNote, // #1134: the invoice grid's note
       });
       await save(); expect(api).toHaveBeenCalledOnce(); expect(reset).not.toHaveBeenCalled();
       if (result === "persisted") {
@@ -197,10 +200,11 @@ describe("actual five-grid write callbacks", () => {
       [baseline.rows[0].id, { weight: "1.234", amount: "5" }], [baseline.rows[1].id, { amount: "1e2" }]]) }));
     const before = harness.binding.getSnapshot().current!;
     const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...before.data });
-    const onError = vi.fn(); const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [] }));
+    const onError = vi.fn(); const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [], addedMinimums: [] }));
     await callback<() => Promise<void>>("app/invoicing/[id]/InvoiceDetail.tsx", "InvoiceLinesGrid", "save", {
       grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError, applyMutation: async (run: () => Promise<unknown>) => run(),
       invoiceId: "inv-1", moneyGate: { allowed: true }, toLineFields, invoiceLineRefusals, newId,
+      setAddedNotes: vi.fn(), minimumAddedNote, // #1134
     })();
     expect(onError.mock.calls).toEqual([[[
       "Part / operation line 1, Net weight (lb): use at most 2 digits after the point.",
@@ -217,10 +221,11 @@ describe("actual five-grid write callbacks", () => {
     harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[0].id, { qty: "-1" }]]) }));
     const before = harness.binding.getSnapshot().current!;
     const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...before.data });
-    const onError = vi.fn(); const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [] }));
+    const onError = vi.fn(); const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [], addedMinimums: [] }));
     await callback<() => Promise<void>>("app/invoicing/[id]/InvoiceDetail.tsx", "InvoiceLinesGrid", "save", {
       grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError, applyMutation: async (run: () => Promise<unknown>) => run(),
       invoiceId: "inv-1", moneyGate: { allowed: true }, toLineFields, invoiceLineRefusals, newId,
+      setAddedNotes: vi.fn(), minimumAddedNote, // #1134
     })();
     expect(onError.mock.calls).toEqual([["Part / operation line 1: quantity must be a whole number from 0 to 2,147,483,647."]]);
     expect(api).not.toHaveBeenCalled();
@@ -236,14 +241,40 @@ describe("actual five-grid write callbacks", () => {
     const harness = openDraftHarness(createBulkRecoveryAdapter<Record<string, string>>("test", "v1"), emptyBulkDraft<Record<string, string>>(), baseline);
     harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[1].id, { description: "Handling, rush" }]]) }));
     const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...harness.binding.getSnapshot().current!.data });
-    const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [] }));
+    const api = vi.fn(async () => ({ invoice: invoiceFixture().invoice, warnings: [], addedMinimums: [] }));
     await callback<() => Promise<void>>("app/invoicing/[id]/InvoiceDetail.tsx", "InvoiceLinesGrid", "save", {
       grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError: vi.fn(), applyMutation: async (run: () => Promise<unknown>) => run(),
       invoiceId: "inv-1", moneyGate: { allowed: true }, toLineFields, invoiceLineRefusals, newId,
+      setAddedNotes: vi.fn(), minimumAddedNote, // #1134
     })();
     // Every body sent: one, its rows' words and marks in grid order.
     expect(api.mock.calls.map(call => (JSON.parse((call as unknown as [string, { body: string }])[1].body) as { description: string; wordsChosen: unknown }[])
       .map(line => [line.description, line.wordsChosen]))).toEqual([[["Hardening", true], ["Handling, rush", false]]]);
+  });
+  // #1134 (owner rulings 2026-12-08): the note's slot is emptied when Save lines is pressed, whatever
+  // the save then does, and filled from the answer's added lines alone, one note each, in order.
+  it.each([
+    ["persisted", ["Austemper", "Temper"], [[[]], [[minimumAddedNote("Austemper"), minimumAddedNote("Temper")]]]],
+    ["persisted, nothing added", [], [[[]], [[]]]],
+    ["rejected", ["Austemper"], [[[]]]],
+    ["refused before sending", ["Austemper"], [[[]]]],
+  ] as const)("InvoiceLinesGrid: the added-minimum note on a save that is %s (#1134)", async (outcome, added, notes) => {
+    const baseline = invoiceLinesBaseline(invoiceFixture());
+    const harness = openDraftHarness(createBulkRecoveryAdapter<Record<string, string>>("test", "v1"), emptyBulkDraft<Record<string, string>>(), baseline);
+    harness.binding.change(d => ({ ...d, edits: new Map([[baseline.rows[0].id,
+      { amount: outcome === "refused before sending" ? "1e2" : "0.00" }]]) }));
+    const rows = composeRows({ serverRows: baseline.rows, toFields: r => r.fields, ...harness.binding.getSnapshot().current!.data });
+    const api = vi.fn(async () => {
+      if (outcome === "rejected") throw new ApiError("rejected by server", 409);
+      return { invoice: invoiceFixture().invoice, warnings: [], addedMinimums: [...added] };
+    });
+    const setAddedNotes = vi.fn();
+    await callback<() => Promise<void>>("app/invoicing/[id]/InvoiceDetail.tsx", "InvoiceLinesGrid", "save", {
+      grid: { binding: harness.binding, canEdit: true, reset: vi.fn() }, rows, api, ApiError, onError: vi.fn(), applyMutation: async (run: () => Promise<unknown>) => run(),
+      invoiceId: "inv-1", moneyGate: { allowed: true }, toLineFields, invoiceLineRefusals, newId,
+      setAddedNotes, minimumAddedNote,
+    })();
+    expect(setAddedNotes.mock.calls).toEqual(notes);
   });
   // A kept row beside a linked one: the fixture's first container row loses its order row, as
   // tests/bulk-grid-recovery.test.ts makes one. `save` hands the body builder every row of the
@@ -292,7 +323,7 @@ describe("actual five-grid write callbacks", () => {
         payCustomerId: fields.customer, payTypeId: fields.type, payAmount: fields.amount, payReceivedDate: fields.received, payReference: fields.reference ?? "",
         id: "batch-1", api, applyMutation, setAddPaymentMessage: setError, setAddingPayment: vi.fn(), setPayCustomerId: vi.fn(), setPayTypeId: vi.fn(),
         setPayAmount: vi.fn(), setPayReference: vi.fn(), setPayReceivedDate: vi.fn(), decimalRefusal, PAYMENT_AMOUNT,
-        textRefusal, PAYMENT_REFERENCE, focusWhenShown: vi.fn(), payerRef: { current: null },
+        textRefusal, PAYMENT_REFERENCE, focusWhenShown: vi.fn(), payerRef: { current: null }, formatDateOnly, todayDateOnly,
       })();
       return { setError, api, applyMutation };
     };

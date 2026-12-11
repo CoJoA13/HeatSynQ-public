@@ -32,7 +32,7 @@ function retain(store: DraftStore, label: string, href: string) {
   const binding = store.bind({ owner, record: { kind: "order", id: "order-1" }, editor: scalarAdapter.kind, childId: label },
     { label, href }, scalarAdapter);
   const detach = binding.attach("leaving-view");
-  binding.acceptRead({ kind: "authorized", readId: binding.beginRead(), baseline: { value: "1905" }, editable: true }, { value: "1905" });
+  binding.acceptRead({ kind: "authorized", readId: binding.beginRead(), baseline: { value: "1680" }, editable: true }, { value: "1680" });
   binding.change(() => ({ value: "1888" }));
   detach();
 }

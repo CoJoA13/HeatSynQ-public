@@ -93,6 +93,10 @@ export interface EditorBinding<D, B, P, R, C = never, Q = never> {
   /** Capture metadata-only generation retirement before an independently authorized deletion. */
   captureRetirement(): (() => boolean) | null;
   dismissCompleted(expected: Stamp): boolean;
+  /** Drops the receipt as `dismissCompleted` would, for the ordinary read whose requirements were
+   *  taken with it, when that read was refused the receipt itself (the viewer may not read the saved
+   *  record), so the view never had a stamp to dismiss by. False once anything moved since. */
+  dismissUnreadReceipt(readId: number): boolean;
   prepareUnknownRetry(expected: Stamp, readId: number, requestId: string): Submission<D, B, P> | null;
   capture(payload: P, requestId: string): Submission<D, B, P>;
   dispatched(submission: Submission<D, B, P>): boolean;
@@ -577,6 +581,14 @@ export function createDraftStore(): DraftStore {
       discard: expected => discard(expected),
       dismissCompleted(expected) {
         if (!visible() || !leases.size || !receipt || !sameStamp(receipt.stamp, expected)) return false;
+        clearPreparation(); sourceRevision++; receipt = undefined; clean = undefined;
+        if (!reference && !current) { access = undefined; readId++; }
+        needsRefresh = false; emit(); return true;
+      },
+      dismissUnreadReceipt(expected) {
+        if (!owned() || !identityReady || leases.size !== 1 || !receipt || expected !== readId || expected !== ordinaryReadId
+          || preparation?.kind !== "read" || preparation.id !== expected || preparation.revision !== sourceRevision
+          || preparation.requirements === undefined || ![...leases.values()].includes(preparation.lease)) return false;
         clearPreparation(); sourceRevision++; receipt = undefined; clean = undefined;
         if (!reference && !current) { access = undefined; readId++; }
         needsRefresh = false; emit(); return true;

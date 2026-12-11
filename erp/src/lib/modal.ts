@@ -20,18 +20,26 @@
 // landed or the sentence to show under the box. Cancelling while it is out answers the caller
 // false; the write cannot be unsent, and its landing then touches nothing here.
 //
+// The pick form (#1146, owner ruling 2026-12-08, round 2 §1a and §1e) is a list of tick boxes, none
+// ticked when it opens: it answers the ticked values in the list's own order, or null on Cancel or
+// Escape, and Enter on a tick box confirms (the first form to take ruling 14's Enter).
+//
 // Client-safe; imports the reason leaf only.
 import { reasonPromptText } from "./reason-prompt";
 
 export type ModalRequest =
   | { id: number; kind: "confirm"; title: string; body: string; confirm: string; danger: boolean }
   | { id: number; kind: "reason"; title: string; body: string; verb: string; blankRefusal: string; blank: boolean; refused: string | null }
-  | { id: number; kind: "password"; title: string; label: string; confirm: string; refusal: string | null; sending: boolean };
+  | { id: number; kind: "password"; title: string; label: string; confirm: string; refusal: string | null; sending: boolean }
+  | { id: number; kind: "pick"; title: string; options: readonly PickOption[]; confirm: string };
+
+export type PickOption = { value: string; label: string };
 
 type Pending =
   | { kind: "confirm"; request: Extract<ModalRequest, { kind: "confirm" }>; resolve: (v: boolean) => void }
   | { kind: "reason"; request: Extract<ModalRequest, { kind: "reason" }>; check: ((reason: string) => string | null) | null; resolve: (v: string | null) => void }
-  | { kind: "password"; request: Extract<ModalRequest, { kind: "password" }>; submit: (password: string) => Promise<string | null>; resolve: (v: boolean) => void };
+  | { kind: "password"; request: Extract<ModalRequest, { kind: "password" }>; submit: (password: string) => Promise<string | null>; resolve: (v: boolean) => void }
+  | { kind: "pick"; request: Extract<ModalRequest, { kind: "pick" }>; resolve: (v: string[] | null) => void };
 
 let queue: Pending[] = [];
 let nextId = 1;
@@ -58,6 +66,14 @@ export function askReason(q: { question: string; verb: string; blankRefusal: str
   return new Promise((resolve) => {
     queue.push({ kind: "reason", request: { id: nextId++, kind: "reason", title, body, verb: q.verb, blankRefusal: q.blankRefusal, blank: false, refused: null },
       check: q.refusal ?? null, resolve });
+    notify();
+  });
+}
+
+/** The ticked values, in the options' order; null on Cancel or Escape. */
+export function askPick(q: { title: string; options: readonly PickOption[]; confirm: string }): Promise<string[] | null> {
+  return new Promise((resolve) => {
+    queue.push({ kind: "pick", request: { id: nextId++, kind: "pick", title: q.title, options: q.options, confirm: q.confirm }, resolve });
     notify();
   });
 }
@@ -100,11 +116,16 @@ export function subscribeModal(listener: () => void): () => void {
 /** The host's answer. An id that is not current is ignored. For a reason request, a blank string
  *  holds the dialog open and marks it, and so does one the caller's own check refuses (`refused`
  *  holds its sentence; each answer replaces the other's mark); `null` cancels; any other string
- *  resolves. A password request takes only the cancel: its landing is `sendPassword`'s. */
-export function answerModal(id: number, value: boolean | string | null): void {
+ *  resolves. A password request takes only the cancel: its landing is `sendPassword`'s. A pick
+ *  request takes the ticked values, or null. */
+export function answerModal(id: number, value: boolean | string | readonly string[] | null): void {
   const head = queue[0];
   if (!head || head.request.id !== id) return;
-  if (head.kind === "confirm") {
+  if (head.kind === "pick") {
+    queue.shift();
+    // The list's own order, and only values it offered: the host's tick order is not the answer.
+    head.resolve(Array.isArray(value) ? head.request.options.map((o) => o.value).filter((v) => value.includes(v)) : null);
+  } else if (head.kind === "confirm") {
     queue.shift();
     head.resolve(value === true);
   } else if (head.kind === "password") {

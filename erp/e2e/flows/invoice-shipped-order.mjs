@@ -984,7 +984,7 @@ export async function run(page, shot, ctx) {
     deletes.stop();
     assert.equal((await readJson(page, ctx, customerPath)).code, fixtures.invCustomerCode,
       "the refused delete must leave the customer in place");
-    await page.getByRole("button", { name: "dismiss", exact: true }).click();
+    await page.getByRole("button", { name: "Dismiss", exact: true }).click();
     await waitForState(blockerPanel, "hidden", "dismiss must close the blocker panel");
     // The path alone: the open tab rides in the query (`?tab=terms`).
     assert.equal(new URL(page.url()).pathname, `/customers/${fixtures.invCustomerId}`, "a refused delete stays on the customer page");

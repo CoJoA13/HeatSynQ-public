@@ -22,9 +22,9 @@ vi.mock("@/lib/use-recoverable-draft", async importOriginal => ({
 }));
 
 const row: BoardRow = {
-  id: "order-238", orderNumber: 12345, customerCode: "DEMO", customerName: "Demo Shop",
+  id: "order-238", orderNumber: 12345, customerId: "customer-238", customerCode: "DEMO", customerName: "Demo Shop",
   leadPartNumber: "PART-12345", poNumber: "12345", vsOrderNumber: "12345",
-  qty: 12345, weight: 12345.5, loadCount: 1234,
+  qty: 12345, weight: 12345.5, shipped: 12000, loadCount: 1234,
   receivedDate: "2026-09-01", requestDate: "2026-10-02", targetDate: "2026-09-30",
   status: "OPEN", voided: false, light: "on_target", linked: false,
 };
@@ -53,6 +53,14 @@ describe("operational display formatting (#238)", () => {
     expect(text(column(html, "loads"))).toBe("1,234");
   });
 
+  // #1146 (owner ruling 2026-12-08, round 2 §3b): "<shipped> of <ordered>", both figures through
+  // formatNumber, with no special case for nothing shipped or for over-shipping.
+  it("shows the Shipped cell as the shipped pieces of the ordered pieces", () => {
+    expect(text(column(renderBoard(), "shipped"))).toBe("12,000 of 12,345");
+    expect(text(column(renderBoard({ shipped: 0, qty: 100 }), "shipped"))).toBe("0 of 100");
+    expect(text(column(renderBoard({ shipped: 120, qty: 100 }), "shipped"))).toBe("120 of 100");
+  });
+
   it("renders calendar dates uniformly and preserves an absent target", () => {
     const html = renderBoard();
     expect(text(column(html, "received"))).toBe("09/01/2026");
@@ -61,7 +69,7 @@ describe("operational display formatting (#238)", () => {
     expect(text(column(renderBoard({ targetDate: null }), "target"))).toBe("—");
   });
 
-  it.each(["qty", "weight", "loads"])("aligns the %s heading and figures together", (key) => {
+  it.each(["qty", "shipped", "weight", "loads"])("aligns the %s heading and figures together", (key) => {
     const html = renderBoard();
     expect(column(html, key, "th")).toMatch(/class="[^"]*\btext-right\b/);
     expect(column(html, key)).toMatch(/class="[^"]*\btext-right\b/);
@@ -78,13 +86,17 @@ describe("operational display formatting (#238)", () => {
     expect(column(html, "received", "th")).toContain("Received ▲");
     expect(column(html, "qty", "th")).not.toContain("aria-sort");
     expect(column(html, "qty", "th")).not.toContain("<button");
+    expect(column(html, "shipped", "th")).not.toContain("aria-sort");
+    expect(column(html, "shipped", "th")).not.toContain("<button");
 
     const onToggleSort = vi.fn();
     const rendered = BoardTable({ rows: [row], visibleDefs: BOARD_COLUMNS,
       sort: { sort: "receivedDate", dir: "asc" }, onToggleSort, onOpenOrder: () => {} });
     const table = rendered.props.children;
     const thead = table.props.children[0];
-    const headings = thead.props.children.props.children;
+    // The column headings, then the Ship heading (#1146), which this board, handed no `ship`, leaves out.
+    const [headings, shipHeading] = thead.props.children.props.children;
+    expect(shipHeading).toBeUndefined();
     const received = headings[BOARD_COLUMNS.findIndex((definition) => definition.key === "received")];
     received.props.children.props.onClick();
     expect(onToggleSort).toHaveBeenCalledExactlyOnceWith(BOARD_COLUMNS.find((definition) => definition.key === "received"));

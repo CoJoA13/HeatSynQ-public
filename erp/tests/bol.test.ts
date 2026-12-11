@@ -164,10 +164,14 @@ function sampleBol(overrides: Partial<BolData> = {}): BolData {
 // ---- the weight cell (the weights design §13.2; §13.3, BL1 to BL3) ----
 
 const WEIGHT_HEADING = "*Weight (Subject to Correction)";
-/** The freight table's cell under the weight heading, as the builder built it. */
-function weightCell(def: unknown, heading = WEIGHT_HEADING): unknown {
+/** The freight table's cell under `heading`, as the builder built it. */
+function cellUnder(def: unknown, heading: string): unknown {
   const { body } = tableHeaded(def, heading);
   return body[1][body[0].findIndex((cell) => cellTexts(cell).includes(heading))];
+}
+/** The freight table's cell under the weight heading. */
+function weightCell(def: unknown, heading = WEIGHT_HEADING): unknown {
+  return cellUnder(def, heading);
 }
 /** One of the shared examples as the rows the builder is handed. */
 const weightsOf = (order: {
@@ -247,10 +251,11 @@ describe("buildBolDefinition", () => {
     expect(text).toContain("Shipper, Per");
     expect(text).toContain("Agent, Per");
     expect(text).toContain("Permanent Post-office address of shipper");
-    // Exact cell values, matched on the flattened array so "65"/"12" can't pass by substring.
-    const texts = allText(buildBolDefinition(sampleBol()));
-    expect(texts).toContain("65");
-    expect(texts).toContain("12");
+    // Exact cell values, read from the freight table's cell under each heading. The flattened array
+    // will not do: it holds the definition's layout numbers too, and two of them read "12" (#1142).
+    const def = buildBolDefinition(sampleBol());
+    expect(cellTexts(cellUnder(def, "No. Packages"))).toEqual(["12"]);
+    expect(cellTexts(cellUnder(def, "Class or Rate"))).toEqual(["65"]);
   });
 
   it("marks the collect box only for COLLECT terms (spec §10.2's prepaid/collect block)", () => {

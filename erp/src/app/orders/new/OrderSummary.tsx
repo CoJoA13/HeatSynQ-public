@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/format";
+import { countOf } from "@/lib/count-words";
 import type { EntryPlanPreview, LoadLimits } from "@/lib/order-entry-plan";
 import { NET_WEIGHT } from "@/lib/weight-terms";
 
@@ -11,7 +12,7 @@ export function formatEntryWeightCents(value: string): string {
 }
 
 export function loadLimitsLabel(limits: LoadLimits): string {
-  const values = [limits.loadQty === null ? null : `${formatNumber(limits.loadQty)} pieces`,
+  const values = [limits.loadQty === null ? null : countOf(limits.loadQty, "piece", "pieces"),
     limits.loadWeight === null ? null : `${formatNumber(limits.loadWeight, 2)} lb`].filter(Boolean);
   return values.length ? `${values.join(" and ")} / load` : "No quantity or weight cap";
 }
@@ -35,7 +36,7 @@ export function OrderSummary({ customerName, poNumber, customerJobNo, leadPartNa
       {row("Customer job", customerJobNo || "—")}
       <div className="my-3 border-t border-line" />
       {row("Lead part", leadPartName || "—")}
-      {row("Quantity", totalQty === null ? "—" : `${formatNumber(totalQty)} pieces`)}
+      {row("Quantity", totalQty === null ? "—" : countOf(totalQty, "piece", "pieces"))}
       {row("Each weight (lead)", eachWeight === null ? "—" : `${formatNumber(eachWeight, 4)} lb`)}
       {row(NET_WEIGHT, totalWeight === null ? "—" : `${totalWeight} lb`)}
       <div className="my-3 border-t border-line" />

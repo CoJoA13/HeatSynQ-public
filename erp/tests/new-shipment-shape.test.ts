@@ -30,7 +30,7 @@ describe("New shipment's shape (PR 4)", () => {
     expect(actions).toContain('label: "Back to shipping"');
     const save = named("button").find((t) => t.attr("onClick") === "() => void handleSave()");
     expect(save?.attr("className")).toBe("BUTTON_PRIMARY");
-    expect(save?.attr("disabled")).toBe("saving || createGate.disabled || noCustomer || holdBlocked");
+    expect(save?.attr("disabled")).toBe("saving || seeding || createGate.disabled || noCustomer || holdBlocked");
     expect(src).not.toContain("← Back to shipping");
   });
 

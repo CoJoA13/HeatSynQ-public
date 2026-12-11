@@ -1,5 +1,6 @@
 "use client";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { shipPermissionGate } from "@/lib/ship-launch";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -97,7 +98,9 @@ export function ShippingList() {
   const [customersError, setCustomersError] = useState<string | null>(null);
 
   const customersGate = gate(perms, "customers.view");
-  const createGate = gate(perms, "shipping.create");
+  // New shipment reads the customer and the orders, so its button needs what the form needs (#1146,
+  // Q3-a): closed without any of the three, titled with all three, as the order's Ship is.
+  const createGate = shipPermissionGate(perms);
 
   // Customer filter picker: fetched only once the caller is known to hold customers.view, never
   // left silently empty for someone who lacks it (§5.16) — the orders board (src/app/page.tsx)
@@ -153,7 +156,7 @@ export function ShippingList() {
       {/* The entry point to /shipping/new (Task 14b) — §5.16: disabled with the missing
           permission named, never hidden (the orders board's New Order precedent); the screen's
           one primary action (spec §4.3). */}
-      <PageHeader title="Shipping" subtitle="Packing lists for one customer and one or several orders."
+      <PageHeader title="Shipping" subtitle="Every packing list and bill of lading: what went out, when, and on which truck."
         actions={<button onClick={() => router.push("/shipping/new")} disabled={createGate.disabled} title={createGate.title}
                          className={BUTTON_PRIMARY}>
           New Shipment

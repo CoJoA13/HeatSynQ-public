@@ -223,6 +223,26 @@
  * rendered pages. Cite this as licence for nothing: these lines change again only on an owner ruling that
  * names them.
  *
+ * THE ELEVENTH CASE (owner rulings of 2026-12-04 for the invoice and 2026-12-05 for the quote, #1137 item 2): a
+ * builder-input change, W15's kind, with nothing in the contract changed. The invoice's and the quote's price line
+ * names its basis once: the word after the `price_per` label comes from the paper's own map
+ * (`PRICE_PER_PAPER_LABELS`, src/lib/part-constants.ts), "Each", "lb", "100", "1,000" and "Lot", where it was the
+ * screens' option names, which printed "Price per Per lb", "Price per Per 100", "Price per Per 1,000" and "Price per
+ * Lot (flat)". On every stored invoice, credit-memo and quote template, published ones included, from its next print,
+ * with no switch; a typed `price_per` label prints as typed, the new word after it. No key, flag, width or budget
+ * moved. tests/invoice-pdf.test.ts and tests/quote-pdf.test.ts ("an operation priced …") hold each basis's printed
+ * line. Cite this as licence for nothing: the basis words change again only on an owner ruling that names them.
+ *
+ * THE TWELFTH CASE (owner rulings of 2026-12-06, #1137 item 1): a builder-input change, W15's kind, with nothing in
+ * the contract changed. Since #1111 an invoice charges a step code's minimum once per order, on a minimum line of its
+ * own, so the invoice's and the credit memo's `minimum_charge` line, with the "Or" that trails the price above it,
+ * prints only where the minimum was applied: under a minimum line, and under a part's price an older invoice floored
+ * to its minimum under the per-line rule (`minimumApplied`). `invoicePdfDataFromDetail` hands the builder a minimum
+ * for those lines alone; the flow and canvas papers both read it. On every stored invoice and credit-memo template,
+ * published ones included, from its next print, finalized paper included, with no switch; a hidden field or a typed
+ * label is honoured as before. The quote is unchanged: a quote line keeps its own minimum (#1111 ruling 4). No key,
+ * flag, width or budget moved. tests/invoice-pdf.test.ts ("the minimum prints where it was applied") holds it.
+ *
  * THE CANVAS KEY (owner rulings of 2026-11-07, #926; built in three PRs: #929 the model, #930 the
  * paper, #931 the designer; widened to the shipping ticket by the design of 2026-11-08, approved on
  * #935, to the bill of lading by the design of 2026-11-09, approved on #941, to the

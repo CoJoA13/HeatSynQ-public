@@ -71,6 +71,8 @@ import { HUB_TAB_LABEL, orderHubTabs, scanOpen } from "@/lib/order-hub-tabs";
 import { DocumentsSection, TravelerProvider } from "./DocumentsSection";
 import { CertificationsSection, invalidateOrderCerts } from "./CertificationsSection";
 import { ShipmentsSection, invalidateOrderShipments } from "./ShipmentsSection";
+import { shipGate } from "@/lib/ship-launch";
+import { useShipLaunch } from "@/lib/use-ship-launch";
 import { InvoicesSection } from "./InvoicesSection";
 import { PageStatus } from "@/components/PageStatus";
 import { PanelMessage } from "@/components/PanelMessage";
@@ -149,7 +151,7 @@ export type OrderDetail = {
  *  draft invoice and a credit both read as null. It rides on that one route only. A mutation
  *  response is an `OrderMutationResult` and does not carry it, which is why this is a type of its
  *  own and not a field of `OrderDetail`. */
-export type OrderRead = OrderDetail & { finalizedInvoiceId: string | null };
+export type OrderRead = OrderDetail & { finalizedInvoiceId: string | null; settleable: boolean };
 
 /** What every mutation this page runs through `applyMutation` answers: the fresh `OrderDetail`
  *  and nothing beside it. That is the header PATCH, the line add, change and remove, the three
@@ -239,6 +241,7 @@ function OrderHubRoute() {
 
 function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id: string; autoPrint: boolean; printIntentKey: string | null; scannedLoad: string | null; scanKey: string | null }) {
   const { permissions: perms, error: permsError } = usePermissions();
+  const shipLaunch = useShipLaunch();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   // The id of this order's finalized invoice, or null. It is what closes Lines and Charges below
@@ -247,6 +250,8 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
   // old as the page's last full read: an invoice finalized or unlocked elsewhere shows here after
   // a reload, and until then the server's own refusal is the enforcement.
   const [finalizedInvoiceId, setFinalizedInvoiceId] = useState<string | null>(null);
+  // Whether Mark settled is offered (#1180): a Reopened order with a finalized credit, as of the last read.
+  const [settleable, setSettleable] = useState(false);
   const [scanRead, setScanRead] = useState<{ key: string | null; status: "ready" | "failed" }>({ key: null, status: "ready" });
   const scanStatus = scanRead.key === scanKey ? scanRead.status : "loading";
   const [error, setError] = useState<string | null>(null);
@@ -366,6 +371,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
         const captured = editGuard.capturePayload<OrderDetail>(o);
         setOrder((prev) => captured.merge(prev, keepTravelerPrinted(prev, o)));
         setFinalizedInvoiceId(o.finalizedInvoiceId);
+        setSettleable(o.settleable);
         void recoveryRead.accept(o);
       }
       reReadAfter(writesOut, () => { void readOrder().catch(() => {}); });
@@ -501,6 +507,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
   const voidGate = order?.voided
     ? { allowed: false, disabled: true, title: "Already voided" }
     : gateDo(perms, "void_order");
+  const settleGate = gateDo(perms, "unlock_invoice");
   // AttachmentsSection takes a plain boolean, not a Gate — task-14-brief.md's exact formula.
   const attachmentsCanEdit = gate(perms, "orders.edit").allowed && !(order?.voided ?? false);
 
@@ -779,6 +786,12 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
     headerHold().onEnter(e, key);
   }
 
+  // Void and Mark settled ask in a dialog that lives in the Shell, so Back while it is open unmounts
+  // this hub and the answer still lands: `mounted` stops that answer before the request (the
+  // `askResplit` precedent, LoadsSection.tsx).
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
   // ---- Void / Link / Unlink: non-optimistic (customers/[id]/page.tsx `call()` precedent) ----
 
   async function voidAction() {
@@ -793,6 +806,7 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
     });
     if (reason === null) return; // cancelled
     if (!reason.trim()) { setError("A reason is required to void an order."); return; }
+    if (!mounted.current) return;
     // Two separate try/catches (the customers/[id]/page.tsx `call()` precedent), not one wrapping
     // both calls: DELETE returns { ok: true }, not a fresh OrderDetail, so picking up voided:true
     // needs a follow-up `load()` — and if THAT fails, the void itself still succeeded. Reporting
@@ -816,6 +830,35 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
       await load();
     } catch (e) {
       setError(`Order voided, but the page could not be refreshed — reload to see the current state. (${(e as Error).message})`);
+    }
+  }
+
+  // Mark settled (#1180, owner rulings 2026-12-10): the voidAction shape, a reason asked first, then a
+  // read of the order the server answered with is not applied; `load` reads it again, as after Void.
+  async function settleAction() {
+    if (!order) return;
+    const reason = await askReason({
+      question: `Mark order #${order.orderNumber} settled?\n\n` +
+        `Order #${order.orderNumber} returns to Invoiced and leaves Backlog and Open orders.`,
+      verb: "settling", blankRefusal: "A reason is required to mark an order settled.",
+    });
+    if (reason === null) return;
+    if (!reason.trim()) { setError("A reason is required to mark an order settled."); return; }
+    if (!mounted.current) return;
+    try {
+      await api(`/api/orders/${id}/settle`, { method: "POST", body: JSON.stringify({ reason }) });
+    } catch (e) {
+      if (!(e instanceof UnreadableAnswerError)) {
+        setError((e as Error).message);
+        return;
+      }
+    }
+    invalidateHistory();
+    setError(null);
+    try {
+      await load();
+    } catch (e) {
+      setError(`Order marked settled, but the page could not be refreshed — reload to see the current state. (${(e as Error).message})`);
     }
   }
 
@@ -902,6 +945,9 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
             { label: "Link another order", sub: "Same customer only", disabled: editGate.disabled, title: editGate.title, onSelect: focusLinkRow },
             { label: "Unlink from group", sub: "Linked orders remain unchanged", disabled: editGate.disabled || order.linkedOrders.length === 0,
               title: order.linkedOrders.length === 0 ? "Not linked to any other orders" : editGate.title, onSelect: () => void unlinkAction() },
+            // #1180: offered only on a Reopened order whose invoice has a finalized credit against it.
+            ...(settleable ? [{ label: "Mark settled", sub: "Returns the order to Invoiced", disabled: settleGate.disabled,
+              title: settleGate.title, onSelect: () => void settleAction() }] : []),
           ]} />
           <DangerButton disabled={voidGate.disabled} title={voidGate.title} onClick={() => void voidAction()}>Void order</DangerButton>
         </>} />
@@ -1126,7 +1172,9 @@ function OrderHub({ id, autoPrint, printIntentKey, scannedLoad, scanKey }: { id:
 
         </>,
         shipping: <>
-      <div id="shipping" data-order-section tabIndex={-1}><ShipmentsSection orderId={id} orderNumber={order.orderNumber} viewGate={gate(perms, "shipping.view")} /></div>
+      <div id="shipping" data-order-section tabIndex={-1}><ShipmentsSection orderId={id} orderNumber={order.orderNumber} viewGate={gate(perms, "shipping.view")}
+        ship={{ gate: shipGate(perms, order), loading: shipLaunch.launching === id,
+          onShip: () => shipLaunch.launch({ id, orderNumber: order.orderNumber, customerId: order.customerId }) }} /></div>
 
       <CertificationsSection
         orderId={id} loads={order.loads} certRequired={order.certRequired} certScope={order.certScope}

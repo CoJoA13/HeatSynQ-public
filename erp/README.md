@@ -4,9 +4,8 @@
 [Public database contract](../docs/public-baseline.md)
 
 This source distribution uses the `heatsynq-public-v3` database lineage, beginning
-with `20261203000000_public_baseline_v3`. Databases installed from the earlier
-`heatsynq-public-v1` and `heatsynq-public-v2` baselines have no upgrade path: admission
-refuses them, and this version installs only into an empty database. Use Node from the repository's `.nvmrc`,
+with `20261203000000_public_baseline_v3`, and a new installation starts from an empty
+database. Use Node from the repository's `.nvmrc`,
 PostgreSQL 18, and the committed npm lockfile. Run commands below from `erp/`.
 
 ## Fresh installation

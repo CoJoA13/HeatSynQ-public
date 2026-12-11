@@ -2,56 +2,59 @@
 
 # HeatSynQ
 
-HeatSynQ is a self-hosted ERP for commercial heat-treating shops. It connects quotes,
-orders and process travelers with certifications, shipping, invoicing, receivables
-and month-end reconciliation.
+HeatSynQ is a self-hosted business system for commercial heat-treating shops. It follows a job
+from the quote to the paid invoice: orders and travelers, certifications, shipping, invoicing,
+receivables and month-end close, all in one place on your own server.
 
-This is a **source-only distribution for fresh public installations**. Build from
-this checkout. The public database history starts at
-`20261203000000_public_baseline_v3` (lineage `heatsynq-public-v3`); existing private
-installations and databases installed from the earlier `heatsynq-public-v1` and
-`heatsynq-public-v2` baselines cannot use it as an upgrade. Read the [installation and compatibility contract](docs/public-baseline.md).
-A completed build or test run is not a shop's production acceptance decision.
+## What you can do with it
 
-## What it covers
+- **Quote and take orders.** Keep customers and parts with their own process steps, quote work,
+  turn quotes into orders and split orders into loads.
+- **Run the paperwork.** Print travelers, certifications, shippers and bills of
+  lading from document templates you can edit and version.
+- **Ship and bill.** Record shipments, then invoice them with credits, surcharges and payments.
+- **Close the month.** Track receivables and aging, send statements, close the period and export
+  a summary to your general ledger.
+- **Stay in control.** Role-based permissions, a history of changes to business records, reports,
+  backups and a separate practice copy for training.
 
-- Customers, parts, part-specific process steps, quotes, orders and load splitting.
-- Travelers, certificates, shippers, bills of lading and versioned document templates.
-- Invoices, credits, payments, aging, month-end close and summary GL export.
-- Permissions, business-record audit history, reports, backups and a separate practice copy.
+HeatSynQ does not do scheduling, equipment integration, inventory or shop-floor tracking. Broader
+recipe and barcode features and an outside integration endpoint are future work, not features
+today. The [domain contracts](docs/specs/domain-contracts.md) say exactly what is in scope.
 
-Scheduling, equipment integration, inventory and shop-floor tracking are outside
-scope. Additional recipe capabilities, broader barcode workflows and an external
-integration endpoint are **future work**; they are not included features. Current
-process templates load blank step structure, and traveler barcode search opens an order.
-See the [current domain contracts](docs/specs/domain-contracts.md).
+## Try it
 
-## Get started
+You need Node.js (the version in [`.nvmrc`](.nvmrc)), npm and PostgreSQL 18. HeatSynQ is
+distributed as source: you build it from this checkout.
 
-Use Node.js from [`.nvmrc`](.nvmrc), npm and PostgreSQL 18. Follow the
-[development setup](erp/README.md#fresh-installation) to bootstrap an empty database,
-seed the administrator and start in an isolated development environment. For a shop server, follow the
-[source deployment guide](erp/README.md#production-single-box-on-the-shop-network).
-Change example database credentials, session secrets and the administrator password
-before exposing the application.
+1. Follow the [development setup](erp/README.md#fresh-installation) to create an empty
+   database, set it up and start the app.
+2. Sign in as `admin` with the one-time password the setup prints, and change it.
+3. Read [Getting around](docs/manual/01-getting-around.md) in the user manual.
+
+To run it for a shop, follow the [shop-server guide](erp/README.md#production-single-box-on-the-shop-network).
+Change the example database credentials and session secret before anyone else can reach it.
 
 ## Documentation
 
-| Guide | Purpose |
+| | |
 |---|---|
-| [Documentation index](docs/README.md) | Find operator, developer and installation guides |
-| [User manual](docs/manual/README.md) | Day-to-day workflows with fictional examples |
-| [Standalone HTML manual](erp/public/manual.html) | Download and open locally; images are embedded |
-| [Public database contract](docs/public-baseline.md) | Bootstrap, admission, upgrades and compatibility |
-| [Codebase map](docs/codebase-map.md) | Source entry points and data flow |
-| [Contributing](CONTRIBUTING.md) | Development workflow and pull requests |
+| [User manual](docs/manual/README.md) | Day-to-day work, with fictional example data. Also available as a [single HTML file](erp/public/manual.html) to download and open offline. |
+| [Installation and operations](erp/README.md) | Setup, the shop server, backups, restore and updates |
+| [Documentation index](docs/README.md) | Every guide, by task |
+| [Contributing](CONTRIBUTING.md) | How to propose and test a change |
+| [Codebase map](docs/codebase-map.md) | Where things live in the source |
 
-HeatSynQ's public home is `CoJoA13/HeatSynQ-public` on GitHub; bugs and proposals go to its
-[issue tracker](https://github.com/CoJoA13/HeatSynQ-public/issues).
-Report vulnerabilities privately using [SECURITY.md](SECURITY.md).
+## Help and feedback
+
+HeatSynQ's home is `CoJoA13/HeatSynQ-public` on GitHub. Its [wiki](https://github.com/CoJoA13/HeatSynQ-public/wiki)
+is a map of every guide.
+
+Report bugs and suggest improvements in the [issue tracker](https://github.com/CoJoA13/HeatSynQ-public/issues).
+Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
 Copyright 2026 Colton Jones. HeatSynQ's original code and documentation are licensed
-under [Apache-2.0](LICENSE). Preserve [NOTICE](NOTICE) and the
-[third-party notices](THIRD_PARTY_NOTICES.md), including bundled font licenses.
+under [Apache-2.0](LICENSE). Keep [NOTICE](NOTICE) and the
+[third-party notices](THIRD_PARTY_NOTICES.md), including bundled font licenses, with any copy.

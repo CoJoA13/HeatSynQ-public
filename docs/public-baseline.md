@@ -21,19 +21,6 @@ commands reject private or unknown history; private releases are unsupported for
 public databases and older private releases do not have these admission checks.
 There is no automatic conversion between the histories.
 
-## No upgrade from heatsynq-public-v1 or heatsynq-public-v2
-
-Earlier public versions used lineage `heatsynq-public-v1`, beginning with
-`20260915000000_public_baseline`, and lineage `heatsynq-public-v2`, beginning with
-`20261120000000_public_baseline_v2`. `heatsynq-public-v3` replaces those baselines and
-there is no upgrade path from either. Admission refuses a database whose
-`PublicInstallation` row names one of them, with: "This database was
-installed from the heatsynq-public-v1 baseline, and there is no upgrade path to
-heatsynq-public-v3. Install into an empty database." or "This database was
-installed from the heatsynq-public-v2 baseline, and there is no upgrade path to
-heatsynq-public-v3. Install into an empty database." It changes nothing in that
-database. Install this version into a new empty database instead.
-
 ## Completion and admission
 
 Keep all application and other database-writing services stopped for bootstrap,

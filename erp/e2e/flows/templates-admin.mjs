@@ -170,17 +170,16 @@ export async function run(page, shot, ctx) {
 
   // --- As admin: reach the screen via the Configuration > Document templates rail entry. The
   // admin's rail is the tallest one the app renders (all seven groups) and the fixture admin sees
-  // all three banners above the Shell (setup unfinished, default password, no backup yet), so this
-  // is where the short-window rule is proved: from the top of the page, under the banners, the rail
-  // fits the window and scrolls to its last entry; it re-fits when the page scrolls past the
-  // banners and when the password reminder is dismissed in place (e2e/lib/rail.mjs). ---
+  // two banners above the Shell (setup unfinished, no backup yet; a public install's first admin
+  // password is random, so the default-password reminder never shows), so this is where the
+  // short-window rule is proved: from the top of the page, under the banners, the rail fits the
+  // window and scrolls to its last entry, and it re-fits when the page scrolls past the banners
+  // (e2e/lib/rail.mjs). ---
   await assertRailReachableOnShortWindow(page, "admin rail", {
     banners: [
       page.getByText(/Setup isn.t finished/),
-      page.getByText(/still uses the default password/),
       page.getByLabel("Backup status"),
     ],
-    dismiss: page.getByRole("button", { name: "Not now" }),
   });
   assert.deepEqual(
     await railHeadings(page),
